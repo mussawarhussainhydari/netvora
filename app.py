@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Site AI Assistant MVP: site/device/fault memory + LAN scan.
+"""Netvora MVP: site/device/fault memory + LAN scan.
 Run: python app.py  then open http://127.0.0.1:8765
 No external packages required. Data stays in site_ai.db next to this file.
 """
@@ -55,9 +55,9 @@ def scan(cidr):
     with ThreadPoolExecutor(max_workers=64) as ex:
         return [r for r in ex.map(check, hosts) if r]
 
-HTML = """<!doctype html><meta charset=utf-8><title>Site AI Assistant</title>
+HTML = """<!doctype html><meta charset=utf-8><title>Netvora</title>
 <style>body{font-family:Arial;margin:20px;background:#eef2f7;color:#17202a}header{background:#123c69;color:white;padding:20px;border-radius:14px}section{background:white;padding:18px;margin:14px 0;border-radius:14px;box-shadow:0 2px 8px #0001}input,select,textarea{padding:10px;margin:4px;border:1px solid #bbb;border-radius:8px}button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:white;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #ddd;text-align:left}.ok{color:green;font-weight:bold}.msg{font-weight:bold}</style>
-<header><h1>Site AI Assistant</h1><p>CCTV • Network • ZK Attendance / Access Control • Version 1.3.0</p><button onclick=checkUpdate()>Check Update</button> <span id=updmsg></span></header>
+<header><h1>Netvora</h1><p>CCTV • Network • ZK Attendance / Access Control • Version 1.3.0</p><button onclick=checkUpdate()>Check Update</button> <span id=updmsg></span></header>
 <nav style='margin:14px 0'><button onclick=showTab('sitesTab')>Sites</button> <button onclick=showTab('scanTab')>Network Scan</button> <button onclick=showTab('calcTab')>Calculator</button> <button onclick=showTab('savedTab')>Devices & Faults</button></nav><section id=sitesTab class=tab><h2>1. Add Site</h2><input id=sname placeholder='Site name'><input id=sloc placeholder='Location'><button onclick=addSite()>Save Site</button> <span class=msg id=smsg></span></section>
 <section id=scanTab class=tab style='display:none'><h2>2. Network Scan</h2><input id=cidr value='192.168.1.0/24'><button onclick=scan()>Scan Network</button> <span class=msg id=scanmsg>Ready</span><div id=scanout></div></section>
 <section id=calcTab class=tab style='display:none'><h2>3. Bandwidth & Storage Calculator</h2><input id=cams type=number value=8 placeholder='Cameras'><input id=mbps type=number value=4 placeholder='Mbps each'><input id=days type=number value=30 placeholder='Days'><button onclick=calc()>Calculate</button><p id=calcout></p></section>
@@ -83,7 +83,7 @@ class H(BaseHTTPRequestHandler):
         if u.path=="/":
             b=HTML.encode(); self.send_response(200); self.send_header("Content-Type","text/html; charset=utf-8"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path=="/api/version":
-            self.send_json({"name":"Site AI Assistant","version":VERSION}); return
+            self.send_json({"name":"Netvora","version":VERSION}); return
         if u.path=="/api/scan":
             try: self.send_json({"devices":scan(q.get("cidr",["192.168.1.0/24"])[0])})
             except Exception as e: self.send_json({"error":str(e)},400)
@@ -110,4 +110,4 @@ class H(BaseHTTPRequestHandler):
     def log_message(self,*a): pass
 
 if __name__=="__main__":
-    db().close(); print("Site AI Assistant: http://127.0.0.1:8765"); ThreadingHTTPServer(("127.0.0.1",8765),H).serve_forever()
+    db().close(); print("Netvora: http://127.0.0.1:8765"); ThreadingHTTPServer(("127.0.0.1",8765),H).serve_forever()
