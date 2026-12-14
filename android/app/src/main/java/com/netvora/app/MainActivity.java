@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
         String html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>body{font-family:sans-serif;margin:16px;background:#eef2f7}header{background:#123c69;color:white;padding:20px;border-radius:14px}section{background:white;padding:18px;margin:14px 0;border-radius:14px}input{padding:10px;margin:4px;width:42%}button{padding:10px 16px;background:#1677ff;color:white;border:0;border-radius:8px;margin:4px}</style></head><body>"
             + "<header><h1>Netvora</h1><p>CCTV - Network - ZK Attendance / Access Control - v2.2.0</p></header>"
-            + "<section><h2>Home Dashboard</h2><p id=stats>Scan ke baad yahan total devices, Camera/NVR, ZK aur free IPs nazar aayengi.</p></section>"
+            + "<section><h2>☰ Menu</h2><p id=stats>Scan ke baad yahan total devices, Camera/NVR, ZK aur free IPs nazar aayengi.</p></section>"
             + "<section><h2>Device Management</h2><p>Start IP aur End IP likh kar exact range scan karein.</p>"
             + "Start IP <input id=sip value='192.168.1.1'><br>End IP <input id=eip value='192.168.1.254'><br>"
             + "<button onclick=startScan()>Scan Range</button><p id=summary>Ready</p>"
