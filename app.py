@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 DB = os.path.join(BASE, "site_ai.db")
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
 
@@ -181,7 +181,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 </style>
-<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.1.0</p>
+<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.2.0</p>
 <button onclick=checkUpdate()>Check Update</button> <button id=updBtn style=display:none onclick=applyUpdate()>Update Now</button>
 <span id=updmsg></span></header>
 <nav>
