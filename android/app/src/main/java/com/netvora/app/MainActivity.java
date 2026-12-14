@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
     private WebView web;
-    private static final String CURRENT_VERSION = "2.3.0";
+    private static final String CURRENT_VERSION = "2.4.0";
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
 
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
 
     private static String jsEscape(String value) {
         if (value == null) return "";
-        return value.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ");
+        return value.replace("\\", "\\\\").replace("'", "\\\'").replace("\n", " ").replace("\r", " ");
     }
 
     private static int compareVersion(String a, String b) {
@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
             if (totalLong > 512) { callJs("scanDone(0,'Range is too large. Scan 512 addresses or fewer at a time.')"); return; }
             final int total = (int) totalLong;
             final int timeout = Math.max(150, Math.min(timeoutMs, 3000));
-            final int[] ports = {80, 443, 554, 8000, 8080, 37777, 4370, 34567};
+            final int[] ports = {80, 443, 554, 8000, 8080, 37777, 4370, 34567, 8899, 8291, 22, 23, 53, 161, 445, 3389, 5555, 62078};
             ExecutorService pool = Executors.newFixedThreadPool(32);
             List<Future<?>> futures = new ArrayList<>();
             AtomicInteger done = new AtomicInteger();
@@ -224,7 +224,7 @@ public class MainActivity extends Activity {
                         found.incrementAndGet();
                         StringBuilder portText = new StringBuilder();
                         for (int i = 0; i < open.size(); i++) { if (i > 0) portText.append(", "); portText.append(open.get(i)); }
-                        callJs("addScanResult('" + ip + "','" + jsEscape(portText.toString()) + "')");
+                        String hostname = ""; try { String h = InetAddress.getByName(ip).getHostName(); if (h != null && !h.equals(ip)) hostname = h; } catch (Exception ignored) {} callJs("addScanResult('" + ip + "','" + jsEscape(portText.toString()) + "','" + jsEscape(hostname) + "')");
                     }
                     int finished = done.incrementAndGet();
                     callJs("updateScanProgress(" + finished + "," + total + ")");
@@ -282,16 +282,16 @@ public class MainActivity extends Activity {
             + ".stat b{display:block;font-size:22px}.stat span{font-size:12px;color:#d6ecff}"
             + ".progressWrap{height:12px;background:#07182b;border-radius:999px;overflow:hidden;margin-top:12px}"
             + "#scanBar{height:100%;width:0;background:#22d3ee;transition:width .25s ease}"
-            + ".result{white-space:pre-wrap;line-height:1.55;background:#07182b;border-radius:12px;padding:13px;margin-top:12px;min-height:20px}"
+            + ".btn:disabled{opacity:.65}.badge{display:inline-block;background:#164e63;color:#a5f3fc;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;margin-left:6px}.result{white-space:pre-wrap;line-height:1.55;background:#07182b;border-radius:12px;padding:13px;margin-top:12px;min-height:20px}"
             + "</style></head><body>"
             + "<header><button class='burger' onclick='openSidebar()'>&#9776;</button>"
             + "<div class='brand'>Netvora<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>2.3.0</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>2.4.0</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>2.3.0</span></div>"
+            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>2.4.0</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
-            + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>"
+            + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>"
             + "<button class='nav' data-page='batch' onclick=\"go('batch')\">&#128203; Batch IP Plan</button>"
             + "<button class='nav' data-page='calculator' onclick=\"go('calculator')\">&#129518; Calculator</button>"
             + "<button class='nav' data-page='memory' onclick=\"go('memory')\">&#128190; Site Memory</button>"
@@ -301,10 +301,10 @@ public class MainActivity extends Activity {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b>2.3.0</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b>2.4.0</b><span>Version</span></div></div></div>"
             + "<div class='grid'>"
             + "<button class='tile' onclick=\"go('devices')\">Device Management<small>Add and open saved devices</small></button>"
-            + "<button class='tile' onclick=\"go('scanner')\">IP Scanner<small>Scan a Start IP to End IP range</small></button>"
+            + "<button class='tile' onclick=\"go('scanner')\">IP Scanner<small>Scan a Start IP to End IP range</small></button>" + "<button class='tile' onclick=\"go('saved')\">Saved Devices<small>View, search and clean saved devices</small></button>" + "<button class='tile' onclick=\"go('saved')\">Saved Devices<small>View, search and clean saved devices</small></button>"
             + "<button class='tile' onclick=\"go('batch')\">Batch IP Plan<small>Create IP lists for projects</small></button>"
             + "<button class='tile' onclick=\"go('calculator')\">Calculator<small>Subnet and storage tools</small></button>"
             + "<button class='tile' onclick=\"go('memory')\">Site Memory<small>Save site notes on this phone</small></button>"
@@ -319,8 +319,8 @@ public class MainActivity extends Activity {
             + "<label>Notes</label><textarea id='devNotes' placeholder='Location, model, port, remarks'></textarea>"
             + "<button class='btn' onclick='addDevice()'>Save Device</button></div>"
             + "<label>Search devices</label><input id='devSearch' placeholder='Search name, IP or type' oninput='renderDevices()'>"
-            + "<div id='deviceList'></div></section>"
-            + "<section id='page-scanner' class='page'><h1>IP Scanner</h1><p class='muted'>Scan the same Wi-Fi/LAN for cameras, NVRs and ZK devices.</p>"
+            + "<div id='deviceList'></div>" + "<div class='card'><h2>Saved Devices</h2><p class='muted'>Saved devices with type, hostname and open ports. Duplicates are prevented by IP address.</p><label>Search saved devices</label><input id='devSavedSearch' placeholder='Search name, IP, type, hostname or port' oninput='renderSavedDevices()'><button class='btn secondary' onclick='cleanDuplicates()'>Clean Duplicates</button><div id='devSavedList'></div></div></section>"
+            + "<section id='page-saved' class='page'><h1>Saved Devices</h1><p class='muted'>Devices saved on this phone, with type, hostname and open ports.</p><div class='card'><label>Search saved devices</label><input id='savedSearch' placeholder='Search name, IP, type, hostname or port' oninput='renderSavedDevices()'><button class='btn secondary' onclick='cleanDuplicates()'>Clean Duplicates</button><div id='savedList'></div></div></section>" + "<section id='page-scanner' class='page'><h1>IP Scanner</h1><p class='muted'>Scan the same Wi-Fi/LAN for cameras, NVRs and ZK devices.</p>"
             + "<div class='card'><div class='row'><div><label>Start IP</label><input id='scanStart' inputmode='decimal' value='192.168.1.1'></div>"
             + "<div><label>End IP</label><input id='scanEnd' inputmode='decimal' value='192.168.1.254'></div></div>"
             + "<label>Timeout per device</label><select id='scanTimeout'><option value='350'>Fast (350 ms)</option><option value='700' selected>Normal (700 ms)</option><option value='1500'>Slow network (1500 ms)</option></select>"
@@ -348,49 +348,48 @@ public class MainActivity extends Activity {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>2.3.0</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>2.4.0</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer Netvora version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()'>Download Update</button>"
             + "<p class='muted'>The APK downloads directly inside Netvora to your Downloads folder. No browser or GitHub page opens.</p></div></section>"
             + "</main><script>"
-            + "var currentPage='home';var latestApkUrl='';var scanCount=0;"
-            + "var titles={home:'Home Dashboard',devices:'Device Management',scanner:'IP Scanner',batch:'Batch IP Plan',calculator:'Calculator',memory:'Site Memory',update:'Check Update'};"
+            + "var currentPage='home';var latestApkUrl='';var scanCount=0;var scanResultsData=[];"
+            + "var titles={home:'Home Dashboard',devices:'Device Management',scanner:'IP Scanner',saved:'Saved Devices',batch:'Batch IP Plan',calculator:'Calculator',memory:'Site Memory',update:'Check Update'};"
             + "function el(id){return document.getElementById(id);}"
             + "function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}"
             + "function openSidebar(){el('sidebar').classList.add('open');el('overlay').classList.add('open');}"
             + "function closeSidebar(){el('sidebar').classList.remove('open');el('overlay').classList.remove('open');}"
             + "function go(page){currentPage=page;var pages=document.querySelectorAll('.page');for(var i=0;i<pages.length;i++){pages[i].classList.remove('active');}"
             + "el('page-'+page).classList.add('active');var navs=document.querySelectorAll('.nav');for(var j=0;j<navs.length;j++){navs[j].classList.toggle('active',navs[j].getAttribute('data-page')===page);}"
-            + "el('pageTitle').textContent=titles[page]||'Netvora';closeSidebar();window.scrollTo(0,0);refreshStats();}"
+            + "el('pageTitle').textContent=titles[page]||'Netvora';closeSidebar();window.scrollTo(0,0);refreshStats();if(page==='saved'||page==='devices')renderDevices();}"
             + "function handleBack(){if(el('sidebar').classList.contains('open')){closeSidebar();return 'handled';}if(currentPage!=='home'){go('home');return 'handled';}return 'exit';}"
             + "function load(key){try{return JSON.parse(localStorage.getItem(key)||'[]');}catch(e){return [];}}"
             + "function save(key,value){localStorage.setItem(key,JSON.stringify(value));refreshStats();}"
-            + "function refreshStats(){el('statDevices').textContent=load('netvora_devices').length;el('statMemory').textContent=load('netvora_memory').length;}"
-            + "function addDevice(){var ip=el('devIp').value.trim();if(!ip){alert('Enter an IP address.');return;}var devices=load('netvora_devices');"
-            + "devices.unshift({name:el('devName').value.trim()||ip,ip:ip,type:el('devType').value,user:el('devUser').value.trim(),pass:el('devPass').value,notes:el('devNotes').value.trim()});"
+            + "function refreshStats(){el('statDevices').textContent=getDevices().length;el('statMemory').textContent=load('netvora_memory').length;}"
+            + "function parsePorts(p){if(!p)return[];if(Object.prototype.toString.call(p)==='[object Array]')return p;return String(p).split(',').map(function(x){return parseInt(x,10);}).filter(function(x){return !isNaN(x);});}function hasPort(ports,p){return ports.indexOf(p)>=0;}function hostHas(h,words){for(var i=0;i<words.length;i++){if(h.indexOf(words[i])>=0)return true;}return false;}function classifyDevice(ip,hostname,portsValue){var h=String(hostname||'').toLowerCase();var ports=parsePorts(portsValue);var web=hasPort(ports,80)||hasPort(ports,443)||hasPort(ports,8080);if(hasPort(ports,4370)||hostHas(h,['zkteco','zk']))return 'ZK';if(hasPort(ports,554)||hasPort(ports,8000)||hasPort(ports,37777)||hasPort(ports,34567)||hasPort(ports,8899)||hostHas(h,['camera','ipcam','nvr','dvr','hikvision','dahua','cctv']))return 'Camera/NVR';if(hasPort(ports,62078)||hasPort(ports,5555)||hostHas(h,['iphone','android','galaxy','pixel','redmi','mobile','phone','oppo','vivo','realme','oneplus']))return 'Mobile';if(hasPort(ports,3389)||hasPort(ports,445)||hostHas(h,['desktop','laptop','macbook','imac','thinkpad','windows','pc-','-pc']))return 'Laptop/PC';if(hasPort(ports,8291)||hasPort(ports,161)||(hasPort(ports,53)&&web)||(hasPort(ports,23)&&web)||hostHas(h,['router','gateway','switch','mikrotik','tp-link','tplink','netgear','unifi','ubiquiti','cisco','dlink','d-link'])||((String(ip).slice(-2)==='.1'||String(ip).slice(-4)==='.254')&&web))return 'Router/Switch';if(hasPort(ports,22))return 'Laptop/PC';return 'Unknown';}function categoryForType(t){t=String(t||'');if(t.indexOf('Camera')>=0||t.indexOf('NVR')>=0)return 'Camera/NVR';if(t.indexOf('ZK')>=0)return 'ZK';if(t.indexOf('Router')>=0||t.indexOf('Switch')>=0)return 'Router/Switch';if(t.indexOf('Mobile')>=0)return 'Mobile';if(t.indexOf('Laptop')>=0||t.indexOf('PC')>=0)return 'Laptop/PC';return t&&t!=='Other'?t:'Unknown';}function deviceCategory(d){return d.category||categoryForType(d.type);}function normalizeDevices(list){var out=[];var seen={};(list||[]).forEach(function(d){if(!d||!d.ip)return;var ip=String(d.ip).trim();var key=ip.toLowerCase();if(seen[key]){var old=seen[key];['name','type','category','hostname','ports','user','pass','notes','savedAt'].forEach(function(k){if(!old[k]&&d[k])old[k]=d[k];});return;}d.ip=ip;if(!d.category)d.category=categoryForType(d.type);if(!d.hostname)d.hostname='';if(!d.ports)d.ports='';seen[key]=d;out.push(d);});return out;}function getDevices(){var raw=load('netvora_devices');var clean=normalizeDevices(raw);if(clean.length!==raw.length){try{localStorage.setItem('netvora_devices',JSON.stringify(clean));}catch(e){}}return clean;}function isSaved(ip){var devices=getDevices();for(var i=0;i<devices.length;i++){if(String(devices[i].ip).toLowerCase()===String(ip).toLowerCase())return true;}return false;}function deviceDetails(d){var cat=deviceCategory(d);var html='<div class=\\'muted\\'>Type: '+esc(cat)+(d.type&&d.type!==cat?' ('+esc(d.type)+')':'')+' &bull; '+esc(d.ip)+'</div>';html+='<div class=\\'muted\\'>Hostname: '+esc(d.hostname||'Not available')+'</div>';html+='<div class=\\'muted\\'>Open Ports: '+esc(d.ports||'None detected')+'</div>';html+='';if(d.savedAt)html+='<div class=\\'muted\\'>Saved: '+esc(d.savedAt)+'</div>';return html;}function savedDeviceItem(d){return '<div class=\\'item\\'><div class=\\'itemTop\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span>'+deviceDetails(d)+'</div></div><div class=\\'actions\\'><button class=\\'btn small\\' onclick=\\'openDeviceByIp(\"'+d.ip+'\")\\'>Open</button><button class=\\'btn danger\\' onclick=\\'deleteSavedDevice(\"'+d.ip+'\")\\'>Delete</button></div></div>';}function renderSavedInto(id,searchId){var box=el(id);if(!box)return;var q=el(searchId)?el(searchId).value.trim().toLowerCase():'';var devices=getDevices();var html='';devices.forEach(function(d){var text=((d.name||'')+' '+d.ip+' '+deviceCategory(d)+' '+(d.type||'')+' '+(d.hostname||'')+' '+(d.ports||'')).toLowerCase();if(q&&text.indexOf(q)<0)return;html+=savedDeviceItem(d);});box.innerHTML=html||'<p class=\\'muted\\'>No saved devices found.</p>';}function renderSavedDevices(){renderSavedInto('savedList','savedSearch');renderSavedInto('devSavedList','devSavedSearch');}function cleanDuplicates(){var raw=load('netvora_devices');var clean=normalizeDevices(raw);var removed=raw.length-clean.length;save('netvora_devices',clean);renderDevices();if(scanResultsData.length)renderScanResults();alert(removed>0?('Duplicate devices removed: '+removed):'No duplicate devices found.');}function deleteSavedDevice(ip){if(!confirm('Delete saved device '+ip+'?'))return;var devices=getDevices().filter(function(d){return String(d.ip).toLowerCase()!==String(ip).toLowerCase();});save('netvora_devices',devices);renderDevices();if(scanResultsData.length)renderScanResults();}function openDeviceByIp(ip){var devices=getDevices();for(var i=0;i<devices.length;i++){if(devices[i].ip===ip){openDevice(i);return;}}}function renderScanResults(){var box=el('scanResults');if(!box)return;var html='';scanResultsData.forEach(function(r){var saved=isSaved(r.ip);html+='<div class=\\'item\\'><div class=\\'itemTop\\'><div><b>'+esc(r.ip)+'</b><span class=\\'badge\\'>'+esc(r.category)+'</span><div class=\\'muted\\'>Type: '+esc(r.category)+'</div><div class=\\'muted\\'>Hostname: '+esc(r.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(r.ports||'None detected')+'</div></div></div>';html+=saved?'<button class=\\'btn small secondary\\' disabled>Already Saved</button>':'<button class=\\'btn small\\' onclick=\\'saveScanned(\"'+r.ip+'\",this)\\'>Save Device</button>';html+='<button class=\\'btn small secondary\\' onclick=\\'openIp(\"'+r.ip+'\")\\'>Open</button></div>';});box.innerHTML=html;}" + "function addDevice(){var ip=el('devIp').value.trim();if(!ip){alert('Enter an IP address.');return;}if(isSaved(ip)){alert('Already Saved: a device with IP '+ip+' is already saved.');return;}var devices=getDevices();"
+            + "devices.unshift({name:el('devName').value.trim()||ip,ip:ip,type:el('devType').value,user:el('devUser').value.trim(),pass:el('devPass').value,notes:el('devNotes').value.trim(),category:categoryForType(el('devType').value),hostname:'',ports:'',savedAt:new Date().toLocaleString()});"
             + "save('netvora_devices',devices);el('devName').value='';el('devIp').value='';el('devUser').value='';el('devPass').value='';el('devNotes').value='';renderDevices();alert('Device saved.');}"
-            + "function renderDevices(){var q=(el('devSearch').value||'').toLowerCase();var devices=load('netvora_devices');var html='';"
-            + "for(var i=0;i<devices.length;i++){var d=devices[i];var text=(d.name+' '+d.ip+' '+d.type).toLowerCase();if(q&&text.indexOf(q)<0)continue;"
-            + "html+='<div class=\\'item\\'><div class=\\'itemTop\\'><div><b>'+esc(d.name)+'</b><div class=\\'muted\\'>'+esc(d.type)+' &bull; '+esc(d.ip)+'</div></div></div>';"
-            + "if(d.user)html+='<div class=\\'muted\\'>User: '+esc(d.user)+'</div>';if(d.notes)html+='<div class=\\'muted\\'>'+esc(d.notes)+'</div>';"
-            + "html+='<div class=\\'actions\\'><button class=\\'btn small\\' onclick=\\'openDevice('+i+')\\'>Open</button>';"
-            + "html+='<button class=\\'btn danger\\' onclick=\\'deleteDevice('+i+')\\'>Delete</button></div></div>';}"
-            + "el('deviceList').innerHTML=html||'<div class=\\'item muted\\'>No devices saved yet.</div>';refreshStats();}"
-            + "function deleteDevice(i){var devices=load('netvora_devices');devices.splice(i,1);save('netvora_devices',devices);renderDevices();}"
-            + "function openDevice(i){var d=load('netvora_devices')[i];if(d&&window.Android)Android.openUrl('http://'+d.ip);}"
+            + "function renderDevices(){var q=(el('devSearch').value||'').toLowerCase();var devices=getDevices();var html='';"
+            + "for(var i=0;i<devices.length;i++){var d=devices[i];var text=((d.name||'')+' '+d.ip+' '+deviceCategory(d)+' '+(d.type||'')+' '+(d.hostname||'')+' '+(d.ports||'')).toLowerCase();if(q&&text.indexOf(q)<0)continue;"
+            + "html+='<div class=\\\'item\\\'><div class=\\\'itemTop\\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span><div class=\\\'muted\\\'>'+esc(deviceCategory(d))+' &bull; '+esc(d.ip)+'</div><div class=\\'muted\\'>Hostname: '+esc(d.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(d.ports||'None detected')+'</div></div></div>';"
+            + "if(d.user)html+='<div class=\\\'muted\\\'>User: '+esc(d.user)+'</div>';if(d.notes)html+='<div class=\\\'muted\\\'>'+esc(d.notes)+'</div>';"
+            + "html+='<div class=\\\'actions\\\'><button class=\\\'btn small\\\' onclick=\\\'openDevice('+i+')\\\'>Open</button>';"
+            + "html+='<button class=\\\'btn danger\\\' onclick=\\\'deleteDevice('+i+')\\\'>Delete</button></div></div>';}"
+            + "el('deviceList').innerHTML=html||'<div class=\\'item muted\\'>No devices saved yet.</div>';refreshStats();renderSavedDevices();}" + "function deleteDevice(i){var devices=getDevices();devices.splice(i,1);save('netvora_devices',devices);renderDevices();}"
+            + "function openDevice(i){var d=getDevices()[i];if(d&&window.Android)Android.openUrl('http://'+d.ip);}"
             + "function startScan(){var start=el('scanStart').value.trim();var end=el('scanEnd').value.trim();if(!start||!end){alert('Enter Start IP and End IP.');return;}"
-            + "scanCount=0;el('scanResults').innerHTML='';el('scanBar').style.width='0%';el('scanBtn').disabled=true;el('scanBtn').textContent='Scanning...';"
+            + "scanCount=0;scanResultsData=[];el('scanResults').innerHTML='';el('scanBar').style.width='0%';el('scanBtn').disabled=true;el('scanBtn').textContent='Scanning...';"
             + "el('scanStatus').textContent='Scanning '+start+' to '+end+' ...';if(window.Android)Android.scanRange(start,end,parseInt(el('scanTimeout').value,10));}"
-            + "function addScanResult(ip,ports){scanCount++;var div=document.createElement('div');div.className='item';"
-            + "div.innerHTML='<b>'+esc(ip)+'</b><div class=\\'muted\\'>'+(ports?'Open ports: '+esc(ports):'Reachable on the network')+'</div>'"
-            + "+'<div class=\\'actions\\'><button class=\\'btn small\\' onclick=\\'saveScanned(\\\"'+ip+'\\\")\\'>Save Device</button>'"
-            + "+'<button class=\\'btn small secondary\\' onclick=\\'openIp(\\\"'+ip+'\\\")\\'>Open</button></div>';el('scanResults').appendChild(div);}"
+            + "function addScanResult(ip,ports,hostname){scanCount++;scanResultsData.push({ip:ip,ports:ports||'',hostname:hostname||'',category:classifyDevice(ip,hostname||'',ports||'')});renderScanResults();}"
+            + "if(false){var oldScanHtml='<b>'+esc(ip)+'</b><div class=\\\'muted\\\'>'+(ports?'Open ports: '+esc(ports):'Reachable on the network')+'</div>'"
+            + "+'<div class=\\\'actions\\\'><button class=\\\'btn small\\\' onclick=\\\'saveScanned(\\\"'+ip+'\\\")\\\'>Save Device</button>'"
+            + "+'<button class=\\\'btn small secondary\\\' onclick=\\\'openIp(\\\"'+ip+'\\\")\\\'>Open</button></div>';}"
             + "function openIp(ip){if(window.Android)Android.openUrl('http://'+ip);}"
-            + "function saveScanned(ip){var devices=load('netvora_devices');devices.unshift({name:ip,ip:ip,type:'Other',user:'',pass:'',notes:'Found by IP Scanner'});save('netvora_devices',devices);alert('Saved '+ip+' in Device Management.');}"
+            + "function saveScanned(ip,btn){if(isSaved(ip)){if(btn){btn.textContent='Already Saved';btn.disabled=true;}alert('Already Saved: a device with IP '+ip+' is already saved.');return;}var result={category:'Unknown',hostname:'',ports:''};for(var i=0;i<scanResultsData.length;i++){if(scanResultsData[i].ip===ip)result=scanResultsData[i];}var devices=getDevices();devices.unshift({name:result.hostname||(result.category+' '+ip),ip:ip,type:result.category,category:result.category,hostname:result.hostname||'',ports:result.ports||'',user:'',pass:'',notes:'Found by IP Scanner',savedAt:new Date().toLocaleString()});save('netvora_devices',devices);renderDevices();if(btn){btn.textContent='Saved';btn.disabled=true;}alert('Saved '+ip+' in Device Management.');}"
             + "function updateScanProgress(done,total){var pct=total?Math.round(done*100/total):0;el('scanBar').style.width=pct+'%';el('scanStatus').textContent='Scanned '+done+' of '+total+' addresses. Found '+scanCount+'.';}"
             + "function scanDone(found,error){el('scanBtn').disabled=false;el('scanBtn').textContent='Start Scan';el('scanBar').style.width='100%';"
-            + "el('scanStatus').textContent=error?error:('Scan complete. Found '+found+' device(s).');if(!error&&found===0)el('scanResults').innerHTML='<div class=\\'item muted\\'>No devices responded in this range.</div>';}"
+            + "el('scanStatus').textContent=error?error:('Scan complete. Found '+found+' device(s).');if(!error&&found===0)el('scanResults').innerHTML='<div class=\\\'item muted\\\'>No devices responded in this range.</div>';}"
             + "function ipParts(ip){var p=ip.trim().split('.');if(p.length!==4)return null;for(var i=0;i<4;i++){p[i]=parseInt(p[i],10);if(isNaN(p[i])||p[i]<0||p[i]>255)return null;}return p;}"
             + "function ipNum(p){return ((p[0]<<24)>>>0)+(p[1]<<16)+(p[2]<<8)+p[3];}"
             + "function numIp(n){return ((n>>>24)&255)+'.'+((n>>>16)&255)+'.'+((n>>>8)&255)+'.'+(n&255);}"
@@ -407,9 +406,9 @@ public class MainActivity extends Activity {
             + "function addMemory(){var site=el('memSite').value.trim();if(!site){alert('Enter a site name.');return;}var items=load('netvora_memory');"
             + "items.unshift({site:site,notes:el('memNotes').value.trim(),date:new Date().toLocaleString()});save('netvora_memory',items);el('memSite').value='';el('memNotes').value='';renderMemory();}"
             + "function renderMemory(){var items=load('netvora_memory');var html='';for(var i=0;i<items.length;i++){var m=items[i];"
-            + "html+='<div class=\\'item\\'><div class=\\'itemTop\\'><b>'+esc(m.site)+'</b><button class=\\'btn danger\\' onclick=\\'deleteMemory('+i+')\\'>Delete</button></div>';"
-            + "html+='<div class=\\'muted\\'>'+esc(m.date||'')+'</div><div class=\\'muted\\'>'+esc(m.notes)+'</div></div>';}"
-            + "el('memoryList').innerHTML=html||'<div class=\\'item muted\\'>No site notes saved yet.</div>';refreshStats();}"
+            + "html+='<div class=\\\'item\\\'><div class=\\\'itemTop\\\'><b>'+esc(m.site)+'</b><button class=\\\'btn danger\\\' onclick=\\\'deleteMemory('+i+')\\\'>Delete</button></div>';"
+            + "html+='<div class=\\\'muted\\\'>'+esc(m.date||'')+'</div><div class=\\\'muted\\\'>'+esc(m.notes)+'</div></div>';}"
+            + "el('memoryList').innerHTML=html||'<div class=\\\'item muted\\\'>No site notes saved yet.</div>';refreshStats();}"
             + "function deleteMemory(i){var items=load('netvora_memory');items.splice(i,1);save('netvora_memory',items);renderMemory();}"
             + "function checkUpdate(){el('updateStatus').textContent='Checking for updates...';if(window.Android)Android.checkUpdate();else el('updateStatus').textContent='Update check is available inside the Netvora app.';}"
             + "function onUpdateResult(latest,apkUrl,notes,available){latestApkUrl=apkUrl||'';"
@@ -418,7 +417,7 @@ public class MainActivity extends Activity {
             + "function onUpdateError(message){el('updateStatus').textContent=message;}"
             + "function downloadUpdate(){el('updateStatus').textContent='Download started. Netvora.apk will save to your Downloads folder.';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
             + "(function(){if(window.Android&&Android.getVersion){var v=Android.getVersion();var nodes=document.querySelectorAll('.appVersion');for(var i=0;i<nodes.length;i++)nodes[i].textContent=v;}"
-            + "renderDevices();renderMemory();refreshStats();})();"
+            + "getDevices();renderDevices();renderMemory();refreshStats();})();"
             + "</script></body></html>";
     }
 }
