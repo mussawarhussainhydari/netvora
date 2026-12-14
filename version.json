@@ -1,8 +1,9 @@
 {
   "name": "Netvora",
-  "version": "2.5.0",
-  "version_code": 250,
+  "version": "2.6.0",
+  "version_code": 260,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.5.0/Netvora.apk",
-  "notes": "Permanent Android signing so future updates install over this version. Uninstall the old app one last time before installing v2.5.0. Includes sidebar, device type/hostname/ports, Saved/Already Saved duplicate prevention, Saved Devices, cache clear, in-app update and back button."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.0/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.0/Netvora.exe",
+  "notes": "v2.6.0: Fixed duplicate Saved Devices, improved device identification (router/camera/mobile/laptop/ZK) with MAC and vendor guess, added NVR Camera Passwords page. Permanent Android signing so updates install over previous version."
 }
