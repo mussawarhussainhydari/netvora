@@ -1,11 +1,17 @@
 package com.netvora.app;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.URL;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -54,6 +60,42 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+
+        private volatile String apkUrl = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
+        @JavascriptInterface public void checkUpdate() {
+            new Thread(() -> {
+                String msg;
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(
+                        "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json").openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                    StringBuilder sb = new StringBuilder(); String line;
+                    try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream()))) {
+                        while ((line = r.readLine()) != null) sb.append(line);
+                    }
+                    String json = sb.toString();
+                    java.util.regex.Matcher mv = java.util.regex.Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+                    java.util.regex.Matcher ma = java.util.regex.Pattern.compile("\"apk_url\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+                    String latest = mv.find() ? mv.group(1) : "";
+                    if (ma.find() && ma.group(1).startsWith("https://github.com/mussawarhussainhydari/netvora/releases/")) apkUrl = ma.group(1);
+                    if (latest.isEmpty()) msg = "Update check nahi ho saka, internet check karein.";
+                    else if (latest.equals("2.2.0")) msg = "Aap latest version v2.2.0 par hain.";
+                    else msg = "Naya update available hai: v" + latest + " (current v2.2.0). Download Update dabayein, APK seedha download hogi.";
+                } catch (Exception e) {
+                    msg = "Update server tak nahi pohncha, internet check karein.";
+                }
+                final String m = msg;
+                runOnUiThread(() -> web.evaluateJavascript("updateMsg(" + quote(m) + ")", null));
+            }).start();
+        }
+        @JavascriptInterface public void downloadUpdate() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))); }
+                catch (Exception e) {
+                    web.evaluateJavascript("updateMsg('Download open nahi ho saka, internet/browser check karein.')", null);
+                }
+            });
+        }
         private long ipToLong(String ip) {
             String[] p = ip.split("\\.");
             if (p.length != 4) throw new IllegalArgumentException("bad ip");
@@ -126,7 +168,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         String html = "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>body{font-family:sans-serif;margin:16px;background:#eef2f7}header{background:#123c69;color:white;padding:20px;border-radius:14px}section{background:white;padding:18px;margin:14px 0;border-radius:14px}input{padding:10px;margin:4px;width:42%}button{padding:10px 16px;background:#1677ff;color:white;border:0;border-radius:8px;margin:4px}</style></head><body>"
-            + "<header><h1>Netvora</h1><p>CCTV - Network - ZK Attendance / Access Control - v2.1.0</p></header>"
+            + "<header><h1>Netvora</h1><p>CCTV - Network - ZK Attendance / Access Control - v2.2.0</p></header>"
             + "<section><h2>Home Dashboard</h2><p id=stats>Scan ke baad yahan total devices, Camera/NVR, ZK aur free IPs nazar aayengi.</p></section>"
             + "<section><h2>Device Management</h2><p>Start IP aur End IP likh kar exact range scan karein.</p>"
             + "Start IP <input id=sip value='192.168.1.1'><br>End IP <input id=eip value='192.168.1.254'><br>"
@@ -137,13 +179,15 @@ public class MainActivity extends Activity {
             + "<button onclick=batch()>Plan Banao</button><div id=batchout></div></section>"
             + "<section><h2>Bandwidth &amp; Storage Calculator</h2>Cameras <input id=c type=number value=12> Mbps <input id=m type=number value=3> Days <input id=d type=number value=30>"
             + "<button onclick=calc()>Calculate</button><p id=o></p></section>"
-            + "<section><h2>Check Update</h2><p>Current version v2.1.0. Naya version GitHub se check karein, old app delete karne ki zaroorat nahi, update usi par install hoga.</p>"
-            + "<button onclick=\"window.open('https://github.com/mussawarhussainhydari/netvora/actions')\">Check / Download Update</button></section>"
+            + "<section><h2>Check Update</h2><p>Current version v2.2.0. Check Update se naya version pata chalega, Download Update se APK seedha download hogi (workflows page nahi khulega). Old app delete karne ki zaroorat nahi.</p>"
+            + "<button onclick=\"updateMsg('Checking...');Netvora.checkUpdate()\">Check Update</button>"
+            + "<button onclick=\"Netvora.downloadUpdate()\">Download Update</button><p id=updmsg></p></section>"
             + "<section><h2>Site Memory</h2><p>Site, device aur fault history laptop version mein save hoti hai. Mobile sync next step hai.</p></section>"
             + "<script>"
             + "let allDevices=[];"
             + "function startScan(){summary.textContent='Scanning...';used.textContent='-';free.textContent='-';Netvora.scanRange(sip.value,eip.value)}"
             + "function scanError(msg){summary.textContent=msg}"
+            + "function updateMsg(msg){updmsg.textContent=msg}"
             + "function showScan(u,f,usedText,freeText){summary.innerHTML='Used IPs: <b>'+u+'</b> &nbsp; Free IPs: <b>'+f+'</b>';"
             + "allDevices=usedText?usedText.split('\\n'):[];renderDevices(allDevices);"
             + "let cam=allDevices.filter(x=>x.includes('Camera')).length;let zk=allDevices.filter(x=>x.includes('ZK')).length;"
