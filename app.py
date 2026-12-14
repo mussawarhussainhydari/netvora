@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 DB = os.path.join(BASE, "site_ai.db")
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
 
@@ -46,24 +46,30 @@ def arp_table():
     except Exception: pass
     return out
 
-def guess_type(ports):
+def guess_type(ports, hostname=""):
+    h = (hostname or "").lower()
     if 4370 in ports: return "ZK attendance/access"
-    if 554 in ports or 8000 in ports or 37777 in ports: return "Camera/NVR"
+    # Hostname pehle: mobile/laptop/router ko sirf web/RTSP port ki wajah se camera na kahen
+    if any(k in h for k in ("iphone","android","galaxy","redmi","vivo","oppo","realme","huawei","honor","poco","oneplus","-a26","sm-")): return "Mobile"
+    if any(k in h for k in ("laptop","desktop","macbook","windows","-pc","pc-","thinkpad","latitude","inspiron")): return "Laptop/PC"
+    if any(k in h for k in ("router","gateway","etisalat","archer","tplink","tp-link","hub","ont","modem")): return "Router"
+    if any(k in h for k in ("camera","ipc","nvr","dvr","hikvision","dahua","uniview","unv")): return "Camera/NVR"
+    if 554 in ports or 37777 in ports or 34567 in ports: return "Camera/NVR"
+    if 8000 in ports and (80 in ports or 554 in ports): return "Camera/NVR (possible)"
     if 161 in ports: return "Switch/network"
+    if 22 in ports or 3389 in ports: return "Laptop/PC (possible)"
     if 80 in ports or 443 in ports: return "Web device"
     return "Unknown device"
 
-def scan(cidr):
-    net = ipaddress.ip_network(cidr, strict=False)
-    if net.num_addresses > 1024:
-        raise ValueError("Scan range too large. Use /24 or smaller.")
-    hosts = list(net.hosts())
+def scan_hosts(hosts):
+    if len(hosts) > 1024:
+        raise ValueError("Scan range too large. Zyada se zyada 1024 IPs rakhein.")
     def check(ip):
         if not ping(ip): return None
         ports = [p for p in (80,443,554,8000,37777,4370,161,22,23,34567) if port_open(ip,p)]
         try: host = socket.gethostbyaddr(str(ip))[0]
         except Exception: host = ""
-        return {"ip":str(ip),"hostname":host,"open_ports":ports,"type":guess_type(ports),
+        return {"ip":str(ip),"hostname":host,"open_ports":ports,"type":guess_type(ports, host),
                 "mac":"","model":"","serial":"","status":"online"}
     with ThreadPoolExecutor(max_workers=64) as ex:
         devices = [r for r in ex.map(check, hosts) if r]
@@ -72,6 +78,15 @@ def scan(cidr):
     used = {d["ip"] for d in devices}
     free = [str(h) for h in hosts if str(h) not in used]
     return {"devices":devices,"free_ips":free,"used_count":len(devices),"free_count":len(free)}
+
+def scan(cidr):
+    net = ipaddress.ip_network(cidr, strict=False)
+    return scan_hosts(list(net.hosts()))
+
+def scan_range(start, end):
+    a = ipaddress.ip_address(start); b = ipaddress.ip_address(end)
+    if int(b) < int(a): raise ValueError("End IP, Start IP se chhoti hai.")
+    return scan_hosts([ipaddress.ip_address(i) for i in range(int(a), int(b)+1)])
 
 # ---------- ONVIF (device info + IP change, credentials never stored) ----------
 def _wsse(user, password):
@@ -166,7 +181,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 </style>
-<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.0.0</p>
+<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.1.0</p>
 <button onclick=checkUpdate()>Check Update</button> <button id=updBtn style=display:none onclick=applyUpdate()>Update Now</button>
 <span id=updmsg></span></header>
 <nav>
@@ -183,7 +198,8 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 <p>Mobile se link: mobile ko same Wi-Fi par rakhein aur browser mein laptop ka IP <b>:8765</b> ke saath kholein, maslan <b>http://192.168.1.50:8765</b></p></section>
 
 <section id=scanTab class=tab style=display:none><h2>Device Management</h2>
-<input id=cidr value='192.168.1.0/24'><button onclick=doScan()>Scan Network</button> <span class=msg id=scanmsg>Ready</span><br>
+Start IP <input id=sip value='192.168.1.1'> End IP <input id=eip value='192.168.1.254'><button onclick=doScanRange()>Scan Range</button><br>
+Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()>Scan Network</button> <span class=msg id=scanmsg>Ready</span><br>
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div id=scanout></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
@@ -216,6 +232,9 @@ updmsg.textContent=d.update_available?('Update available: v'+d.latest+' (current
 updBtn.style.display=d.update_available?'inline-block':'none'}
 async function applyUpdate(){if(!confirm('Update install karun? Site data mehfooz rahega.'))return;
 let d=await j('/api/update/apply',{method:'POST'});updmsg.textContent=d.note||d.error||'Done'}
+async function doScanRange(){scanmsg.textContent='Scanning range, please wait...';let d=await j('/api/scan?start='+encodeURIComponent(sip.value)+'&end='+encodeURIComponent(eip.value));
+if(d.error){scanmsg.textContent=d.error;return}DEV=d.devices;FREE=d.free_ips;
+scanmsg.textContent=d.used_count+' devices online, '+d.free_count+' IPs free';render();stats()}
 async function doScan(){scanmsg.textContent='Scanning, please wait...';let d=await j('/api/scan?cidr='+encodeURIComponent(cidr.value));
 if(d.error){scanmsg.textContent=d.error;return}DEV=d.devices;FREE=d.free_ips;
 scanmsg.textContent=d.used_count+' devices online, '+d.free_count+' IPs free';render();stats()}
@@ -294,7 +313,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/api/version": self.send_json({"name":"Netvora","version":VERSION}); return
         if u.path == "/api/update/check": self.send_json(check_update()); return
         if u.path == "/api/scan":
-            try: self.send_json(scan(q.get("cidr",["192.168.1.0/24"])[0]))
+            try:
+                if q.get("start") and q.get("end"): self.send_json(scan_range(q["start"][0], q["end"][0]))
+                else: self.send_json(scan(q.get("cidr",["192.168.1.0/24"])[0]))
             except Exception as e: self.send_json({"error":str(e)},400)
             return
         if u.path == "/api/all":
