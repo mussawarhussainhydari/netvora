@@ -1,8 +1,8 @@
 {
   "name": "Netvora",
-  "version": "2.4.0",
-  "version_code": 240,
+  "version": "2.5.0",
+  "version_code": 250,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.4.0/Netvora.apk",
-  "notes": "IP Scanner now shows device type, hostname and open ports, prevents duplicate saves by IP, and adds a Saved Devices page with search, delete and duplicate cleanup. Sidebar, cache clear, in-app update and back button kept working."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.5.0/Netvora.apk",
+  "notes": "Permanent Android signing so future updates install over this version. Uninstall the old app one last time before installing v2.5.0. Includes sidebar, device type/hostname/ports, Saved/Already Saved duplicate prevention, Saved Devices, cache clear, in-app update and back button."
 }
