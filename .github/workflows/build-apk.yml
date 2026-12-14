@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - "android/**"
+      - "version.json"
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,4 +26,11 @@ jobs:
         with:
           name: Netvora-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
+      - name: Publish direct-download release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          cp android/app/build/outputs/apk/debug/app-debug.apk Netvora.apk
+          gh release view "v$VERSION" >/dev/null 2>&1 || gh release create "v$VERSION" --title "Netvora v$VERSION" --notes "Netvora v$VERSION direct APK download."
+          gh release upload "v$VERSION" Netvora.apk --clobber
