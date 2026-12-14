@@ -1,6 +1,8 @@
 {
   "name": "Netvora",
-  "version": "2.2.0",
+  "version": "2.3.0",
+  "version_code": 230,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.3.0/Netvora.apk",
+  "notes": "Proper sidebar menu, IP Scanner with Start/End IP, in-app Check Update with direct APK download, cache cleared on start, and working back button."
 }
