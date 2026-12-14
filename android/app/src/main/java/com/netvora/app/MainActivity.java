@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
         StringBuilder out = new StringBuilder();
         for (int i = quote + 1; i < json.length(); i++) {
             char c = json.charAt(i);
-            if (c == '\\\' && i + 1 < json.length()) { out.append(json.charAt(++i)); continue; }
+            if (c == '\\' && i + 1 < json.length()) { out.append(json.charAt(++i)); continue; }
             if (c == '"') break;
             out.append(c);
         }
