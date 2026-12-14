@@ -50,14 +50,14 @@ def guess_type(ports, hostname=""):
     h = (hostname or "").lower()
     if 4370 in ports: return "ZK attendance/access"
     # Hostname pehle: mobile/laptop/router ko sirf web/RTSP port ki wajah se camera na kahen
-    if any(k in h for k in ("iphone","android","galaxy","redmi","vivo","oppo","realme","huawei","honor","poco","oneplus","-a26","sm-")): return "Mobile"
+    if any(k in h for k in ("iphone","android","galaxy","redmi","vivo","oppo","realme","huawei","honor","poco","samsung","benco","infinix","tecno","xiaomi","oneplus","pixel","-a26","-a10s","oneplus","-a26","sm-")): return "Mobile"
     if any(k in h for k in ("laptop","desktop","macbook","windows","-pc","pc-","thinkpad","latitude","inspiron")): return "Laptop/PC"
     if any(k in h for k in ("router","gateway","etisalat","archer","tplink","tp-link","hub","ont","modem")): return "Router"
-    if any(k in h for k in ("camera","ipc","nvr","dvr","hikvision","dahua","uniview","unv")): return "Camera/NVR"
+    if any(k in h for k in ("camera","ipc","cam","nvr","dvr","hikvision","dahua","uniview","unv","imou","ezviz","tapo","v380")): return "Camera/NVR"
     if 554 in ports or 37777 in ports or 34567 in ports: return "Camera/NVR"
     if 8000 in ports and (80 in ports or 554 in ports): return "Camera/NVR (possible)"
     if 161 in ports: return "Switch/network"
-    if 22 in ports or 3389 in ports: return "Laptop/PC (possible)"
+    if 445 in ports or 22 in ports or 3389 in ports: return "Laptop/PC (possible)"
     if 80 in ports or 443 in ports: return "Web device"
     return "Unknown device"
 
@@ -66,7 +66,7 @@ def scan_hosts(hosts):
         raise ValueError("Scan range too large. Zyada se zyada 1024 IPs rakhein.")
     def check(ip):
         if not ping(ip): return None
-        ports = [p for p in (80,443,554,8000,37777,4370,161,22,23,34567) if port_open(ip,p)]
+        ports = [p for p in (80,443,554,8000,37777,4370,161,22,23,34567,445,3389,8899) if port_open(ip,p)]
         try: host = socket.gethostbyaddr(str(ip))[0]
         except Exception: host = ""
         return {"ip":str(ip),"hostname":host,"open_ports":ports,"type":guess_type(ports, host),
