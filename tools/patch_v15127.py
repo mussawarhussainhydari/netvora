@@ -12,7 +12,7 @@ def must(c, m):
         raise SystemExit('PATCH FAIL: ' + m)
 
 def sub(t, pat, repl, msg, count=1, flags=0):
-    n, c = re.subn(pat, lambda m: re.sub(r'\\([1-9])', lambda g: m.group(int(g.group(1))) or '', repl).replace('\\n', '\n') if '\\1' in repl else repl), t, count=count, flags=flags)
+    n, c = re.subn(pat, lambda m: (re.sub(r'\\([1-9])', lambda g: m.group(int(g.group(1))) or '', repl).replace('\\n', '\n') if '\\1' in repl else repl), t, count=count, flags=flags)
     must(c >= 1, msg)
     return n
 
