@@ -19,13 +19,13 @@ jobs:
           python-version: "3.12"
 
       - name: Check Python syntax
-        run: python -m py_compile app.py nvr_tools.py
+        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.EXTRA_JS; assert app.VERSION == '2.6.2'; print('desktop smoke ok', app.VERSION)"
 
       - name: Install PyInstaller
         run: python -m pip install --upgrade pip pyinstaller
 
       - name: Build Netvora.exe
-        run: pyinstaller --onefile --name Netvora app.py
+        run: pyinstaller --onefile --name Netvora --hidden-import net_tools app.py
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
@@ -38,9 +38,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $version = (Get-Content version.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF -ne 'refs/heads/main') { Write-Host 'Branch build only; not publishing a release.'; exit 0 }; $version = (Get-Content version.json | ConvertFrom-Json).version
           $tag = "v$version"
-          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v2.6.1 fixes: removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count consistent on load."
+          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v2.6.2 fixes Android background scanning with a foreground service (progress notification with Stop, saved/restored results, completion notification) for IP scan and SADP/ONVIF discovery, and adds CSV export, saved IP ranges, device-type confidence reasons, site snapshot compare, Wake-on-LAN, ping graph, traceroute, expanded offline MAC vendors and an RTSP open-in-player helper. In-app RTSP live view is deferred to a later release."
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "Netvora $tag" --notes $notes
