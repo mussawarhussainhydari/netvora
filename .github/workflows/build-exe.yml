@@ -2,6 +2,16 @@ name: Build Netvora EXE
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - app.py
+      - net_tools.py
+      - site_vault.js
+      - version.json
+      - tests/check_navigation.py
+      - tests/navigation_dom.js
+      - .github/workflows/build-exe.yml
 
 permissions:
   contents: write
