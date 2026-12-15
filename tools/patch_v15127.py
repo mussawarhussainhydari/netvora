@@ -44,9 +44,9 @@ def replace_func(t, sig, new, msg):
     raise SystemExit('PATCH FAIL: ' + msg + ' unbalanced')
 
 # ---------------- Site Vault ----------------
-MASKPASS = "function maskPass(p){p=s(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}\n"
+MASKPASS = "function maskPass(p){p=cleanValue(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}\n"
 HEADERFIELD = '''function headerField(cell){
-  var h=s(cell).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  var h=cleanValue(cell).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   if(!h)return '';
   var map={'s no':'','sr no':'','serial':'','serial no':'','no':'','section':'section','area':'section','zone':'section','site':'site','site name':'site','site location':'site','site location name':'site','location':'site','location name':'site','branch':'site','branch name':'site','building':'site','system device':'deviceType','system':'deviceType','device':'deviceType','device type':'deviceType','system type':'deviceType','equipment':'deviceType','device name':'deviceName','name':'deviceName','username':'username','user name':'username','user':'username','login':'username','login id':'username','user id':'username','password':'password','passwords':'password','password s':'password','pass':'password','pwd':'password','extra notes idf ip':'notes','extra notes':'notes','notes':'notes','note':'notes','remarks':'notes','comment':'notes','ip':'ip','ip address':'ip','idf ip':'ip','gateway':'gateway','subnet':'subnet','subnet mask':'subnet','port':'port'};
   if(Object.prototype.hasOwnProperty.call(map,h))return map[h];
@@ -63,7 +63,7 @@ HEADERFIELD = '''function headerField(cell){
   return '';
 }'''
 ROWSTO = '''function rowsToEntries(rows,sheetName){
-  rows=(rows||[]).filter(function(r){return r&&r.some(function(c){return s(c).trim()!=='';});});
+  rows=(rows||[]).filter(function(r){return r&&r.some(function(c){return cleanValue(c).trim()!=='';});});
   if(!rows.length)return [];
   var headerIdx=-1,fields=null;
   for(var i=0;i<Math.min(rows.length,10);i++){
@@ -75,11 +75,11 @@ ROWSTO = '''function rowsToEntries(rows,sheetName){
   var start=headerIdx>=0?headerIdx+1:0;
   for(var r=start;r<rows.length;r++){
     var row=rows[r],e={site:'',section:'',deviceType:'',deviceName:'',ip:'',username:'',password:'',notes:'',gateway:'',subnet:'',port:''};
-    if(fields){fields.forEach(function(fld,idx){if(fld&&e[fld]==='')e[fld]=s(row[idx]).trim();});}
-    else{var pos=['site','deviceType','ip','username','password','notes'];pos.forEach(function(fld,idx){e[fld]=s(row[idx]).trim();});}
+    if(fields){fields.forEach(function(fld,idx){if(fld&&e[fld]==='')e[fld]=cleanValue(row[idx]).trim();});}
+    else{var pos=['site','deviceType','ip','username','password','notes'];pos.forEach(function(fld,idx){e[fld]=cleanValue(row[idx]).trim();});}
     var known2=row.map(headerField).filter(Boolean);
     if(known2.length>=3&&(known2.indexOf('username')>=0||known2.indexOf('password')>=0))continue;
-    var nonEmpty=row.filter(function(c){return s(c).trim()!=='';}).length;
+    var nonEmpty=row.filter(function(c){return cleanValue(c).trim()!=='';}).length;
     if(!e.username&&!e.password&&!e.ip&&!e.deviceType&&nonEmpty<=2&&(e.section||e.site)){
       currentSection=e.section||e.site;continue;
     }
@@ -88,10 +88,10 @@ ROWSTO = '''function rowsToEntries(rows,sheetName){
     if(!e.section&&currentSection)e.section=currentSection;
     if(!e.site&&e.section)e.site=e.section;
     if(!e.username&&!e.password&&!e.ip)continue;
-    if(!e.site)e.site=s(sheetName)||'Imported';
+    if(!e.site)e.site=cleanValue(sheetName)||'Imported';
     var notes=e.notes;
     if(e.section&&notes.indexOf(e.section)<0)notes=e.section+(notes?' · '+notes:'');
-    out.push(normalizeEntry({site:e.site,location:e.section,deviceType:e.deviceType,deviceName:e.deviceName,ip:e.ip,username:e.username,password:e.password,notes:notes,gateway:e.gateway,subnet:e.subnet,port:e.port,source:s(sheetName)}));
+    out.push({site:e.site,location:e.section,deviceType:e.deviceType,deviceName:e.deviceName,ip:e.ip,username:e.username,password:e.password,passwords:splitPasswords(e.password),notes:notes,gateway:e.gateway,subnet:e.subnet,port:e.port,source:cleanValue(sheetName)});
   }
   return dedupeEntries(out);
 }'''
@@ -114,7 +114,7 @@ function importBytes(name,bytes){
   if(bytes&&bytes.length>15*1024*1024){status('File is too large (max 15 MB): '+name,false);return Promise.resolve([]);}
   status('Selected file: '+name+' — reading…',true);
   var buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
-  return parseImport(name,buf).then(function(entries){
+  var lower=name.toLowerCase();var job=(lower.endsWith('.xlsx')||lower.endsWith('.xlsm'))?parseXlsx(buf):(isZipBuffer(buf)?parseZipImport(buf):Promise.resolve(parseImport(decodeUtf8(bytes),name)));return job.then(function(entries){
     if(!entries||!entries.length){status('No entries found in '+name+'. Check the file has Site / Username / Password columns.',false);return entries;}
     showPreview(entries,name);
     status('Selected file: '+name+' — '+entries.length+' entries found. Review and save.',true);
@@ -197,7 +197,7 @@ HIDEOLD='''function hideOld(){
       h.style.display='none';
     }
   });
-  ['sip','eip'].forEach(function(id){
+  ['sip','eip','scanStart','scanEnd'].forEach(function(id){
     var n=$(id);if(!n)return;
     var card=n.closest?n.closest('section,.card,.nv-card'):null;
     if(card&&!card.querySelector('#nvScanner'))card.style.display='none';
@@ -220,9 +220,9 @@ function scanPayloadDevices(payload){
 RUNSCAN='''function runScan(){
   var start=($('nvScanStart')||{}).value||'',end=($('nvScanEnd')||{}).value||'';
   if(!start||!end){msg('Set Start and End IP first (tap Auto-detect).');return;}
-  if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;
+  if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;if($('scanStart'))$('scanStart').value=start;if($('scanEnd'))$('scanEnd').value=end;
   state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
-  state.free=null;renderTable();
+  state.free=[];renderTable();
   msg('Scanning '+start+' - '+end+' …');
   var settled=false;
   function finish(found,note){
@@ -249,7 +249,7 @@ RUNSCAN='''function runScan(){
     .then(function(j){
       clearTimeout(watchdog);
       setDevices(scanPayloadDevices(j),true);
-      if(j&&typeof j.free==='number')state.free=j.free;
+      if(j&&Array.isArray(j.free))state.free=j.free;
       finish(state.devices.length);
     })
     .catch(function(e){clearTimeout(watchdog);finish(0,'Desktop scan failed: '+e.message);});
@@ -297,14 +297,14 @@ def patch_scanner(path, escape=False):
     if 'window.scanProgress' not in t:
         t=sub(t,r'(window\.scanDone\s*=\s*function)',
           E("window.scanProgress=function(done,total,found){msg('Scanning… '+done+'/'+total+' checked, '+found+' found');};\n  window.scanError=function(m){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);msg('Scan failed: '+m);};\n  ")+r'\1',path+' scan callbacks')
-    # scanDone must clear watchdog + finish with count
+    t=sub(t,r"window\.scanDone=function\(\)\{[^}]*\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone')
     t=t.replace('1.5.12.6','1.5.12.7')
     must('Android.scanRange(start, end, 350)' in t,path+' scanRange args')
     write(path,t)
 
 # ---------------- Android ----------------
 JAVA_HELPERS='''    private void evalJs(String script) {
-        runOnUiThread(() -> { try { webView.evaluateJavascript(script, null); } catch (Exception ignored) {} });
+        runOnUiThread(() -> { try { web.evaluateJavascript(script, null); } catch (Exception ignored) {} });
     }
     private String jsQuote(String s) { return org.json.JSONObject.quote(s == null ? "" : s); }
     private void readVaultFile(android.net.Uri uri, String mode) {
@@ -357,7 +357,7 @@ JAVA_HELPERS='''    private void evalJs(String script) {
         }).start();
     }
 '''
-CHOOSER='''public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+CHOOSER='''public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
             if (filePathCallback != null) filePathCallback.onReceiveValue(null);
             filePathCallback = callback;
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -375,7 +375,7 @@ CHOOSER='''public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> c
                 else if (x.contains("/")) mimes.add(x);
             }
             if (!mimes.isEmpty()) { mimes.add("application/octet-stream"); intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0])); }
-            try { startActivityForResult(intent, FILE_CHOOSER_REQUEST); }
+            try { startActivityForResult(intent, REQUEST_CHOOSER_CHOOSER); }
             catch (Exception e) { filePathCallback = null; callback.onReceiveValue(null); }
             return true;
         }'''
@@ -392,7 +392,7 @@ ACTRESULT='''protected void onActivityResult(int requestCode, int resultCode, In
             else evalJs("NetvoraVaultUI.nativeFileError('No file was selected.')");
             return;
         }
-        if (requestCode != FILE_CHOOSER_REQUEST || filePathCallback == null) return;
+        if (requestCode == REQUEST_SAVE_FILE) { if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingSaveText != null) { try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData())) { if (os != null) os.write(pendingSaveText.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception ignored) {} } pendingSaveText = null; return; } if (requestCode != REQUEST_CHOOSER_CHOOSER || filePathCallback == null) return;
         Uri[] results = null;
         if (resultCode == RESULT_OK && data != null) {
             if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
@@ -491,7 +491,7 @@ SCANJAVA='''private void scanRange(String start, String end, int timeoutMs) {
 def patch_android():
     p='android/app/src/main/java/com/netvora/app/MainActivity.java'; t=read(p)
     if 'VAULT_FILE_REQUEST' not in t:
-        t=sub(t,r'(FILE_CHOOSER_REQUEST\s*=\s*\d+\s*;)',r'\1\n    private static final int VAULT_FILE_REQUEST = 1002;\n    private String vaultFileMode = "import";','vault request const')
+        t=sub(t,r'(REQUEST_CHOOSER_CHOOSER\s*=\s*\d+\s*;)',r'\1\n    private static final int VAULT_FILE_REQUEST = 1002;\n    private String vaultFileMode = "import";','vault request const')
     if 'void pickVaultFile' not in t:
         bridge='''@JavascriptInterface public void pickVaultFile(String mode) {
             vaultFileMode = mode == null ? "import" : mode;
@@ -512,7 +512,7 @@ def patch_android():
     t=replace_func(t,'public boolean onShowFileChooser',CHOOSER,'onShowFileChooser')
     t=replace_func(t,'protected void onActivityResult',ACTRESULT,'onActivityResult')
     # replace private scanRange implementation (not bridge overloads)
-    m=re.search(r'private void scanRange\s*\(String[^)]*int[^)]*\)',t)
+    m=re.search(r'private void scanRange\s*\([^)]*int[^)]*\)',t)
     must(m,'private scanRange')
     t=replace_func(t,t[m.start():m.end()],SCANJAVA,'scanRange java')
     write(p,t)
