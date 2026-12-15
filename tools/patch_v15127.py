@@ -45,7 +45,8 @@ def replace_func(t, sig, new, msg):
 
 # ---------------- Site Vault ----------------
 MASKPASS = "function maskPass(p){p=cleanValue(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}\n"
-HEADERFIELD = '''function headerField(cell){
+PARSECSV = "function parseCsv(text){var lines=String(text||'').split(/\r?\n/);for(var i=0;i<Math.min(lines.length,10);i++){var cells=lines[i].split(',');var known=cells.map(headerField).filter(Boolean);if(known.length>=2&&(known.indexOf('username')>=0||known.indexOf('password')>=0))return rowsToEntries(lines.map(function(l){return l.split(',');}),'');}return parseCsvOriginal(text);}
+";HEADERFIELD = '''function headerField(cell){
   var h=cleanValue(cell).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   if(!h)return '';
   var map={'s no':'','sr no':'','serial':'','serial no':'','no':'','section':'section','area':'section','zone':'section','site':'site','site name':'site','site location':'site','site location name':'site','location':'site','location name':'site','branch':'site','branch name':'site','building':'site','system device':'deviceType','system':'deviceType','device':'deviceType','device type':'deviceType','system type':'deviceType','equipment':'deviceType','device name':'deviceName','name':'deviceName','username':'username','user name':'username','user':'username','login':'username','login id':'username','user id':'username','password':'password','passwords':'password','password s':'password','pass':'password','pwd':'password','extra notes idf ip':'notes','extra notes':'notes','notes':'notes','note':'notes','remarks':'notes','comment':'notes','ip':'ip','ip address':'ip','idf ip':'ip','gateway':'gateway','subnet':'subnet','subnet mask':'subnet','port':'port'};
@@ -177,7 +178,7 @@ def patch_vault():
         t=t[:end+1]+'pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state,'+t[end+1:]
     for bad in ['nvManualTitle">','Colleague Ko Share','Share File Kholain','Common Username']:
         must(bad not in t,'section still present '+bad)
-    must('function maskPass' in t and 'maskPass(' in t,'maskPass defined+used')
+    t=t.replace('function parseCsv(text)','function parseCsvOriginal(text)',1);t=sub(t,r'var api\s*=\s*\{',PARSECSV+'var api = {','parseCsv wrapper');must('function maskPass' in t and 'maskPass(' in t,'maskPass defined+used')
     write(p,t)
 
 # ---------------- Scanner + Home (3 embedded copies) ----------------
@@ -297,7 +298,7 @@ def patch_scanner(path, escape=False):
     if 'window.scanProgress' not in t:
         t=sub(t,r'(window\.scanDone\s*=\s*function)',
           E("window.scanProgress=function(done,total,found){msg('Scanning… '+done+'/'+total+' checked, '+found+' found');};\n  window.scanError=function(m){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);msg('Scan failed: '+m);};\n  ")+r'\1',path+' scan callbacks')
-    t=sub(t,r"window\.scanDone\s*=\s*function\(\)\{[^}]*\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone')
+    t=sub(t,r"window\.scanDone\s*=\s*function\(\)\{.*?\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone',flags=re.S)
     t=t.replace('1.5.12.6','1.5.12.7')
     must('Android.scanRange(start, end, 350)' in t,path+' scanRange args')
     write(path,t)
