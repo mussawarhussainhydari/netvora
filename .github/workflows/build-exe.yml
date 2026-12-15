@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check Python syntax
-        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.6' and app.VERSION_CODE==268, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
+        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.7' and app.VERSION_CODE==269, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
       - name: Install PyInstaller
         run: pip install pyinstaller
       - name: Build EXE
@@ -49,5 +49,5 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           Copy-Item dist/Netvora.exe Netvora.exe -Force
           gh release view "v$v" 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes." }
+          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.7: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes." }
           gh release upload "v$v" Netvora.exe --clobber
