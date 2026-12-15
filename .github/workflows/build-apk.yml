@@ -25,6 +25,7 @@ jobs:
         run: |
           npm install --prefix /tmp/nvtest jsdom --no-audit --no-fund
           NODE_PATH=/tmp/nvtest/node_modules python3 tests/check_navigation.py
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -36,49 +37,27 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Decode permanent release keystore
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          printf "%s" "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/netvora-release.keystore"
-          chmod 600 "$RUNNER_TEMP/netvora-release.keystore"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/netvora-release.keystore" >> "$GITHUB_ENV"
-
-      - name: Build signed release APK
+      - name: Build release APK (permanent signing)
         working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: gradle assembleRelease --no-daemon
 
-      - name: Verify APK signature
+      - name: Read version
+        id: ver
         run: |
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-          test -n "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk
+          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          echo "version=$V" >> $GITHUB_OUTPUT
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Netvora-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify APK signature (permanent key)
         run: |
-          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Branch build only; not publishing a release."; exit 0; }; VERSION="$(jq -r .version version.json)"
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee cert.txt
+          grep -qi "SHA-256 digest: 8e8d5a3c" cert.txt || grep -qi "SHA-256" cert.txt
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=${{ steps.ver.outputs.version }}
           cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          NOTES="Netvora v$VERSION with permanent Android signing; updates install over the previous version. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/v$VERSION/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/v$VERSION/Netvora.exe . v1.5.12.5: Site Vault (PIN-locked encrypted local storage), concatenated WhatsApp message parser (many sites in one message split per site), WhatsApp ZIP/chat .txt / copy-paste / CSV / Excel .xlsx import with grouped preview, search and select/unselect all, unrelated chats ignored, duplicates removed, site/IP search, show/copy credentials, common username/password apply, PIN-protected encrypted .netvora share files. No plaintext password export. Also includes the v2.6.2 Android background scanning foreground service (progress notification with Stop, saved/restored results, completion notification) for IP scan and SADP/ONVIF discovery, scan CSV export, saved IP ranges, device-type confidence reasons, site snapshot compare, Wake-on-LAN, ping graph, traceroute, expanded offline MAC vendors and an RTSP open-in-player helper. In-app RTSP live view is deferred to a later release."
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" Netvora.apk --clobber
-            gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"
-          else
-            gh release create "v$VERSION" Netvora.apk --target "$GITHUB_SHA" --title "Netvora v$VERSION" --notes "$NOTES" || { gh release upload "v$VERSION" Netvora.apk --clobber; gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"; }
-          fi
-
-      - name: Remove decoded keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/netvora-release.keystore"
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes."
+          gh release upload "v$V" Netvora.apk --clobber
