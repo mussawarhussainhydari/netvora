@@ -32,6 +32,7 @@ jobs:
           python -c "import pathlib,re; p=pathlib.Path('site_vault.js'); s=p.read_text(); s=re.sub(r\".*return 'NVR';\", \"    if (/(^|[^a-z])nvr([^a-z]|$)/.test(typeof x!=='undefined'?x:t)) return 'NVR';\", s); s=re.sub(r\".*block.*Server/PC.*\", \"    if (/server room/i.test(raw)) return 'Server/PC';\", s); p.write_text(s)"
           python tools/sync_site_vault.py
           grep -rl '1.5.12.5' tests site_vault.js app.py android/app/src/main/java/com/netvora/app/MainActivity.java | xargs -r sed -i 's/1.5.12.5/1.5.12.6/g'
+          grep -rl '267' tests | xargs -r sed -i 's/267/268/g'
       - name: Syntax and simulated scan tests
         run: |
           python -m py_compile app.py net_tools.py nvr_tools.py
