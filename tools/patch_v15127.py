@@ -162,7 +162,9 @@ def patch_vault():
       (r"'<div class=\"nv-card\"><h2[^>]*>Manual Entry Add[^<]*</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
     ]:
         t=sub(t,a,b,'remove section '+a[:40],flags=re.S)
-    t=sub(t,r"'<div class=\"nv-card\"><h2[^>]*>Share File Kholain[^<]*</h2>'.*?(?=\nfunction renderVault)","'';\n",'remove share open',flags=re.S)
+    i=t.find('Share File Kholain');must(i>=0,'share open');a=t.rfind("'<div class=\"nv-card\">",0,i);b=t.find('
+function ',i);must(a>=0 and b>a,'share bounds');t=t[:a]+"'';
+"+t[b+1:]     if False: t=sub(t,r"'<div class=\"nv-card\"><h2[^>]*>Share File Kholain[^<]*</h2>'.*?(?=\nfunction renderVault)","'';\n",'remove share open',flags=re.S)
     # entry row: drop share checkbox + manual edit button
     t=re.sub(r"'<label[^>]*><input type=\"checkbox\"[^>]*toggleShare[^>]*>.*?</label>' \+",'',t,flags=re.S)
     t=re.sub(r"'<button[^>]*editEntry[^>]*>.*?</button>' \+",'',t)
