@@ -29,6 +29,8 @@ jobs:
           perl -pi -e 's#.*var p=ser\.match.*#var p=ser.match(/(DS-[A-Z0-9]+(?:-[A-Z][0-9]*)?|IPC-[A-Z0-9-]+|DH-[A-Z0-9-]+|NVR[0-9]+[A-Z0-9-]*|XVR[0-9]+[A-Z0-9-]*|IPC[0-9]+[A-Z0-9-]*|UVC-[A-Z0-9-]+)/);#' scanner_table.js
           python patch_run.py
           python vault_patch.py
+          python -c "import pathlib,re; p=pathlib.Path('site_vault.js'); s=p.read_text(); s=re.sub(r\".*return 'NVR';\", \"    if (/(^|[^a-z])nvr([^a-z]|$)/.test(x)) return 'NVR';\", s); s=re.sub(r\".*block.*Server/PC.*\", \"    if (/server room/i.test(raw)) return 'Server/PC';\", s); p.write_text(s)"
+          grep -n "nvr(" site_vault.js | head
           python tools/sync_site_vault.py
           grep -rl '1.5.12.5' tests site_vault.js app.py android/app/src/main/java/com/netvora/app/MainActivity.java | xargs -r sed -i 's/1.5.12.5/1.5.12.6/g'
       - name: Syntax and simulated scan tests
