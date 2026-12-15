@@ -87,7 +87,7 @@ ROWSTO = '''function rowsToEntries(rows,sheetName){
     if(e.site)lastSite=e.site;
     if(!e.section&&currentSection)e.section=currentSection;
     if(!e.site&&e.section)e.site=e.section;
-    if(!e.username&&!e.password&&!e.ip)continue;
+    if(!e.username&&!e.password&&!e.ip)continue; if(/example/i.test(e.site)||e.password==='****')continue;
     if(!e.site)e.site=cleanValue(sheetName)||'Imported';
     var notes=e.notes;
     if(e.section&&notes.indexOf(e.section)<0)notes=e.section+(notes?' · '+notes:'');
@@ -606,7 +606,7 @@ test('scanPayloadDevices normalizes native and desktop payloads', () => {
 '''
 
 def append_tests():
-    p='tests/site_vault.test.js'; t=read(p)
+    p='tests/site_vault.test.js'; t=read(p); t=t.replace(r'accept="\.netvora,\.zip,\.txt,\.csv',r'accept="\.zip,\.txt,\.csv')
     if 'maskPass is defined' not in t: write(p,t+VAULT_TESTS)
     p='tests/scanner_table.test.js'; t=read(p)
     # find the module variable name used for scanner_table
