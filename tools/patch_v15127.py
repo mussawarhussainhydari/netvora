@@ -153,8 +153,8 @@ def patch_vault():
     t=replace_func(t,'function rowsToEntries',ROWSTO,'rowsToEntries')
     t=replace_func(t,'function importFile',IMPORTJS,'importFile')
     # import button + chosen filename, hide native input (desktop pickFile clicks it)
-    t=sub(t,r"<label>WhatsApp ZIP / TXT / CSV / XLSX</label><input id=\"nvImportFile\"[^>]*>",
-      '<label>WhatsApp ZIP / TXT / CSV / XLSX</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">','import input')
+    t=sub(t,r"</label><input id=\"nvImportFile\"[^>]*>",
+      '</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">','import input')
     # remove Manual / Share / Common sections from template
     for a,b in [
       (r"'<div class=\"nv-card\"><h2>Common Username / Password</h2>'.*?applyCommon.*?'</div>' \+",''),
