@@ -4,13 +4,56 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
-## v2.6.2
+## v1.5.12.1 (includes v2.6.2 background scanning)
 
 - Android IP scan and SADP/ONVIF discovery now run in a foreground service, so scanning continues when Netvora is minimized or the screen is off. A persistent notification shows progress with a Stop action, results are saved and restored when you return, and a completion notification reports how many devices were found.
 - Added scan CSV export, saved IP ranges, device-type confidence reasons, site snapshot compare (new/missing/changed), Wake-on-LAN, ping graph, traceroute, an expanded offline MAC vendor list, and an RTSP open-in-player helper (Android) / copy-for-VLC helper (desktop).
 - In-app RTSP live view is deferred to a later release.
-- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.2/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.2/Netvora.exe)
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.1/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.1/Netvora.exe)
 
 ## Android signing
 
 Release APKs are signed with the permanent Netvora release key. The keystore and its passwords are stored only as GitHub Actions secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) and must never be committed. The build workflow decodes the keystore from secrets, builds assembleRelease, and verifies the APK signature. Users upgrading from v2.4.0 or earlier must uninstall the old app one last time before installing v2.5.0; future updates install over v2.5.0.
+
+## Version numbering
+
+Display versions stay on the 1.5.12.x line: v1.5.12.1, then v1.5.12.2,
+v1.5.12.3, and so on — only the last number increments. The internal
+version_code keeps increasing above the old codes (v2.6.1 was 261,
+v2.6.2 was 262, v1.5.12.1 is 263, v1.5.12.2 will be 264,
+v1.5.12.3 will be 265), and update detection compares version_code,
+not the display string, so Android install-over updates keep working.
+Note: the already-installed v2.6.1/v2.6.2 apps only compared version
+strings, so moving to v1.5.12.1 needs one manual direct APK/EXE
+download (it installs over both); after that,
+.2/.3 updates are offered in-app by version_code.
+
+## Site Vault (v1.5.12.1)
+
+Site Vault keeps site usernames/passwords on the device only, encrypted with
+AES-GCM-256; the key is derived from the user's PIN with PBKDF2-SHA256
+(210,000 iterations, random salt and IV). The PIN and plaintext passwords are
+never stored. If the PIN is forgotten, the vault cannot be recovered — it can
+only be deleted and recreated.
+
+Import happens inside the app: a WhatsApp exported chat `.txt` file
+(Export chat → Without media), bulk-pasted messages, or a CSV file with the
+columns `Site Name,Location,Device Type,Device Name,IP Address,Username,Password,Notes`.
+Only messages that look like site credentials are kept; unrelated chat is
+ignored and never saved. A preview with select/unselect is shown before saving,
+and duplicates are removed.
+
+Sharing: select one site (or selected entries), set a separate share PIN, and
+Netvora creates an encrypted `.netvora` file. A colleague opens it in Netvora
+with that PIN and can search/view/copy the entries. Send the PIN separately
+from the file. There is no plaintext password export.
+
+On the laptop, open Netvora at `http://127.0.0.1:8765` so the browser allows
+WebCrypto; the LAN IP address is not a secure context in most browsers.
+
+`site_vault.js` is the single source for the vault UI/logic.
+`tools/sync_site_vault.py` embeds it into `app.py` and `MainActivity.java`;
+run it after editing the vault, then run the tests:
+
+    node --test tests/site_vault.test.js
+    python3 tests/check_embedded_vault.py
