@@ -1,0 +1,53 @@
+name: patch-v15127
+on:
+  push:
+    paths:
+      - 'tools/patch_v15127.py'
+      - '.github/workflows/patch-v15127.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Apply v1.5.12.7 patch
+        run: python tools/patch_v15127.py
+      - name: Sync embedded vault
+        run: python tools/sync_site_vault.py
+      - name: Tests
+        run: |
+          set -e
+          node --check site_vault.js
+          node --check scanner_table.js
+          node tests/site_vault.test.js
+          node tests/scanner_table.test.js
+          python tests/check_embedded_vault.py
+          python -m py_compile app.py net_tools.py
+          grep -q '1.5.12.7' version.json
+          grep -q '269' version.json
+          grep -q 'function maskPass' site_vault.js
+          grep -q 'pickVaultFile' android/app/src/main/java/com/netvora/app/MainActivity.java
+          grep -q 'scanRange(start, end, 350)' scanner_table.js
+          git diff --stat
+      - name: Commit and dispatch builds
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -q tools/patch_v15127.py .github/workflows/patch-v15127.yml
+          git add -A
+          git commit -m 'v1.5.12.7: fix vault maskPass, native file import, Excel header rows, scanner duplicate and 0-device scan'
+          git push
+          gh workflow run build-apk.yml --ref main
+          gh workflow run build-exe.yml --ref main
