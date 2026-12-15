@@ -139,7 +139,7 @@ function importFile(input){
   if(!file){showChosenFile('');status('No file was selected.',false);return;}
   showChosenFile(file.name);
   status('Selected file: '+file.name+' — reading…',true);
-  readFile(file).then(function(buf){return importBytes(file.name,new Uint8Array(buf));})
+  readFileBuffer(file).then(function(buf){return importBytes(file.name,new Uint8Array(buf));})
     .catch(function(e){status('Import failed: '+(e&&e.message?e.message:e),false);});
 }'''
 
@@ -297,7 +297,7 @@ def patch_scanner(path, escape=False):
     if 'window.scanProgress' not in t:
         t=sub(t,r'(window\.scanDone\s*=\s*function)',
           E("window.scanProgress=function(done,total,found){msg('Scanning… '+done+'/'+total+' checked, '+found+' found');};\n  window.scanError=function(m){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);msg('Scan failed: '+m);};\n  ")+r'\1',path+' scan callbacks')
-    t=sub(t,r"window\.scanDone=function\(\)\{[^}]*\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone')
+    t=sub(t,r"window\.scanDone\s*=\s*function\(\)\{[^}]*\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone')
     t=t.replace('1.5.12.6','1.5.12.7')
     must('Android.scanRange(start, end, 350)' in t,path+' scanRange args')
     write(path,t)
