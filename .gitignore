@@ -6,3 +6,4 @@ local.properties
 .gradle/
 android/app/build/
 __pycache__/
+site_ai.db
