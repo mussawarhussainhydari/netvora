@@ -159,7 +159,7 @@ def patch_vault():
     for a,b in [
       (r"'<div class=\"nv-card\"><h2>Common Username / Password</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
       (r"'<div class=\"nv-card\"><h2>Colleague Ko Share File Bhejein</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
-      (r"'<div class=\"nv-card\"><h2>Manual Entry Add</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
+      (r"'<div class=\"nv-card\"><h2[^>]*>Manual Entry Add[^<]*</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
     ]:
         t=sub(t,a,b,'remove section '+a[:40],flags=re.S)
     t=sub(t,r"'<div class=\"nv-card\"><h2>Share File Kholain</h2>'.*?(?=\nfunction renderVault)","'';\n",'remove share open',flags=re.S)
@@ -174,7 +174,7 @@ def patch_vault():
         must(idx>=0,'ui export anchor')
         end=t.find(',',idx)
         t=t[:end+1]+'pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state,'+t[end+1:]
-    for bad in ['Manual Entry Add','Colleague Ko Share','Share File Kholain','Common Username']:
+    for bad in ['nvManualTitle">','Colleague Ko Share','Share File Kholain','Common Username']:
         must(bad not in t,'section still present '+bad)
     must('function maskPass' in t and 'maskPass(' in t,'maskPass defined+used')
     write(p,t)
