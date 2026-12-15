@@ -25,8 +25,8 @@ jobs:
           sed -i "s/.*j = s.index.*/    k=s.index(chr(39)*3,i); j=s.index(chr(39)*3,k+3)/" patch_run.py
           sed -i "s/public void startScan/public void scanRange/g" patch_run.py
           sed -i "s/Android.startScan/Android.scanRange/g" scanner_table.js
+          sed -i "s/if(hit.source.indexOf/if(d.mac)hit.mac=d.mac;if(hit.source.indexOf/" scanner_table.js
           perl -pi -e 's#.*var p=ser\.match.*#var p=ser.match(/(DS-[A-Z0-9]+(?:-[A-Z][0-9]*)?|IPC-[A-Z0-9-]+|DH-[A-Z0-9-]+|NVR[0-9]+[A-Z0-9-]*|XVR[0-9]+[A-Z0-9-]*|IPC[0-9]+[A-Z0-9-]*|UVC-[A-Z0-9-]+)/);#' scanner_table.js
-          grep -n "DS-" scanner_table.js | head
           python patch_run.py
           python vault_patch.py
           python tools/sync_site_vault.py
