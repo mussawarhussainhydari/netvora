@@ -615,7 +615,7 @@ def append_tests():
     if 'seedSelfGateway always' not in t: write(p,t+SCANNER_TESTS.replace('scanner.',name+'.'))
 
 def bump_versions():
-    for p in ['version.json','app.py','net_tools.py','android/app/build.gradle','README.md']:
+    for p in ['version.json','app.py','net_tools.py','android/app/build.gradle','README.md','tests/check_embedded_vault.py','tests/check_navigation.py']:
         try: t=read(p)
         except Exception: continue
         n=t.replace('1.5.12.6','1.5.12.7')
