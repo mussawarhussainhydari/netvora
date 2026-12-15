@@ -38,12 +38,12 @@ public class MainActivity extends Activity {
     private WebView web; private Intent pendingScanIntent; private boolean pageReady;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
-    private static final int REQUEST_FILE_CHOOSER = 7101;
+    private static final int REQUEST_CHOOSER_CHOOSER = 7101;
     private static final int REQUEST_SAVE_FILE = 7102;
     private static final String CURRENT_VERSION = "1.5.12.4";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
-    // was 262, v1.5.12.1 was 263, this v1.5.12.4 is 264, next 1.5.12.4 = 265).
+    // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, this v1.5.12.4 is 266).
     private static final long CURRENT_VERSION_CODE = 266;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
                 try {
-                    startActivityForResult(buildFileChooserIntent(), REQUEST_FILE_CHOOSER);
+                    startActivityForResult(buildFileChooserIntent(), REQUEST_CHOOSER_CHOOSER);
                     return true;
                     } catch (Exception e) {
                         try {
@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
                             fallback.addCategory(Intent.CATEGORY_OPENABLE);
                             fallback.setType("*/*");
                             fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
-                            startActivityForResult(Intent.createChooser(fallback, "File select karein"), REQUEST_FILE);
+                            startActivityForResult(Intent.createChooser(fallback, "File select karein"), REQUEST_CHOOSER_CHOOSER);
                             return true;
                         } catch (Exception e2) {
                             if (filePathCallback != null) filePathCallback.onReceiveValue(null);
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } }     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_FILE_CHOOSER) {
+        if (requestCode == REQUEST_CHOOSER_CHOOSER) {
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null && data.getData() == null && data.getClipData() != null && data.getClipData().getItemCount() > 0) { results = new Uri[]{data.getClipData().getItemAt(0).getUri()}; }
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
