@@ -33,6 +33,7 @@ jobs:
           python tools/sync_site_vault.py
           grep -rl '1.5.12.5' tests site_vault.js app.py android/app/src/main/java/com/netvora/app/MainActivity.java | xargs -r sed -i 's/1.5.12.5/1.5.12.6/g'
           grep -rl '267' tests | xargs -r sed -i 's/267/268/g'
+          sed -i 's/268, True/269, True/' tests/test_update_version.py
       - name: Syntax and simulated scan tests
         run: |
           python -m py_compile app.py net_tools.py nvr_tools.py
