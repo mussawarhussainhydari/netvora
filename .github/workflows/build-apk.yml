@@ -37,8 +37,20 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Restore permanent signing keystore
+        env:
+          NETVORA_KEYSTORE_B64: ${{ secrets.NETVORA_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$NETVORA_KEYSTORE_B64" ]; then echo "::error::NETVORA_KEYSTORE_B64 secret is missing"; exit 1; fi
+          echo "$NETVORA_KEYSTORE_B64" | base64 --decode > android/app/netvora-release.jks
+          test -s android/app/netvora-release.jks
+
       - name: Build release APK (permanent signing)
         working-directory: android
+        env:
+          NETVORA_KEYSTORE_PASSWORD: ${{ secrets.NETVORA_KEYSTORE_PASSWORD }}
+          NETVORA_KEY_ALIAS: ${{ secrets.NETVORA_KEY_ALIAS }}
+          NETVORA_KEY_PASSWORD: ${{ secrets.NETVORA_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
       - name: Read version
