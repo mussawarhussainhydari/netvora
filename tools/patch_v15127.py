@@ -177,7 +177,7 @@ def patch_vault():
         t=t[:end+1]+'pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state,'+t[end+1:]
     for bad in ['nvManualTitle">','Colleague Ko Share','Share File Kholain','Common Username']:
         must(bad not in t,'section still present '+bad)
-    t=t.replace('function parseCsv(text)','function parseCsvOriginal(text)',1);t=sub(t,r'var api\s*=\s*\{',PARSECSV+'var api = {','parseCsv wrapper');must('function maskPass' in t and 'maskPass(' in t,'maskPass defined+used')
+    t=t.replace('function parseCsv(text)','function parseCsvOriginal(text)',1);t=t.replace('var api = {',PARSECSV+'var api = {',1);must('function maskPass' in t and 'maskPass(' in t,'maskPass defined+used')
     write(p,t)
 
 # ---------------- Scanner + Home (3 embedded copies) ----------------
