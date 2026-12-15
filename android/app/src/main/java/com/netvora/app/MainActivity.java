@@ -756,6 +756,7 @@ public class MainActivity extends Activity {
             + "    var lines = String(text || '').replace(/\\r\\n?/g, '\\n').split('\\n');\n"
             + "    var messages = [], current = null, sawHeader = false;\n"
             + "    lines.forEach(function (line) {\n"
+        + siteVaultSeparator()
             + "      var matched = null;\n"
             + "      for (var i = 0; i < headerRes.length; i++) {\n"
             + "        matched = line.match(headerRes[i]);\n"
@@ -956,6 +957,7 @@ public class MainActivity extends Activity {
             + "      var endTok = tokens[used - 1];\n"
             + "      return { value: cleanValue(line.slice(0, endTok.index + endTok.text.length)).replace(/[,;]+$/, \"\"), end: start + endTok.index + endTok.text.length };\n"
             + "    }\n"
+        + siteVaultSeparator()
             + "    add(\"note\", /\\b(idf|mdf|location|note|notes|remark|remarks|address)\\s*(?:[:=]|[-\\u2013\\u2014])\\s*/gi, function (m) {\n"
             + "      var nv = noteValue(m.index + m[0].length);\n"
             + "      if (!nv.value) return null;\n"
@@ -1156,6 +1158,7 @@ public class MainActivity extends Activity {
             + "      var probe = { site: '', location: '', deviceName: '', ip: '', username: '', password: '', notes: '' };\n"
             + "      var wasLabel = applyLine(probe, line);\n"
             + "      var startsNewDevice = wasLabel && ((probe.ip && entry.ip && probe.ip !== entry.ip) ||\n"
+        + siteVaultSeparator()
             + "        (probe.deviceName && entry.deviceName && probe.deviceName !== entry.deviceName && (entry.ip || entry.password)));\n"
             + "      if (startsNewDevice) {\n"
             + "        var keepSite = entry.site, keepLoc = entry.location;\n"
@@ -1356,6 +1359,7 @@ public class MainActivity extends Activity {
             + "        value = parts.join(\"\");\n"
             + "      } else {\n"
             + "        var vm = /<v\\b[^>]*>([\\s\\S]*?)<\\/v>/.exec(inner);\n"
+        + siteVaultSeparator()
             + "        if (vm) value = decodeXmlEntities(vm[1]);\n"
             + "        if (type === \"s\") value = shared[parseInt(value, 10)] || \"\";\n"
             + "        else if (type === \"b\") value = value === \"1\" ? \"TRUE\" : \"FALSE\";\n"
@@ -1556,6 +1560,7 @@ public class MainActivity extends Activity {
             + "    localStorage.removeItem(VAULT_KEY);\n"
             + "    lockVault('Site Vault delete ho gaya. Ab naya PIN set kar sakte hain.');\n"
             + "  }\n"
+        + siteVaultSeparator()
             + "  async function changePin() {\n"
             + "    var pin = el('nvChangePin').value, pin2 = el('nvChangePin2').value;\n"
             + "    if (!pin || pin.length < 4) { status('Naya PIN kam se kam 4 characters ka rakhein.', false); return; }\n"
@@ -1756,6 +1761,7 @@ public class MainActivity extends Activity {
             + "        '<button class=\"nv-btn nv-small nv-danger\" onclick=\"NetvoraVaultUI.deleteEntry(' + i + ')\">Delete</button>';\n"
             + "    }\n"
             + "    return html + '</div></div>';\n"
+        + siteVaultSeparator()
             + "  }\n"
             + "  function renderEntries() {\n"
             + "    var box = el('nvEntries');\n"
@@ -1956,6 +1962,7 @@ public class MainActivity extends Activity {
             + "\n"
             + "      '<div id=\"nvLocked\">' +\n"
             + "      '<div class=\"nv-card\" id=\"nvSetPinCard\"><h2>Pehli dafa: Vault PIN Set Karein</h2>' +\n"
+        + siteVaultSeparator()
             + "      '<label>Naya PIN (6 digit behtar hai)</label><input id=\"nvNewPin\" type=\"password\" autocomplete=\"new-password\">' +\n"
             + "      '<label>PIN dobara likhein</label><input id=\"nvNewPin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
             + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.setPin()\">PIN Set Kar Ke Vault Banayein</button>' +\n"
@@ -2133,4 +2140,6 @@ public class MainActivity extends Activity {
             /*SITE_VAULT_END*/ + "</script>"
             + "</body></html>";
     }
+    private static String siteVaultSeparator() { return ""; }
+
 }

@@ -34,9 +34,11 @@ replace_between(
     "\n" + VAULT + "\n",
 )
 
-# Android: one Java string literal per JS line.
+# Android: one Java string literal per JS line. A non-constant separator call every 200 lines keeps the concatenated HTML string under the Java 64KB constant limit.
 java_lines = []
-for line in VAULT.split("\n"):
+for index, line in enumerate(VAULT.split("\n")):
+    if index and index % 200 == 0:
+        java_lines.append("        + siteVaultSeparator()")
     escaped = line.replace("\\", "\\\\").replace('"', '\\"')
     java_lines.append(f'            + "{escaped}\\n"')
 java_body = "\n" + "\n".join(java_lines) + "\n            "
