@@ -25,17 +25,25 @@ jobs:
           sed -i "s/.*j = s.index.*/    k=s.index(chr(39)*3,i); j=s.index(chr(39)*3,k+3)/" patch_run.py
           sed -i "s/public void startScan/public void scanRange/g" patch_run.py
           sed -i "s/Android.startScan/Android.scanRange/g" scanner_table.js
-          grep -n "scanRange" patch_run.py scanner_table.js | head
+          perl -pi -e 's#.*var p=ser\.match.*#var p=ser.match(/(DS-[A-Z0-9]+(?:-[A-Z][0-9]*)?|IPC-[A-Z0-9-]+|DH-[A-Z0-9-]+|NVR[0-9]+[A-Z0-9-]*|XVR[0-9]+[A-Z0-9-]*|IPC[0-9]+[A-Z0-9-]*|UVC-[A-Z0-9-]+)/);#' scanner_table.js
+          grep -n "DS-" scanner_table.js | head
           python patch_run.py
+          python vault_patch.py
+          python tools/sync_site_vault.py
+          grep -rl '1.5.12.5' tests site_vault.js app.py android/app/src/main/java/com/netvora/app/MainActivity.java | xargs -r sed -i 's/1.5.12.5/1.5.12.6/g'
       - name: Syntax and simulated scan tests
         run: |
           python -m py_compile app.py net_tools.py nvr_tools.py
           node --check scanner_table.js
+          node --check site_vault.js
           node tests/scanner_table.test.js
+          node tests/vault_parser_fix.test.js
           python -c "import net_tools; print(net_tools.network_info())"
           grep -q nvScanner net_tools.py
           grep -q nvScanner android/app/src/main/java/com/netvora/app/ExtraFeatures.java
           grep -q networkInfo android/app/src/main/java/com/netvora/app/MainActivity.java
+          grep -q fixVaultEntries site_vault.js
+          grep -q fixVaultEntries app.py
           grep -q '1.5.12.6' version.json
           grep -q '268' version.json
       - name: Regression tests (all sections + vault)
@@ -44,10 +52,10 @@ jobs:
           for f in tests/*.test.js; do echo "== $f"; node "$f"; done
       - name: Commit patched release
         run: |
-          rm -f patch_run.py .github/workflows/patch2.yml
+          rm -f patch_run.py vault_patch.py .github/workflows/patch2.yml
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           git status --short
-          git commit -m 'v1.5.12.6: fix online device table, DHCP auto-range, brand tabs, SADP merge'
+          git commit -m 'v1.5.12.6: fix online device table, DHCP auto-range, brand tabs, SADP merge, vault parser'
           git push
