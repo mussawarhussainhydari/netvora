@@ -151,7 +151,7 @@ def patch_vault():
     t=sub(t,r'(var api\s*=\s*\{)',r'\1maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries,','api exports') if 'maskPass:maskPass' not in t else t
     t=replace_func(t,'function headerField',HEADERFIELD,'headerField')
     t=replace_func(t,'function rowsToEntries',ROWSTO,'rowsToEntries')
-    t=replace_func(t,'function importFile',IMPORTJS,'importFile')
+    t=replace_func(t,'async function importFile',IMPORTJS,'importFile')
     # import button + chosen filename, hide native input (desktop pickFile clicks it)
     t=sub(t,r"</label><input id=\"nvImportFile\"[^>]*>",
       '</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">','import input')
@@ -290,7 +290,7 @@ def patch_scanner(path, escape=False):
         t=sub(t,r'var api\s*=\s*\{',E(SEED)+'var api = {',path+' seed insert')
         t=sub(t,r'(networkRange\s*:\s*networkRange)',r'\1,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices',path+' api export')
     t=replace_func(t,'function hideOld',E(HIDEOLD),path+' hideOld')
-    t=replace_func(t,'function runScan',E(RUNSCAN),path+' runScan')
+    t=t.replace('async function runScan','function runScan');t=replace_func(t,'function runScan',E(RUNSCAN),path+' runScan')
     if 'function buildHomeTiles' not in t:
         t=sub(t,r'function init\s*\(',E(HOME)+'function init(',path+' home insert')
         t=sub(t,r'hideOld\(\);','hideOld();buildHomeTiles();',path+' home call')
