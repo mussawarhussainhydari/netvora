@@ -13,6 +13,17 @@ import urllib.request
 import uuid
 
 
+def model_from_serial(serial, model=""):
+    model=str(model or "").strip()
+    if model and not model.isdigit(): return model
+    s=str(serial or "").strip().upper()
+    m=re.match(r"([A-Z]{2,4}-[A-Z0-9]+(?:-[A-Z0-9]+)?)",s)
+    if not m: return model
+    v=m.group(1)
+    v=re.sub(r"(20\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])).*$","",v)
+    v=re.sub(r"([A-Z]\d)\d{6,}$",r"\1",v)
+    return v
+
 def _tag(xml, name):
     m = re.search(r'<[^:>]*:?' + re.escape(name) + r'[^>]*>([^<]+)</', xml or '', re.I)
     return m.group(1).strip() if m else ''

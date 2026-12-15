@@ -1,4 +1,4 @@
-/* Netvora Site Vault v1.5.12.2
+/* Netvora Site Vault v1.5.12.3
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.

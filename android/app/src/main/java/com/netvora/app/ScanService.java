@@ -434,9 +434,7 @@ public class ScanService extends Service {
             device.put("source", source);
             device.put("ip", ip);
             device.put("mac", parseTag(xml, "MAC"));
-            device.put("model", firstNonEmpty(parseTag(xml, "DeviceType"), parseTag(xml, "DeviceDescription"),
-                    parseTag(xml, "Model"), scopeValue(xml, "hardware"),
-                    scopeValue(xml, "name")));
+            device.put("model", modelFromSerial(device.optString("serial"), firstNonEmpty(parseTag(xml, "DeviceType"), parseTag(xml, "DeviceDescription"))));
             device.put("serial", firstNonEmpty(parseTag(xml, "DeviceSN"),
                     parseTag(xml, "SerialNumber")));
             device.put("firmware", firstNonEmpty(parseTag(xml, "SoftwareVersion"),
@@ -760,6 +758,7 @@ public class ScanService extends Service {
         return "";
     }
 
+    static String modelFromSerial(String serial,String model){model=model==null?"":model.trim();if(!model.isEmpty()&&!model.matches("\\d+"))return model;String s=serial==null?"":serial.trim().toUpperCase();java.util.regex.Matcher m=java.util.regex.Pattern.compile("^([A-Z]{2,4}-[A-Z0-9]+(?:-[A-Z0-9]+)?)").matcher(s);if(!m.find())return model;String v=m.group(1);v=v.replaceAll("(20\\d{2}(0[1-9]|1[0-2])([0-2]\\d|3[01])).*$","");v=v.replaceAll("([A-Z]\\d)\\d{6,}$","$1");return v;}
     private static String parseTag(String xml, String tag) {
         try {
             java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(

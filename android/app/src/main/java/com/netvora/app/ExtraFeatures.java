@@ -488,6 +488,7 @@ function initExtraFeatures() {
   page.appendChild(card);
   refreshSavedRanges();
 }
+function modelFromSerial(serial,model){model=String(model||'').trim();if(model&&!/^\\d+$/.test(model))return model;let m=String(serial||'').toUpperCase().match(/^([A-Z]{2,4}-[A-Z0-9]+(?:-[A-Z0-9]+)?)/);return m?m[1].replace(/(20\\d{2}(0[1-9]|1[0-2])([0-2]\\d|3[01])).*$/,'').replace(/([A-Z]\\d)\\d{6,}$/,'$1'):model}window.modelFromSerial=modelFromSerial;let _go=window.go;window.go=function(id){document.querySelectorAll('.page').forEach(p=>{let on=p.id==='page-'+id;p.classList.toggle('active',on);p.style.display=on?'block':'none'});let scan=document.getElementById('page-scanner');document.querySelectorAll('body > .card').forEach(c=>{if(scan&&/Scan tools|confidence/i.test(c.textContent))scan.appendChild(c)});if(_go&&_go!==window.go){try{_go(id)}catch(e){}}document.querySelectorAll('.page').forEach(p=>{let on=p.id==='page-'+id;p.classList.toggle('active',on);p.style.display=on?'block':'none'});window.scrollTo(0,0)};
 initExtraFeatures();
 """;
     }

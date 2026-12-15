@@ -332,7 +332,7 @@ function initExtraFeatures() {
     '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><input id="rtspUrl" placeholder="rtsp://user:pass@192.168.1.64:554/Streaming/Channels/101" style="flex:1;min-width:220px"><button class="btn secondary" onclick="openRtspStream()">Open in player</button><button class="btn secondary" onclick="copyRtspStream()">Copy URL</button></div>' +
     '<div id="toolResult" style="margin-top:8px;font-size:13px"></div>';
   var host = anchor.closest ? (anchor.closest('.card') || anchor.parentNode) : anchor.parentNode;
-  if (host && host.parentNode) host.parentNode.insertBefore(card, host.nextSibling);
+  if (host && host.parentNode) {(document.getElementById('scanTab')||host).appendChild(card);card.id='netvoraScanTools';}
   else document.body.appendChild(card);
   refreshSavedRanges();
   setInterval(refreshConfidenceList, 3000);
