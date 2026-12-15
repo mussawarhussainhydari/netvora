@@ -12,7 +12,7 @@ def must(c, m):
         raise SystemExit('PATCH FAIL: ' + m)
 
 def sub(t, pat, repl, msg, count=1, flags=0):
-    n, c = re.subn(pat, lambda m: repl, t, count=count, flags=flags)
+    n, c = re.subn(pat, lambda m: re.sub(r'\\([1-9])', lambda g: m.group(int(g.group(1))) or '', repl).replace('\\n', '\n') if '\\1' in repl else repl), t, count=count, flags=flags)
     must(c >= 1, msg)
     return n
 
@@ -392,7 +392,7 @@ ACTRESULT='''protected void onActivityResult(int requestCode, int resultCode, In
             else evalJs("NetvoraVaultUI.nativeFileError('No file was selected.')");
             return;
         }
-        if (requestCode == REQUEST_SAVE_FILE) { if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingSaveText != null) { try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData())) { if (os != null) os.write(pendingSaveText.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception ignored) {} } pendingSaveText = null; return; } if (requestCode != REQUEST_CHOOSER_CHOOSER || filePathCallback == null) return;
+        if (requestCode == REQUEST_SAVE_FILE) { if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingSaveContent != null) { try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData())) { if (os != null) os.write(pendingSaveContent.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (Exception ignored) {} } pendingSaveContent = null; return; } if (requestCode != REQUEST_CHOOSER_CHOOSER || filePathCallback == null) return;
         if (requestCode != REQUEST_CHOOSER_CHOOSER || filePathCallback == null) return; Uri[] results = null;
         if (resultCode == RESULT_OK && data != null) {
             if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
