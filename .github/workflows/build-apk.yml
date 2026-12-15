@@ -65,7 +65,7 @@ jobs:
         run: |
           VERSION="$(jq -r .version version.json)"
           cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          NOTES="Netvora v$VERSION with permanent Android signing. Uninstall the old app one last time, then install this APK. Future updates will install over this version. Includes sidebar, device type/hostname/ports, Saved/Already Saved duplicate prevention, Saved Devices, cache clear, in-app update and back button."
+          NOTES="Netvora v$VERSION with permanent Android signing. Uninstall the old app one last time, then install this APK. Future updates will install over this version. Includes sidebar, device type/hostname/ports, Saved/Already Saved duplicate prevention, Saved Devices, cache clear, in-app update and back button. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.exe . v2.6.1 fixes: removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count consistent on load."
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" Netvora.apk --clobber
             gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"
