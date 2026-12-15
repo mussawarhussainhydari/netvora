@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Bundle;
@@ -39,11 +40,11 @@ public class MainActivity extends Activity {
     private String pendingSaveContent;
     private static final int REQUEST_FILE_CHOOSER = 7101;
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.3";
+    private static final String CURRENT_VERSION = "1.5.12.4";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
-    // was 262, v1.5.12.1 was 263, this v1.5.12.3 is 264, next 1.5.12.3 = 265).
-    private static final long CURRENT_VERSION_CODE = 264;
+    // was 262, v1.5.12.1 was 263, this v1.5.12.4 is 264, next 1.5.12.4 = 265).
+    private static final long CURRENT_VERSION_CODE = 266;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
 
@@ -80,24 +81,48 @@ public class MainActivity extends Activity {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = callback;
                 try {
-                    startActivityForResult(params.createIntent(), REQUEST_FILE_CHOOSER);
+                    startActivityForResult(buildFileChooserIntent(), REQUEST_FILE_CHOOSER);
                     return true;
-                } catch (Exception e) {
-                    filePathCallback = null;
-                    toast("File picker nahi khula");
-                    return false;
-                }
+                    } catch (Exception e) {
+                        try {
+                            Intent fallback = new Intent(Intent.ACTION_GET_CONTENT);
+                            fallback.addCategory(Intent.CATEGORY_OPENABLE);
+                            fallback.setType("*/*");
+                            fallback.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+                            startActivityForResult(Intent.createChooser(fallback, "File select karein"), REQUEST_FILE);
+                            return true;
+                        } catch (Exception e2) {
+                            if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                            filePathCallback = null;
+                            toast("File picker nahi khula");
+                            return false;
+                        }
+                    }
             }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadDataWithBaseURL("https://netvora.local/", html(), "text/html", "UTF-8", null);
         setContentView(web); ScanService.setListener(script -> callJs(script));
     }
+    private Intent buildFileChooserIntent() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+            "application/zip", "application/x-zip-compressed",
+            "text/plain", "text/csv", "text/comma-separated-values",
+            "application/json", "application/octet-stream"});
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return Intent.createChooser(intent, "WhatsApp ZIP / TXT / CSV / .netvora file select karein");
+    }
+
 
     @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } }     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_FILE_CHOOSER) {
             Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() == null && data.getClipData() != null && data.getClipData().getItemCount() > 0) { results = new Uri[]{data.getClipData().getItemAt(0).getUri()}; }
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 results = new Uri[]{data.getData()};
             }
@@ -397,9 +422,9 @@ public class MainActivity extends Activity {
             + "</style></head><body>"
             + "<header><button class='burger' onclick='openSidebar()'>&#9776;</button>"
             + "<div class='brand'>Netvora<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.3</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.4</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.3</span></div>"
+            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.4</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -412,7 +437,7 @@ public class MainActivity extends Activity {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.3</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.4</b><span>Version</span></div></div></div>"
             + "<div class='grid'>"
             + "<button class='tile' onclick=\"go('devices')\">Device Management<small>Add and open saved devices</small></button>"
             + "<button class='tile' onclick=\"go('scanner')\">IP Scanner<small>Scan a Start IP to End IP range</small></button>" + "<button class='tile' onclick=\"go('saved')\">Saved Devices<small>View, search and clean saved devices</small></button>" + "<button class='tile' onclick=\"go('nvrpass')\">NVR Camera Passwords<small>Get camera passwords from NVR</small></button>"
@@ -459,7 +484,7 @@ public class MainActivity extends Activity {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua and UNV usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.3</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.4</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer Netvora version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()'>Download Update</button>"
@@ -531,7 +556,7 @@ public class MainActivity extends Activity {
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
             + "</script><script>" + ExtraFeatures.js() + "</script>"
             + "<script>" /*SITE_VAULT_START*/
-            + "/* Netvora Site Vault v1.5.12.3\n"
+            + "/* Netvora Site Vault v1.5.12.4\n"
             + "   Local-only encrypted site credentials.\n"
             + "   - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.\n"
             + "   - PIN and plaintext passwords are never written to localStorage or files.\n"
@@ -605,6 +630,8 @@ public class MainActivity extends Activity {
             + "  }\n"
             + "\n"
             + "  function cleanValue(v) {\n"
+            + "    v = stripWhatsAppHeader(String(v || \"\").split(String.fromCharCode(10))[0]);\n"
+            + "    if (/^\\[?\\d{1,2}[\\/.\\-]\\d{1,2}([\\/.\\-]\\d{2,4})?[,\\s]+\\d{1,2}:\\d{2}/.test(String(v).trim())) return \"\";\n"
             + "    return String(v == null ? '' : v).trim().replace(/^[\"']|[\"']$/g, '').replace(/[,;]+$/, '').trim();\n"
             + "  }\n"
             + "  function validIp(ip) {\n"
@@ -692,6 +719,7 @@ public class MainActivity extends Activity {
             + "    return false;\n"
             + "  }\n"
             + "  function isCredentialBlock(text, entry) {\n"
+            + "    if (isWhatsAppSystemText(text)) return false;\n"
             + "    var t = String(text || '').toLowerCase();\n"
             + "    var hasKeyword = /\\b(nvr|dvr|camera|ipc|cam|router|switch|site|hikvision|dahua|unv|uniview|wi-?fi|ssid|zkteco)\\b/.test(t);\n"
             + "    if (entry.password && (entry.ip || entry.username || entry.site || hasKeyword)) return true;\n"
@@ -699,12 +727,26 @@ public class MainActivity extends Activity {
             + "    if (entry.ip && hasKeyword && (entry.username || entry.password)) return true;\n"
             + "    return false;\n"
             + "  }\n"
+            + "  var WA_DATE = \"(?:\\\\d{4}-\\\\d{1,2}-\\\\d{1,2}|\\\\d{1,2}[\\\\/.\\\\-]\\\\d{1,2}(?:[\\\\/.\\\\-]\\\\d{2,4})?)\";\n"
+            + "  var WA_TIME = \"\\\\d{1,2}:\\\\d{2}(?::\\\\d{2})?\\\\s*(?:[AaPp]\\\\.?[Mm]\\\\.?)?\";\n"
+            + "  var WA_PRE = \"^[\\\\u200e\\\\u200f\\\\ufeff\\\\s]*\";\n"
+            + "  var headerRes = [\n"
+            + "    new RegExp(WA_PRE + \"\\\\[\\\\s*\" + WA_DATE + \"[,\\\\s]+\" + WA_TIME + \"\\\\s*\\\\]\\\\s*[^:\\\\n]{1,80}?:\\\\s?(.*)$\"),\n"
+            + "    new RegExp(WA_PRE + WA_DATE + \"[,\\\\s]+\" + WA_TIME + \"\\\\s*[-\\\\u2013\\\\u2014]\\\\s*[^:\\\\n]{1,80}?:\\\\s?(.*)$\"),\n"
+            + "    /^\\s*\\[(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}[,\\s]+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[AaPp]\\.?[Mm]\\.?)?\\]\\s*[^:\\n]{1,80}?:\\s?(.*)$/i,\n"
+            + "    new RegExp(WA_PRE + \"\\\\[\\\\s*\" + WA_DATE + \"[,\\\\s]+\" + WA_TIME + \"\\\\s*\\\\]\\\\s*(.*)$\"),\n"
+            + "    new RegExp(WA_PRE + WA_DATE + \"[,\\\\s]+\" + WA_TIME + \"\\\\s*[-\\\\u2013\\\\u2014]\\\\s*(.*)$\")\n"
+            + "  ];\n"
+            + "  function stripWhatsAppHeader(line) {\n"
+            + "    var t = String(line == null ? \"\" : line);\n"
+            + "    for (var i = 0; i < headerRes.length; i++) { var m = t.match(headerRes[i]); if (m) return m[1]; }\n"
+            + "    return t;\n"
+            + "  }\n"
+            + "  function isWhatsAppSystemText(t) {\n"
+            + "    return /end-to-end encrypted|messages and calls are|created group|added you|security code changed|media omitted|this message was deleted|you deleted this message/i.test(String(t || \"\"));\n"
+            + "  }\n"
             + "  function splitMessages(text) {\n"
             + "    var lines = String(text || '').replace(/\\r\\n?/g, '\\n').split('\\n');\n"
-            + "    var headerRes = [\n"
-            + "      /^\\[?\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{2,4},?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[AaPp][Mm])?\\]?\\s*[-–]?\\s*[^:\\n]{1,60}:\\s?(.*)$/,\n"
-            + "      /^\\[?\\d{4}-\\d{2}-\\d{2},?\\s+\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[AaPp][Mm])?\\]?\\s*[-–]?\\s*[^:\\n]{1,60}:\\s?(.*)$/\n"
-            + "    ];\n"
             + "    var messages = [], current = null, sawHeader = false;\n"
             + "    lines.forEach(function (line) {\n"
             + "      var matched = null;\n"
@@ -795,6 +837,7 @@ public class MainActivity extends Activity {
             + "    splitMessages(text).forEach(function (lines) {\n"
             + "      out = out.concat(parseBlock(lines, context));\n"
             + "    });\n"
+            + "    out.sort(function (a, b) { var x = String(a.site || \"\").toLowerCase(), y = String(b.site || \"\").toLowerCase(); if (x < y) return -1; if (x > y) return 1; return String(a.deviceType || \"\").localeCompare(String(b.deviceType || \"\")); });\n"
             + "    return dedupeEntries(out);\n"
             + "  }\n"
             + "  function parseCsv(text) {\n"
@@ -854,9 +897,67 @@ public class MainActivity extends Activity {
             + "    return parseText(text);\n"
             + "  }\n"
             + "\n"
+            + "  function isZipBuffer(buf) {\n"
+            + "    var b = new Uint8Array(buf);\n"
+            + "    return b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7);\n"
+            + "  }\n"
+            + "  function decodeUtf8(bytes) {\n"
+            + "    var t = new TextDecoder(\"utf-8\").decode(bytes);\n"
+            + "    return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;\n"
+            + "  }\n"
+            + "  async function inflateRaw(bytes) {\n"
+            + "    if (typeof DecompressionStream === \"undefined\") throw new Error(\"ZIP kholne ke liye app update / naya browser chahiye.\");\n"
+            + "    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(\"deflate-raw\"));\n"
+            + "    return new Uint8Array(await new Response(stream).arrayBuffer());\n"
+            + "  }\n"
+            + "  async function extractZipText(buf) {\n"
+            + "    if (!isZipBuffer(buf)) throw new Error(\"Ye ZIP file nahi lagti.\");\n"
+            + "    var view = new DataView(buf); var bytes = new Uint8Array(buf);\n"
+            + "    var eocd = -1;\n"
+            + "    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {\n"
+            + "      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }\n"
+            + "    }\n"
+            + "    if (eocd < 0) throw new Error(\"ZIP file kharab hai (end record nahi mila).\");\n"
+            + "    var count = view.getUint16(eocd + 10, true);\n"
+            + "    var offset = view.getUint32(eocd + 16, true);\n"
+            + "    var entries = [];\n"
+            + "    for (var n = 0; n < count; n++) {\n"
+            + "      if (view.getUint32(offset, true) !== 0x02014b50) break;\n"
+            + "      var method = view.getUint16(offset + 10, true);\n"
+            + "      var compSize = view.getUint32(offset + 20, true);\n"
+            + "      var size = view.getUint32(offset + 24, true);\n"
+            + "      var nameLen = view.getUint16(offset + 28, true);\n"
+            + "      var extraLen = view.getUint16(offset + 30, true);\n"
+            + "      var commentLen = view.getUint16(offset + 32, true);\n"
+            + "      var localOffset = view.getUint32(offset + 42, true);\n"
+            + "      var name = decodeUtf8(bytes.slice(offset + 46, offset + 46 + nameLen));\n"
+            + "      entries.push({ name: name, method: method, compSize: compSize, size: size, localOffset: localOffset });\n"
+            + "      offset += 46 + nameLen + extraLen + commentLen;\n"
+            + "    }\n"
+            + "    var texts = entries.filter(function (e) { return /\\.(txt|csv)$/i.test(e.name) && e.name.indexOf(\"__MACOSX\") !== 0; });\n"
+            + "    if (!texts.length) throw new Error(\"ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.\");\n"
+            + "    texts.sort(function (a, b) {\n"
+            + "      var score = function (e) { return /_chat\\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\\.txt$/i.test(e.name) ? 1 : 2); };\n"
+            + "      return score(a) - score(b) || b.size - a.size;\n"
+            + "    });\n"
+            + "    var chosen = texts[0].name.toLowerCase().indexOf(\"_chat\") >= 0 || texts.length === 1 ? [texts[0]] : texts;\n"
+            + "    var parts = [];\n"
+            + "    for (var c = 0; c < chosen.length; c++) {\n"
+            + "      var e = chosen[c];\n"
+            + "      if (e.size > 20971520) throw new Error(\"Chat file bohat bari hai (20 MB se zyada).\");\n"
+            + "      var lo = e.localOffset;\n"
+            + "      if (view.getUint32(lo, true) !== 0x04034b50) throw new Error(\"ZIP file kharab hai.\");\n"
+            + "      var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);\n"
+            + "      var data = bytes.slice(start, start + e.compSize);\n"
+            + "      var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);\n"
+            + "      if (!raw) throw new Error(\"ZIP compression type support nahi: \" + e.method);\n"
+            + "      parts.push(decodeUtf8(raw));\n"
+            + "    }\n"
+            + "    return parts.join(String.fromCharCode(10));\n"
+            + "  }\n"
             + "  var api = {\n"
             + "    encryptJson: encryptJson, decryptJson: decryptJson,\n"
-            + "    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport,\n"
+            + "    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, isZipBuffer: isZipBuffer,\n"
             + "    dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,\n"
             + "    ITERATIONS: ITERATIONS\n"
             + "  };\n"
@@ -957,14 +1058,20 @@ public class MainActivity extends Activity {
             + "    } catch (e) { state.pin = old; status(e.message, false); }\n"
             + "  }\n"
             + "\n"
-            + "  function readFile(file) {\n"
-            + "    return new Promise(function (resolve, reject) {\n"
-            + "      var reader = new FileReader();\n"
-            + "      reader.onload = function () { resolve(String(reader.result || '')); };\n"
-            + "      reader.onerror = function () { reject(new Error('File parh nahi sakti.')); };\n"
-            + "      reader.readAsText(file);\n"
-            + "    });\n"
-            + "  }\n"
+            + "    function readFile(file) {\n"
+            + "      return new Promise(function (resolve, reject) {\n"
+            + "        var reader = new FileReader();\n"
+            + "        reader.onload = async function () {\n"
+            + "          try {\n"
+            + "            var buf = reader.result;\n"
+            + "            if (isZipBuffer(buf)) resolve(await extractZipText(buf));\n"
+            + "            else resolve(decodeUtf8(new Uint8Array(buf)));\n"
+            + "          } catch (e) { reject(e); }\n"
+            + "        };\n"
+            + "        reader.onerror = function () { reject(new Error(\"File parh nahi sakti.\")); };\n"
+            + "        reader.readAsArrayBuffer(file);\n"
+            + "      });\n"
+            + "    }\n"
             + "  async function importFile(input) {\n"
             + "    if (!input.files || !input.files[0]) return;\n"
             + "    var file = input.files[0];\n"
@@ -1279,7 +1386,7 @@ public class MainActivity extends Activity {
             + "      '<div class=\"nv-card\"><h2>WhatsApp Chat / CSV Import</h2>' +\n"
             + "      '<p class=\"nv-muted\">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +\n"
             + "      'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +\n"
-            + "      '<label>Chat .txt ya CSV file</label><input id=\"nvImportFile\" type=\"file\" accept=\".txt,.csv,text/plain,text/csv\" onchange=\"NetvoraVaultUI.importFile(this)\">' +\n"
+            + "      '<label>WhatsApp ZIP / chat .txt / CSV file</label><input id=\"nvImportFile\" type=\"file\" accept=\".zip,.txt,.csv,application/zip,application/x-zip-compressed,text/plain,text/csv\" onchange=\"NetvoraVaultUI.importFile(this)\">' +\n"
             + "      '<label>Ya data paste karein</label><textarea id=\"nvPaste\" placeholder=\"WhatsApp messages yahan paste karein\"></textarea>' +\n"
             + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.importPaste()\">Paste Data Se Entries Nikalein</button>' +\n"
             + "      '<div id=\"nvPreview\"></div></div>' +\n"
@@ -1314,7 +1421,7 @@ public class MainActivity extends Activity {
             + "\n"
             + "      '<div class=\"nv-card\"><h2>Share File Kholain</h2>' +\n"
             + "      '<p class=\"nv-muted\">Colleague ki bheji hui .netvora file yahan khol sakte hain. Is ke liye apna vault unlock karna zaroori nahi.</p>' +\n"
-            + "      '<label>.netvora share file</label><input id=\"nvShareFile\" type=\"file\" accept=\".netvora,application/json\" onchange=\"NetvoraVaultUI.openShareFile(this)\">' +\n"
+            + "      '<label>.netvora share file</label><input id=\"nvShareFile\" type=\"file\" accept=\".netvora,.zip,.txt,.csv,application/json,application/zip,text/plain\" onchange=\"NetvoraVaultUI.openShareFile(this)\">' +\n"
             + "      '<label>Share PIN</label><input id=\"nvOpenSharePin\" type=\"password\">' +\n"
             + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.openShare()\">Share File Open Karein</button>' +\n"
             + "      '<div id=\"nvSharedWrap\" style=\"display:none\"><label>Shared entries search</label>' +\n"

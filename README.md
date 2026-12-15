@@ -4,12 +4,12 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
-## v1.5.12.3 (includes v2.6.2 background scanning)
+## v1.5.12.4 (includes v2.6.2 background scanning)
 
 - Android IP scan and SADP/ONVIF discovery now run in a foreground service, so scanning continues when Netvora is minimized or the screen is off. A persistent notification shows progress with a Stop action, results are saved and restored when you return, and a completion notification reports how many devices were found.
 - Added scan CSV export, saved IP ranges, device-type confidence reasons, site snapshot compare (new/missing/changed), Wake-on-LAN, ping graph, traceroute, an expanded offline MAC vendor list, and an RTSP open-in-player helper (Android) / copy-for-VLC helper (desktop).
 - In-app RTSP live view is deferred to a later release.
-- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.exe)
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.4/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.4/Netvora.exe)
 
 ## Android signing
 
@@ -17,22 +17,26 @@ Release APKs are signed with the permanent Netvora release key. The keystore and
 
 ## Version numbering
 
-Display versions stay on the 1.5.12.x line: v1.5.12.3, then v1.5.12.3,
-v1.5.12.3, and so on — only the last number increments. The internal
+Display versions stay on the 1.5.12.x line: v1.5.12.4, then v1.5.12.4,
+v1.5.12.4, and so on — only the last number increments. The internal
 version_code keeps increasing above the old codes (v2.6.1 was 261,
-v2.6.2 was 262, v1.5.12.1 was 263, v1.5.12.3 is 264,
-v1.5.12.3 will be 265), and update detection compares version_code,
+v2.6.2 was 262, v1.5.12.1 was 263, v1.5.12.4 is 264,
+v1.5.12.4 is 266), and update detection compares version_code,
 not the display string, so Android install-over updates keep working.
 Note: the already-installed v2.6.1/v2.6.2 apps only compared version
-strings, so moving to v1.5.12.3 needs one manual direct APK/EXE
+strings, so moving to v1.5.12.4 needs one manual direct APK/EXE
 download (it installs over both); after that,
 .2/.3 updates are offered in-app by version_code.
+
+## v1.5.12.4 Site Vault import fix
+
+WhatsApp export ZIP import (chat txt read inside the ZIP), clean site names with no date/time/sender, entries grouped by site and device type (NVR/DVR, Camera, Server, Access Control/ZK, Router/WiFi, Other), and Android file chooser fix (ZIP/TXT/CSV/.netvora selectable, cancel handled). Internal versionCode 266.
 
 ## v1.5.12.3 navigation fix
 
 Home Dashboard tiles and sidebar entries open again. Root cause: the Android scan-tools JS (ExtraFeatures) is a Java text block, which turned JS backslash escapes into a literal newline/unescaped quote, so the whole main script failed to parse and go() was undefined. Escapes are fixed, extra JS now runs in its own script block, and tests/check_navigation.py regression-tests every tile/sidebar entry in CI.
 
-## Site Vault (v1.5.12.3)
+## Site Vault (v1.5.12.4)
 
 Site Vault keeps site usernames/passwords on the device only, encrypted with
 AES-GCM-256; the key is derived from the user's PIN with PBKDF2-SHA256

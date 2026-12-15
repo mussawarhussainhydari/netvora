@@ -13,11 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.3"
+VERSION = "1.5.12.4"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
-# 262, this v1.5.12.3 is 263, next 1.5.12.3 will be 264, 1.5.12.3 = 265).
-VERSION_CODE = 265
+# v1.5.12.4 internal versionCode 266
+VERSION_CODE = 266
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan
@@ -198,7 +198,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.3</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><h1>Netvora</h1><div>Version 1.5.12.4</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -211,7 +211,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.3</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.4</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -380,6 +380,8 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   }
 
   function cleanValue(v) {
+    v = stripWhatsAppHeader(String(v || "").split(String.fromCharCode(10))[0]);
+    if (/^\[?\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?[,\s]+\d{1,2}:\d{2}/.test(String(v).trim())) return "";
     return String(v == null ? '' : v).trim().replace(/^["']|["']$/g, '').replace(/[,;]+$/, '').trim();
   }
   function validIp(ip) {
@@ -467,6 +469,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     return false;
   }
   function isCredentialBlock(text, entry) {
+    if (isWhatsAppSystemText(text)) return false;
     var t = String(text || '').toLowerCase();
     var hasKeyword = /\b(nvr|dvr|camera|ipc|cam|router|switch|site|hikvision|dahua|unv|uniview|wi-?fi|ssid|zkteco)\b/.test(t);
     if (entry.password && (entry.ip || entry.username || entry.site || hasKeyword)) return true;
@@ -474,12 +477,26 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     if (entry.ip && hasKeyword && (entry.username || entry.password)) return true;
     return false;
   }
+  var WA_DATE = "(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[\\/.\\-]\\d{1,2}(?:[\\/.\\-]\\d{2,4})?)";
+  var WA_TIME = "\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[AaPp]\\.?[Mm]\\.?)?";
+  var WA_PRE = "^[\\u200e\\u200f\\ufeff\\s]*";
+  var headerRes = [
+    new RegExp(WA_PRE + "\\[\\s*" + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*\\]\\s*[^:\\n]{1,80}?:\\s?(.*)$"),
+    new RegExp(WA_PRE + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*[-\\u2013\\u2014]\\s*[^:\\n]{1,80}?:\\s?(.*)$"),
+    /^\s*\[(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}[,\s]+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?)?\]\s*[^:\n]{1,80}?:\s?(.*)$/i,
+    new RegExp(WA_PRE + "\\[\\s*" + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*\\]\\s*(.*)$"),
+    new RegExp(WA_PRE + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*[-\\u2013\\u2014]\\s*(.*)$")
+  ];
+  function stripWhatsAppHeader(line) {
+    var t = String(line == null ? "" : line);
+    for (var i = 0; i < headerRes.length; i++) { var m = t.match(headerRes[i]); if (m) return m[1]; }
+    return t;
+  }
+  function isWhatsAppSystemText(t) {
+    return /end-to-end encrypted|messages and calls are|created group|added you|security code changed|media omitted|this message was deleted|you deleted this message/i.test(String(t || ""));
+  }
   function splitMessages(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
-    var headerRes = [
-      /^\[?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?\]?\s*[-–]?\s*[^:\n]{1,60}:\s?(.*)$/,
-      /^\[?\d{4}-\d{2}-\d{2},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?\]?\s*[-–]?\s*[^:\n]{1,60}:\s?(.*)$/
-    ];
     var messages = [], current = null, sawHeader = false;
     lines.forEach(function (line) {
       var matched = null;
@@ -570,6 +587,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     splitMessages(text).forEach(function (lines) {
       out = out.concat(parseBlock(lines, context));
     });
+    out.sort(function (a, b) { var x = String(a.site || "").toLowerCase(), y = String(b.site || "").toLowerCase(); if (x < y) return -1; if (x > y) return 1; return String(a.deviceType || "").localeCompare(String(b.deviceType || "")); });
     return dedupeEntries(out);
   }
   function parseCsv(text) {
@@ -629,9 +647,67 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     return parseText(text);
   }
 
+  function isZipBuffer(buf) {
+    var b = new Uint8Array(buf);
+    return b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7);
+  }
+  function decodeUtf8(bytes) {
+    var t = new TextDecoder("utf-8").decode(bytes);
+    return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
+  }
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === "undefined") throw new Error("ZIP kholne ke liye app update / naya browser chahiye.");
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function extractZipText(buf) {
+    if (!isZipBuffer(buf)) throw new Error("Ye ZIP file nahi lagti.");
+    var view = new DataView(buf); var bytes = new Uint8Array(buf);
+    var eocd = -1;
+    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("ZIP file kharab hai (end record nahi mila).");
+    var count = view.getUint16(eocd + 10, true);
+    var offset = view.getUint32(eocd + 16, true);
+    var entries = [];
+    for (var n = 0; n < count; n++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      var method = view.getUint16(offset + 10, true);
+      var compSize = view.getUint32(offset + 20, true);
+      var size = view.getUint32(offset + 24, true);
+      var nameLen = view.getUint16(offset + 28, true);
+      var extraLen = view.getUint16(offset + 30, true);
+      var commentLen = view.getUint16(offset + 32, true);
+      var localOffset = view.getUint32(offset + 42, true);
+      var name = decodeUtf8(bytes.slice(offset + 46, offset + 46 + nameLen));
+      entries.push({ name: name, method: method, compSize: compSize, size: size, localOffset: localOffset });
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+    var texts = entries.filter(function (e) { return /\.(txt|csv)$/i.test(e.name) && e.name.indexOf("__MACOSX") !== 0; });
+    if (!texts.length) throw new Error("ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.");
+    texts.sort(function (a, b) {
+      var score = function (e) { return /_chat\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\.txt$/i.test(e.name) ? 1 : 2); };
+      return score(a) - score(b) || b.size - a.size;
+    });
+    var chosen = texts[0].name.toLowerCase().indexOf("_chat") >= 0 || texts.length === 1 ? [texts[0]] : texts;
+    var parts = [];
+    for (var c = 0; c < chosen.length; c++) {
+      var e = chosen[c];
+      if (e.size > 20971520) throw new Error("Chat file bohat bari hai (20 MB se zyada).");
+      var lo = e.localOffset;
+      if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("ZIP file kharab hai.");
+      var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);
+      var data = bytes.slice(start, start + e.compSize);
+      var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);
+      if (!raw) throw new Error("ZIP compression type support nahi: " + e.method);
+      parts.push(decodeUtf8(raw));
+    }
+    return parts.join(String.fromCharCode(10));
+  }
   var api = {
     encryptJson: encryptJson, decryptJson: decryptJson,
-    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport,
+    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, isZipBuffer: isZipBuffer,
     dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,
     ITERATIONS: ITERATIONS
   };
@@ -732,14 +808,20 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     } catch (e) { state.pin = old; status(e.message, false); }
   }
 
-  function readFile(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result || '')); };
-      reader.onerror = function () { reject(new Error('File parh nahi sakti.')); };
-      reader.readAsText(file);
-    });
-  }
+    function readFile(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = async function () {
+          try {
+            var buf = reader.result;
+            if (isZipBuffer(buf)) resolve(await extractZipText(buf));
+            else resolve(decodeUtf8(new Uint8Array(buf)));
+          } catch (e) { reject(e); }
+        };
+        reader.onerror = function () { reject(new Error("File parh nahi sakti.")); };
+        reader.readAsArrayBuffer(file);
+      });
+    }
   async function importFile(input) {
     if (!input.files || !input.files[0]) return;
     var file = input.files[0];
@@ -1054,7 +1136,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
       '<p class="nv-muted">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +
       'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +
-      '<label>Chat .txt ya CSV file</label><input id="nvImportFile" type="file" accept=".txt,.csv,text/plain,text/csv" onchange="NetvoraVaultUI.importFile(this)">' +
+      '<label>WhatsApp ZIP / chat .txt / CSV file</label><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,application/zip,application/x-zip-compressed,text/plain,text/csv" onchange="NetvoraVaultUI.importFile(this)">' +
       '<label>Ya data paste karein</label><textarea id="nvPaste" placeholder="WhatsApp messages yahan paste karein"></textarea>' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Paste Data Se Entries Nikalein</button>' +
       '<div id="nvPreview"></div></div>' +
@@ -1089,7 +1171,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
 
       '<div class="nv-card"><h2>Share File Kholain</h2>' +
       '<p class="nv-muted">Colleague ki bheji hui .netvora file yahan khol sakte hain. Is ke liye apna vault unlock karna zaroori nahi.</p>' +
-      '<label>.netvora share file</label><input id="nvShareFile" type="file" accept=".netvora,application/json" onchange="NetvoraVaultUI.openShareFile(this)">' +
+      '<label>.netvora share file</label><input id="nvShareFile" type="file" accept=".netvora,.zip,.txt,.csv,application/json,application/zip,text/plain" onchange="NetvoraVaultUI.openShareFile(this)">' +
       '<label>Share PIN</label><input id="nvOpenSharePin" type="password">' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.openShare()">Share File Open Karein</button>' +
       '<div id="nvSharedWrap" style="display:none"><label>Shared entries search</label>' +
@@ -1209,6 +1291,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
 /*SITE_VAULT_END*/
 window.SAVED=[];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

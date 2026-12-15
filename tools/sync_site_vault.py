@@ -30,7 +30,7 @@ def replace_between(path, start, end, body):
 replace_between(
     ROOT / "app.py",
     "<script>/*SITE_VAULT_START*/",
-    "/*SITE_VAULT_END*/</script>",
+    "/*SITE_VAULT_END*/",
     "\n" + VAULT + "\n",
 )
 

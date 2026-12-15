@@ -72,6 +72,8 @@
   }
 
   function cleanValue(v) {
+    v = stripWhatsAppHeader(String(v || "").split(String.fromCharCode(10))[0]);
+    if (/^\[?\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?[,\s]+\d{1,2}:\d{2}/.test(String(v).trim())) return "";
     return String(v == null ? '' : v).trim().replace(/^["']|["']$/g, '').replace(/[,;]+$/, '').trim();
   }
   function validIp(ip) {
@@ -159,6 +161,7 @@
     return false;
   }
   function isCredentialBlock(text, entry) {
+    if (isWhatsAppSystemText(text)) return false;
     var t = String(text || '').toLowerCase();
     var hasKeyword = /\b(nvr|dvr|camera|ipc|cam|router|switch|site|hikvision|dahua|unv|uniview|wi-?fi|ssid|zkteco)\b/.test(t);
     if (entry.password && (entry.ip || entry.username || entry.site || hasKeyword)) return true;
@@ -166,12 +169,26 @@
     if (entry.ip && hasKeyword && (entry.username || entry.password)) return true;
     return false;
   }
+  var WA_DATE = "(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[\\/.\\-]\\d{1,2}(?:[\\/.\\-]\\d{2,4})?)";
+  var WA_TIME = "\\d{1,2}:\\d{2}(?::\\d{2})?\\s*(?:[AaPp]\\.?[Mm]\\.?)?";
+  var WA_PRE = "^[\\u200e\\u200f\\ufeff\\s]*";
+  var headerRes = [
+    new RegExp(WA_PRE + "\\[\\s*" + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*\\]\\s*[^:\\n]{1,80}?:\\s?(.*)$"),
+    new RegExp(WA_PRE + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*[-\\u2013\\u2014]\\s*[^:\\n]{1,80}?:\\s?(.*)$"),
+    /^\s*\[(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}[,\s]+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp]\.?[Mm]\.?)?\]\s*[^:\n]{1,80}?:\s?(.*)$/i,
+    new RegExp(WA_PRE + "\\[\\s*" + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*\\]\\s*(.*)$"),
+    new RegExp(WA_PRE + WA_DATE + "[,\\s]+" + WA_TIME + "\\s*[-\\u2013\\u2014]\\s*(.*)$")
+  ];
+  function stripWhatsAppHeader(line) {
+    var t = String(line == null ? "" : line);
+    for (var i = 0; i < headerRes.length; i++) { var m = t.match(headerRes[i]); if (m) return m[1]; }
+    return t;
+  }
+  function isWhatsAppSystemText(t) {
+    return /end-to-end encrypted|messages and calls are|created group|added you|security code changed|media omitted|this message was deleted|you deleted this message/i.test(String(t || ""));
+  }
   function splitMessages(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
-    var headerRes = [
-      /^\[?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?\]?\s*[-–]?\s*[^:\n]{1,60}:\s?(.*)$/,
-      /^\[?\d{4}-\d{2}-\d{2},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?\]?\s*[-–]?\s*[^:\n]{1,60}:\s?(.*)$/
-    ];
     var messages = [], current = null, sawHeader = false;
     lines.forEach(function (line) {
       var matched = null;
@@ -262,6 +279,7 @@
     splitMessages(text).forEach(function (lines) {
       out = out.concat(parseBlock(lines, context));
     });
+    out.sort(function (a, b) { var x = String(a.site || "").toLowerCase(), y = String(b.site || "").toLowerCase(); if (x < y) return -1; if (x > y) return 1; return String(a.deviceType || "").localeCompare(String(b.deviceType || "")); });
     return dedupeEntries(out);
   }
   function parseCsv(text) {
@@ -321,9 +339,67 @@
     return parseText(text);
   }
 
+  function isZipBuffer(buf) {
+    var b = new Uint8Array(buf);
+    return b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7);
+  }
+  function decodeUtf8(bytes) {
+    var t = new TextDecoder("utf-8").decode(bytes);
+    return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
+  }
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === "undefined") throw new Error("ZIP kholne ke liye app update / naya browser chahiye.");
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function extractZipText(buf) {
+    if (!isZipBuffer(buf)) throw new Error("Ye ZIP file nahi lagti.");
+    var view = new DataView(buf); var bytes = new Uint8Array(buf);
+    var eocd = -1;
+    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("ZIP file kharab hai (end record nahi mila).");
+    var count = view.getUint16(eocd + 10, true);
+    var offset = view.getUint32(eocd + 16, true);
+    var entries = [];
+    for (var n = 0; n < count; n++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) break;
+      var method = view.getUint16(offset + 10, true);
+      var compSize = view.getUint32(offset + 20, true);
+      var size = view.getUint32(offset + 24, true);
+      var nameLen = view.getUint16(offset + 28, true);
+      var extraLen = view.getUint16(offset + 30, true);
+      var commentLen = view.getUint16(offset + 32, true);
+      var localOffset = view.getUint32(offset + 42, true);
+      var name = decodeUtf8(bytes.slice(offset + 46, offset + 46 + nameLen));
+      entries.push({ name: name, method: method, compSize: compSize, size: size, localOffset: localOffset });
+      offset += 46 + nameLen + extraLen + commentLen;
+    }
+    var texts = entries.filter(function (e) { return /\.(txt|csv)$/i.test(e.name) && e.name.indexOf("__MACOSX") !== 0; });
+    if (!texts.length) throw new Error("ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.");
+    texts.sort(function (a, b) {
+      var score = function (e) { return /_chat\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\.txt$/i.test(e.name) ? 1 : 2); };
+      return score(a) - score(b) || b.size - a.size;
+    });
+    var chosen = texts[0].name.toLowerCase().indexOf("_chat") >= 0 || texts.length === 1 ? [texts[0]] : texts;
+    var parts = [];
+    for (var c = 0; c < chosen.length; c++) {
+      var e = chosen[c];
+      if (e.size > 20971520) throw new Error("Chat file bohat bari hai (20 MB se zyada).");
+      var lo = e.localOffset;
+      if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("ZIP file kharab hai.");
+      var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);
+      var data = bytes.slice(start, start + e.compSize);
+      var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);
+      if (!raw) throw new Error("ZIP compression type support nahi: " + e.method);
+      parts.push(decodeUtf8(raw));
+    }
+    return parts.join(String.fromCharCode(10));
+  }
   var api = {
     encryptJson: encryptJson, decryptJson: decryptJson,
-    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport,
+    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, isZipBuffer: isZipBuffer,
     dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,
     ITERATIONS: ITERATIONS
   };
@@ -424,14 +500,20 @@
     } catch (e) { state.pin = old; status(e.message, false); }
   }
 
-  function readFile(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result || '')); };
-      reader.onerror = function () { reject(new Error('File parh nahi sakti.')); };
-      reader.readAsText(file);
-    });
-  }
+    function readFile(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = async function () {
+          try {
+            var buf = reader.result;
+            if (isZipBuffer(buf)) resolve(await extractZipText(buf));
+            else resolve(decodeUtf8(new Uint8Array(buf)));
+          } catch (e) { reject(e); }
+        };
+        reader.onerror = function () { reject(new Error("File parh nahi sakti.")); };
+        reader.readAsArrayBuffer(file);
+      });
+    }
   async function importFile(input) {
     if (!input.files || !input.files[0]) return;
     var file = input.files[0];
@@ -746,7 +828,7 @@
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
       '<p class="nv-muted">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +
       'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +
-      '<label>Chat .txt ya CSV file</label><input id="nvImportFile" type="file" accept=".txt,.csv,text/plain,text/csv" onchange="NetvoraVaultUI.importFile(this)">' +
+      '<label>WhatsApp ZIP / chat .txt / CSV file</label><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,application/zip,application/x-zip-compressed,text/plain,text/csv" onchange="NetvoraVaultUI.importFile(this)">' +
       '<label>Ya data paste karein</label><textarea id="nvPaste" placeholder="WhatsApp messages yahan paste karein"></textarea>' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Paste Data Se Entries Nikalein</button>' +
       '<div id="nvPreview"></div></div>' +
@@ -781,7 +863,7 @@
 
       '<div class="nv-card"><h2>Share File Kholain</h2>' +
       '<p class="nv-muted">Colleague ki bheji hui .netvora file yahan khol sakte hain. Is ke liye apna vault unlock karna zaroori nahi.</p>' +
-      '<label>.netvora share file</label><input id="nvShareFile" type="file" accept=".netvora,application/json" onchange="NetvoraVaultUI.openShareFile(this)">' +
+      '<label>.netvora share file</label><input id="nvShareFile" type="file" accept=".netvora,.zip,.txt,.csv,application/json,application/zip,text/plain" onchange="NetvoraVaultUI.openShareFile(this)">' +
       '<label>Share PIN</label><input id="nvOpenSharePin" type="password">' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.openShare()">Share File Open Karein</button>' +
       '<div id="nvSharedWrap" style="display:none"><label>Shared entries search</label>' +
