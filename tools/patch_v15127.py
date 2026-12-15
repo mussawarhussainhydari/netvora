@@ -286,7 +286,7 @@ HOME='''function buildHomeTiles(){
 def patch_scanner(path, escape=False):
     t=read(path)
     def E(s): return s.replace('\\','\\\\') if escape else s
-    if 'function ipNumV2(ip){var p=String(ip||'').split('.');if(p.length!==4)return -1;return ((+p[0])*16777216+(+p[1])*65536+(+p[2])*256+(+p[3]))>>>0;}function seedSelfGateway' not in t:
+    if 'function seedSelfGateway' not in t:
         t=sub(t,r'var api\s*=\s*\{',E(SEED)+'var api = {',path+' seed insert')
         t=sub(t,r'(networkRange\s*:\s*networkRange)',r'\1,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices',path+' api export')
     t=replace_func(t,'function hideOld',E(HIDEOLD),path+' hideOld')
