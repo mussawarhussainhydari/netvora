@@ -25,7 +25,7 @@ jobs:
         run: python tools/sync_site_vault.py
       - name: Tests
         run: |
-          set -e
+          set -ex
           node --check site_vault.js
           node --check scanner_table.js
           set -o pipefail; node tests/site_vault.test.js 2>&1 | grep -E '^(ok|not ok|# (tests|pass|fail))'
@@ -42,7 +42,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
+          set -ex
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git rm -q tools/patch_v15127.py .github/workflows/patch-v15127.yml
