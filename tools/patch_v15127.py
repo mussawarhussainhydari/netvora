@@ -519,7 +519,7 @@ def patch_android():
 
 # ---------------- Tests append ----------------
 VAULT_TESTS='''
-const test=require('node:test');// v1.5.12.7 regressions
+// v1.5.12.7 regressions
 test('maskPass is defined and masks', () => {
   assert.equal(typeof vault.maskPass, 'function');
   assert.ok(vault.maskPass('secret123').includes('•'));
@@ -590,8 +590,8 @@ test('vault page renders entries and masked preview without ReferenceError', asy
   delete global.document; delete global.localStorage;
 });
 '''
-SCANNER_TESTS='''
-const test=require('node:test');// v1.5.12.7 regressions
+SCANNER_TESTS='''const test=require('node:test');
+// v1.5.12.7 regressions
 test('seedSelfGateway always shows gateway and own device', () => {
   const seed = scanner.seedSelfGateway({ip:'192.168.0.126',gateway:'192.168.0.1'},'192.168.0.1','192.168.0.254');
   assert.deepEqual(seed.map(d=>d.ip), ['192.168.0.1','192.168.0.126']);
