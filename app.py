@@ -13,7 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "2.6.1"
+VERSION = "2.6.2"; EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}; try:
+    from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan
+except Exception:
+    pass
 DB = os.path.join(BASE, "site_ai.db")
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
 
@@ -181,7 +184,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 </style>
-<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.6.1</p>
+<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 2.6.2</p>
 <button onclick=checkUpdate()>Check Update</button> <button id=updBtn style=display:none onclick=applyUpdate()>Update Now</button>
 <span id=updmsg></span></header>
 <nav>
@@ -296,7 +299,7 @@ let bw=c*m,spare=bw*1.2,gb=m*10.8*c*d,poe=c*w;
 calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (20% spare ke saath <b>${spare.toFixed(1)} Mbps</b>)<br>`+
 `Storage ${d} din: <b>${Math.round(gb).toLocaleString()} GB</b> (lagbhag ${(gb/1000).toFixed(1)} TB) - is se bara disk lein<br>`+
 `PoE total: <b>${poe} W</b> - switch is se zyada watts wala lein`}
-checkUpdate();
+checkUpdate();/*netvora-extra-marker*/
 </script>"""
 
 class H(BaseHTTPRequestHandler):
@@ -307,7 +310,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == "/":
-            b = HTML.encode(); self.send_response(200)
+            b = (HTML.replace("/*netvora-extra-marker*/", EXTRA_JS)).encode(); self.send_response(200)
             self.send_header("Content-Type","text/html; charset=utf-8")
             self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
         if u.path == "/api/version": self.send_json({"name":"Netvora","version":VERSION}); return
@@ -318,7 +321,7 @@ class H(BaseHTTPRequestHandler):
                 else: self.send_json(scan(q.get("cidr",["192.168.1.0/24"])[0]))
             except Exception as e: self.send_json({"error":str(e)},400)
             return
-        if u.path == "/api/all":
+        if u.path == "/api/ping": self.send_json({"ms": ping_ms(q.get("host", [""])[0])}); return; if u.path == "/api/traceroute": self.send_json({"lines": traceroute_lines(q.get("host", [""])[0])}); return; if u.path == "/api/all":
             c = db(); data = {t:[dict(r) for r in c.execute("SELECT * FROM %s ORDER BY id DESC" % t)]
                               for t in ("sites","devices","faults")}; c.close()
             self.send_json(data); return
@@ -330,7 +333,7 @@ class H(BaseHTTPRequestHandler):
         except Exception: data = {}
         try:
             if u.path in ("/api/nvr/cameras","/api/nvr/test","/api/update/apply"): self.send_json(nvr_cameras(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/cameras" else test_camera_login(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/test" else apply_update()); return
-            if u.path == "/api/onvif/info":
+            if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return; if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return
             if u.path == "/api/onvif/set-ip":
                 self.send_json(onvif_set_ip(data["ip"], data.get("username",""), data.get("password",""),
