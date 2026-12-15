@@ -361,7 +361,7 @@ CHOOSER='''public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> c
             if (filePathCallback != null) filePathCallback.onReceiveValue(null);
             filePathCallback = callback;
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.addCategory(Intent.CATEGORY_OPENABLE); intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
             intent.setType("*/*");
             String[] types = params != null ? params.getAcceptTypes() : null;
             java.util.ArrayList<String> mimes = new java.util.ArrayList<>();
@@ -497,7 +497,7 @@ def patch_android():
             vaultFileMode = mode == null ? "import" : mode;
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.addCategory(Intent.CATEGORY_OPENABLE); intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
                 intent.setType("*/*");
                 intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip","text/plain","text/csv","text/comma-separated-values","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/octet-stream","*/*"});
                 try { startActivityForResult(intent, VAULT_FILE_REQUEST); }
@@ -606,7 +606,7 @@ test('scanPayloadDevices normalizes native and desktop payloads', () => {
 '''
 
 def append_tests():
-    p='tests/site_vault.test.js'; t=read(p); t=t.replace(r'accept="\.netvora,\.zip,\.txt,\.csv',r'accept="\.zip,\.txt,\.csv')
+    p='tests/site_vault.test.js'; t=read(p); t=t.replace(r'accept=".netvora,.zip,.txt,.csv',r'accept=".zip,.txt,.csv')
     if 'maskPass is defined' not in t: write(p,t+VAULT_TESTS)
     p='tests/scanner_table.test.js'; t=read(p)
     # find the module variable name used for scanner_table
