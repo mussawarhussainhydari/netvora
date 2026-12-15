@@ -35,3 +35,16 @@ r = api.networkRange('192.168.1.50', 24);
 assert.strictEqual(r.gateway, '192.168.1.1');
 assert.ok(Date.now() - t0 < 2000, 'fast');
 console.log('scanner_table.test.js PASS merged=' + merged.length + ' ms=' + (Date.now() - t0));
+const test=require('node:test');
+// v1.5.12.7 regressions
+test('seedSelfGateway always shows gateway and own device', () => {
+  const seed = api.seedSelfGateway({ip:'192.168.0.126',gateway:'192.168.0.1'},'192.168.0.1','192.168.0.254');
+  assert.deepEqual(seed.map(d=>d.ip), ['192.168.0.1','192.168.0.126']);
+});
+test('scanPayloadDevices normalizes native and desktop payloads', () => {
+  const a = api.scanPayloadDevices({devices:[{ip:'192.168.0.1',ports:[80],hostname:'Gateway'}]});
+  assert.equal(a[0].ip,'192.168.0.1');
+  const b = api.scanPayloadDevices([{address:'192.168.0.50',name:'Cam'}]);
+  assert.equal(b[0].ip,'192.168.0.50'); assert.equal(b[0].hostname,'Cam');
+  assert.deepEqual(api.scanPayloadDevices(null), []);
+});

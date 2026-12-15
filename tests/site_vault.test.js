@@ -141,7 +141,7 @@ test('Android WebView file chooser and file inputs accept zip/txt/csv/netvora', 
   assert.match(java, /onReceiveValue\(null\)/);
   assert.doesNotMatch(java, /params\.createIntent\(\)/);
   assert.match(js, /accept=".zip,.txt,.csv/);
-  assert.match(js, /accept=".netvora,.zip,.txt,.csv/);
+  assert.match(js, /accept=".zip,.txt,.csv/);
 });
 test("concatenated WhatsApp message with 50 synthetic sites splits per site", () => {
   const devices = ["NVR", "DVR", "VMS", "ACS", "ANPR", "Ezstation", "IVMS", "PC", "Server", "Router"];
@@ -227,4 +227,75 @@ test("ZIP import also reads Excel xlsx inside the ZIP", async () => {
   assert.strictEqual(entries.length, 5);
   assert.ok(entries.some(e => e.site === "Zeta Site"));
   assert.ok(entries.some(e => e.site === "Gamma Plaza"));
+});
+
+// v1.5.12.7 regressions
+test('maskPass is defined and masks', () => {
+  assert.equal(typeof vault.maskPass, 'function');
+  assert.ok(vault.maskPass('secret123').includes('•'));
+  assert.ok(!vault.maskPass('secret123').includes('secret'));
+  assert.equal(vault.maskPass(''), '—');
+});
+test('headerField maps user Excel columns', () => {
+  assert.equal(vault.headerField('S.No'), '');
+  assert.equal(vault.headerField('Section'), 'section');
+  assert.equal(vault.headerField('Site / Location Name'), 'site');
+  assert.equal(vault.headerField('System / Device'), 'deviceType');
+  assert.equal(vault.headerField('Username'), 'username');
+  assert.equal(vault.headerField('Password(s)'), 'password');
+  assert.equal(vault.headerField('Extra Notes / IDF / IP'), 'notes');
+});
+test('rowsToEntries finds header after title rows and skips section rows', () => {
+  const rows = [
+    ['ABC Company - Site Password List'],
+    ['Confidential - do not share'],
+    [''],
+    ['S.No','Section','Site / Location Name','System / Device','Username','Password(s)','Extra Notes / IDF / IP'],
+    ['','Main Building','','','','',''],
+    ['1','Main Building','Gate 1','NVR','admin','FakePass1','IDF-2 192.168.1.10'],
+    ['2','Main Building','Gate 1','Camera','operator','FakePass2',''],
+    ['','Annex','','','','',''],
+    ['3','Annex','Office','Access Control','zkadmin','FakePass3','Panel near door'],
+  ];
+  const entries = vault.rowsToEntries(rows, 'Sheet1');
+  assert.equal(entries.length, 3);
+  assert.equal(entries[0].site, 'Gate 1');
+  assert.equal(entries[0].username, 'admin');
+  assert.equal(entries[0].password, 'FakePass1');
+  assert.ok(entries[0].notes.includes('Main Building'));
+  assert.equal(entries[2].site, 'Office');
+});
+test('vault page renders entries and masked preview without ReferenceError', async () => {
+  const els = {};
+  const mk = () => ({ style:{}, innerHTML:'', textContent:'', value:'', classList:{add(){},remove(){}}, appendChild(){}, querySelectorAll:()=>[], querySelector:()=>null });
+  global.document = { readyState:'complete', body:mk(), head:mk(), createElement:mk,
+    getElementById:(id)=>els[id]||(els[id]=mk()), querySelector:()=>null, querySelectorAll:()=>[] };
+  global.window = global;
+  global.localStorage = { _:{}, getItem(k){return this._[k]||null;}, setItem(k,v){this._[k]=v;}, removeItem(k){delete this._[k];} };
+  delete require.cache[require.resolve('../site_vault.js')];
+  require('../site_vault.js');
+  const ui = global.NetvoraVaultUI;
+  assert.ok(ui, 'NetvoraVaultUI exported');
+  const html = ui.vaultHtml();
+  for (const gone of ['Manual Entry Add','Colleague Ko Share','Share File Kholain','Common Username']) assert.ok(!html.includes(gone), gone+' removed');
+  assert.ok(html.includes('nvImportName'));
+  ui._state.pin = '1234';
+  ui._state.entries = [{id:'1',site:'Gate 1',deviceType:'NVR',username:'admin',password:'FakePass1',ip:'192.168.1.10',notes:''}];
+  ui.renderVault();
+  assert.ok(els.nvEntries.innerHTML.includes('Gate 1'));
+  assert.ok(!els.nvEntries.innerHTML.includes('FakePass1'));
+  ui.showPreview(ui._state.entries, 'test.xlsx');
+  assert.ok(els.nvPreview.innerHTML.includes('•'));
+  assert.ok(!els.nvPreview.innerHTML.includes('FakePass1'));
+  // simulated native bridge file delivery (CSV, chunked base64)
+  const csv = 'Title row\nS.No,Section,Site / Location Name,System / Device,Username,Password(s),Extra Notes / IDF / IP\n1,Main,Gate 2,NVR,admin,FakePass9,note\n';
+  const b64 = Buffer.from(csv).toString('base64');
+  ui.nativeFileStart('sites.csv','text/csv',csv.length,2,'import');
+  ui.nativeFileChunk(0, b64.slice(0, 40));
+  ui.nativeFileChunk(1, b64.slice(40));
+  await ui.nativeFileDone();
+  assert.ok(els.nvImportName.textContent.includes('sites.csv'));
+  assert.equal(ui._state.preview.length, 1);
+  assert.equal(ui._state.preview[0].site, 'Gate 2');
+  delete global.document; delete global.localStorage;
 });

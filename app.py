@@ -13,10 +13,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.6"
+VERSION = "1.5.12.7"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
-# v1.5.12.6 internal versionCode 268
+# v1.5.12.7 internal versionCode 269
 VERSION_CODE = 268
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
@@ -198,7 +198,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.6</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><h1>Netvora</h1><div>Version 1.5.12.7</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -211,7 +211,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.6</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.7</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -306,7 +306,7 @@ calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (20% spare ke saath <b>${s
 `PoE total: <b>${poe} W</b> - switch is se zyada watts wala lein`}
 checkUpdate();</script><script>/*netvora-extra-marker*/
 </script><script>/*SITE_VAULT_START*/
-/* Netvora Site Vault v1.5.12.6
+/* Netvora Site Vault v1.5.12.7
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -944,7 +944,7 @@ function parseBlock(lines, context) {
     out.sort(function (a, b) { var x = String(a.site || "").toLowerCase(), y = String(b.site || "").toLowerCase(); if (x < y) return -1; if (x > y) return 1; return String(a.deviceType || "").localeCompare(String(b.deviceType || "")); });
     return dedupeEntries(out);
   }
-  function parseCsv(text) {
+  function parseCsvOriginal(text) {
     var rows = [], row = [], cell = '', quoted = false;
     var s = String(text || '').replace(/^\uFEFF/, '');
     for (var i = 0; i < s.length; i++) {
@@ -1117,53 +1117,55 @@ function parseSheetRows(xml, shared) {
   }
   return rows;
 }
-function headerField(cell) {
-  var h = cleanValue(cell).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  var map = { "site": "site", "site name": "site", "branch": "site", "branch name": "site", "project": "site", "project name": "site", "device": "deviceType", "device type": "deviceType", "type": "deviceType", "device category": "deviceType", "device name": "deviceName", "device label": "deviceName", "label": "deviceName", "username": "username", "user name": "username", "uname": "username", "user": "username", "user id": "username", "login": "username", "login id": "username", "password": "password", "pass": "password", "pwd": "password", "passcode": "password", "pin": "password", "ip": "ip", "ip address": "ip", "host": "ip", "host address": "ip", "location": "location", "area": "location", "zone": "location", "notes": "notes", "note": "notes", "remark": "notes", "remarks": "notes", "comment": "notes", "comments": "notes", "gateway": "gateway", "subnet": "subnet", "subnet mask": "subnet", "port": "port", "address": "address", "name": "name" };
-  return map[h] || "";
+function headerField(cell){
+  var h=cleanValue(cell).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if(!h)return '';
+  var map={'s no':'','sr no':'','serial':'','serial no':'','no':'','section':'section','area':'section','zone':'section','site':'site','site name':'site','site location':'site','site location name':'site','location':'site','location name':'site','branch':'site','branch name':'site','building':'site','system device':'deviceType','system':'deviceType','device':'deviceType','device type':'deviceType','system type':'deviceType','equipment':'deviceType','device name':'deviceName','name':'deviceName','username':'username','user name':'username','user':'username','login':'username','login id':'username','user id':'username','password':'password','passwords':'password','password s':'password','pass':'password','pwd':'password','extra notes idf ip':'notes','extra notes':'notes','notes':'notes','note':'notes','remarks':'notes','comment':'notes','ip':'ip','ip address':'ip','idf ip':'ip','gateway':'gateway','subnet':'subnet','subnet mask':'subnet','port':'port'};
+  if(Object.prototype.hasOwnProperty.call(map,h))return map[h];
+  if(h.indexOf('password')>=0||h.indexOf('pwd')>=0)return 'password';
+  if(h.indexOf('user')>=0||h.indexOf('login')>=0)return 'username';
+  if(h.indexOf('notes')>=0||h.indexOf('remark')>=0||h.indexOf('comment')>=0)return 'notes';
+  if(h.indexOf('site')>=0||h.indexOf('location')>=0||h.indexOf('branch')>=0)return 'site';
+  if(h.indexOf('section')>=0)return 'section';
+  if(h.indexOf('device')>=0||h.indexOf('system')>=0||h.indexOf('equipment')>=0)return 'deviceType';
+  if(h.indexOf('gateway')>=0)return 'gateway';
+  if(h.indexOf('subnet')>=0)return 'subnet';
+  if(h.indexOf('ip')>=0)return 'ip';
+  if(h.indexOf('port')>=0)return 'port';
+  return '';
 }
-function rowsToEntries(rows, sheetName) {
-  if (!rows || !rows.length) return [];
-  var headerIndex = -1, mapping = [];
-  for (var r = 0; r < Math.min(rows.length, 5); r++) {
-    var fields = rows[r].map(headerField);
-    var known = fields.filter(Boolean).length;
-    if (known >= 2 && (fields.indexOf("password") >= 0 || fields.indexOf("username") >= 0 || fields.indexOf("ip") >= 0)) { headerIndex = r; mapping = fields; break; }
+function rowsToEntries(rows,sheetName){
+  rows=(rows||[]).filter(function(r){return r&&r.some(function(c){return cleanValue(c).trim()!=='';});});
+  if(!rows.length)return [];
+  var headerIdx=-1,fields=null;
+  for(var i=0;i<Math.min(rows.length,10);i++){
+    var f=rows[i].map(headerField);
+    var known=f.filter(Boolean);
+    if(known.length>=2&&(known.indexOf('username')>=0||known.indexOf('password')>=0||known.indexOf('site')>=0)){headerIdx=i;fields=f;break;}
   }
-  var start = 0;
-  if (headerIndex >= 0) {
-    start = headerIndex + 1;
-    if (mapping.indexOf("site") < 0 && mapping.indexOf("name") >= 0) mapping[mapping.indexOf("name")] = "site";
-  } else {
-    var width = Math.max.apply(null, rows.map(function (row) { return row.length; }));
-    mapping = width >= 5 ? ["site", "deviceType", "username", "password", "ip", "notes"] : (width === 4 ? ["site", "username", "password", "ip"] : ["site", "username", "password"]);
+  var out=[],lastSite='',currentSection='';
+  var start=headerIdx>=0?headerIdx+1:0;
+  for(var r=start;r<rows.length;r++){
+    var row=rows[r],e={site:'',section:'',deviceType:'',deviceName:'',ip:'',username:'',password:'',notes:'',gateway:'',subnet:'',port:''};
+    if(fields){fields.forEach(function(fld,idx){if(fld&&e[fld]==='')e[fld]=cleanValue(row[idx]).trim();});}
+    else{var pos=['site','deviceType','ip','username','password','notes'];pos.forEach(function(fld,idx){e[fld]=cleanValue(row[idx]).trim();});}
+    var known2=row.map(headerField).filter(Boolean);
+    if(known2.length>=3&&(known2.indexOf('username')>=0||known2.indexOf('password')>=0))continue;
+    var nonEmpty=row.filter(function(c){return cleanValue(c).trim()!=='';}).length;
+    if(!e.username&&!e.password&&!e.ip&&!e.deviceType&&nonEmpty<=2&&(e.section||e.site)){
+      currentSection=e.section||e.site;continue;
+    }
+    if(!e.site&&lastSite)e.site=lastSite;
+    if(e.site)lastSite=e.site;
+    if(!e.section&&currentSection)e.section=currentSection;
+    if(!e.site&&e.section)e.site=e.section;
+    if(!e.username&&!e.password&&!e.ip)continue; if(/example/i.test(e.site)||e.password==='****')continue;
+    if(!e.site)e.site=cleanValue(sheetName)||'Imported';
+    var notes=e.notes;
+    if(e.section&&notes.indexOf(e.section)<0)notes=e.section+(notes?' · '+notes:'');
+    out.push({site:e.site,location:e.section,deviceType:e.deviceType,deviceName:e.deviceName,ip:e.ip,username:e.username,password:e.password,passwords:splitPasswords(e.password),notes:notes,gateway:e.gateway,subnet:e.subnet,port:e.port,source:cleanValue(sheetName)});
   }
-  var lastSite = sheetName && !/^sheet\d*$/i.test(sheetName) && mapping.indexOf("site") < 0 ? cleanValue(sheetName) : "";
-  var entries = [];
-  for (var i = start; i < rows.length; i++) {
-    var fields2 = {}, notes = [];
-    rows[i].forEach(function (cell, col) {
-      var field = mapping[col], value = cleanValue(cell);
-      if (!field || !value) return;
-      if (field === "gateway" || field === "subnet" || field === "port") notes.push(field.charAt(0).toUpperCase() + field.slice(1) + ": " + value);
-      else if (field === "notes") notes.push(value);
-      else if (field === "address") { if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) fields2.ip = value; else fields2.location = value; }
-      else if (field === "password" && fields2.password) fields2.password += " / " + value;
-      else if (!fields2[field]) fields2[field] = value;
-    });
-    if (fields2.site) lastSite = fields2.site;
-    var site = fields2.site || lastSite;
-    if (!site && !fields2.username && !fields2.password && !fields2.ip) continue;
-    if (!fields2.username && !fields2.password && !fields2.ip) continue;
-    var deviceInfo = fields2.deviceType ? extractCandidateInfo(fields2.deviceType) : null;
-    var deviceType = deviceInfo && deviceInfo.deviceType ? deviceInfo.deviceType : (fields2.deviceType ? canonicalDevice(fields2.deviceType) : "");
-    if (fields2.deviceType && fields2.deviceType.indexOf("/") >= 0) deviceType = canonicalDevice(fields2.deviceType);
-    var entry = { site: site || "Imported Site", location: fields2.location || "", deviceType: deviceType, deviceName: fields2.deviceName || (deviceInfo && deviceInfo.deviceName) || deviceType, ip: fields2.ip || "", username: fields2.username || "", password: "", passwords: splitPasswords(fields2.password || ""), notes: notes.join("\n") };
-    entry.password = entry.passwords.join(" / ");
-    if (!entry.deviceType) entry.deviceType = inferDeviceType(entry.deviceName);
-    entries.push(entry);
-  }
-  return entries;
+  return dedupeEntries(out);
 }
 async function parseXlsx(buf) {
   var zipEntries = await unzipEntries(buf);
@@ -1304,7 +1306,11 @@ async function parseZipImport(buf) {
     return out;
   }
 
-  var api = {
+  function maskPass(p){p=cleanValue(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}
+function parseCsv(text){var lines=String(text||'').split(String.fromCharCode(10));for(var i=0;i<Math.min(lines.length,10);i++){var cells=lines[i].split(',');var known=cells.map(headerField).filter(Boolean);if(known.length>=2&&(known.indexOf('username')>=0||known.indexOf('password')>=0))return rowsToEntries(lines.map(function(l){return l.split(',');}),'');}return parseCsvOriginal(text);}
+
+function csvRowsV2(text){var rows=[],row=[],cell="",q=false,s=String(text||""),DQ=String.fromCharCode(34),NL=String.fromCharCode(10),CR=String.fromCharCode(13);if(s.charCodeAt(0)===0xfeff)s=s.slice(1);for(var i=0;i<s.length;i++){var c=s[i];if(q){if(c===DQ){if(s[i+1]===DQ){cell+=DQ;i++;}else q=false;}else cell+=c;}else if(c===DQ)q=true;else if(c===","){row.push(cell);cell="";}else if(c===NL){row.push(cell);rows.push(row);row=[];cell="";}else if(c!==CR)cell+=c;}if(cell!==""||row.length){row.push(cell);rows.push(row);}return rows.filter(function(r){return r.join("").trim();});}function parseCsv(text){var rows=csvRowsV2(text),hi=-1;for(var i=0;i<Math.min(rows.length,10);i++){var f=rows[i].map(headerField),k=f.filter(Boolean).length;if(k>=2&&(f.indexOf("username")>=0||f.indexOf("password")>=0)){hi=i;break;}}var low=String(text||"").toLowerCase(),user=low.indexOf("password(s)")>=0||low.indexOf("site / location")>=0||low.indexOf("system / device")>=0||low.indexOf("extra notes")>=0;if(hi>0||user)return rowsToEntries(rows);return parseCsvOriginal(text);}
+var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries,
     encryptJson: encryptJson, decryptJson: decryptJson,
     parseText: parseText, rowsToEntries: rowsToEntries, fixVaultEntries: fixVaultEntries, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,
     dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,
@@ -1421,18 +1427,52 @@ async function parseZipImport(buf) {
         reader.readAsArrayBuffer(file);
       });
     }
-  async function importFile(input) {
-  if (!input.files || !input.files[0]) return;
-  var file = input.files[0];
-  try {
-    var buf = await readFileBuffer(file);
-    var entries;
-    if (/\.xlsx$/i.test(file.name) || /\.xlsm$/i.test(file.name)) entries = await parseXlsx(buf);
-    else if (isZipBuffer(buf)) entries = await parseZipImport(buf);
-    else entries = parseImport(decodeUtf8(new Uint8Array(buf)), file.name);
-    showPreview(entries, file.name);
-  } catch (e) { status(e.message, false); }
-  input.value = "";
+  var nativeImport={name:'',mime:'',size:0,chunks:[],total:0,mode:'import'};
+function showChosenFile(name){var n=el('nvImportName');if(n)n.textContent=name?('Selected file: '+name):'No file chosen';}
+function pickFile(){
+  if(window.Android&&typeof Android.pickVaultFile==='function'){
+    status('Opening file picker…',true);
+    try{Android.pickVaultFile('import');return;}catch(e){status('File picker failed: '+e.message,false);return;}
+  }
+  var inp=el('nvImportFile');if(inp)inp.click();
+}
+function base64ToBytes(b64){
+  var bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+function importBytes(name,bytes){
+  showChosenFile(name);
+  if(bytes&&bytes.length>15*1024*1024){status('File is too large (max 15 MB): '+name,false);return Promise.resolve([]);}
+  status('Selected file: '+name+' — reading…',true);
+  var buf=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  var lower=name.toLowerCase();var job=(lower.endsWith('.xlsx')||lower.endsWith('.xlsm'))?parseXlsx(buf):(isZipBuffer(buf)?parseZipImport(buf):Promise.resolve(parseImport(decodeUtf8(bytes),name)));return job.then(function(entries){
+    if(!entries||!entries.length){status('No entries found in '+name+'. Check the file has Site / Username / Password columns.',false);return entries;}
+    showPreview(entries,name);
+    status('Selected file: '+name+' — '+entries.length+' entries found. Review and save.',true);
+    return entries;
+  }).catch(function(e){status('Import failed for '+name+': '+(e&&e.message?e.message:e),false);return [];});
+}
+function nativeFileStart(name,mime,size,totalChunks,mode){
+  nativeImport={name:name||'selected file',mime:mime||'',size:size||0,chunks:[],total:totalChunks||0,mode:mode||'import'};
+  showChosenFile(nativeImport.name);
+  status('Selected file: '+nativeImport.name+' — receiving…',true);
+}
+function nativeFileChunk(index,data){nativeImport.chunks[index]=data;}
+function nativeFileDone(){
+  try{
+    var bytes=base64ToBytes(nativeImport.chunks.join(''));
+    return importBytes(nativeImport.name,bytes);
+  }catch(e){status('Could not read selected file: '+e.message,false);return Promise.resolve([]);}
+}
+function nativeFileError(msg){status(msg||'No file was selected.',false);}
+function importFile(input){
+  var file=input&&input.files&&input.files[0];
+  if(!file){showChosenFile('');status('No file was selected.',false);return;}
+  showChosenFile(file.name);
+  status('Selected file: '+file.name+' — reading…',true);
+  readFileBuffer(file).then(function(buf){return importBytes(file.name,new Uint8Array(buf));})
+    .catch(function(e){status('Import failed: '+(e&&e.message?e.message:e),false);});
 }
 function readFileBuffer(file) {
   return new Promise(function (resolve, reject) {
@@ -1574,7 +1614,7 @@ async function savePreview() {
         '<button class="nv-btn nv-small" onclick="NetvoraVaultUI.copyValue(\'' + key + '\',\'password\')">Copy Password</button>';
     }
     if (!sharedView) {
-      html += '<button class="nv-btn nv-small nv-secondary" onclick="NetvoraVaultUI.editEntry(' + i + ')">Edit</button>' +
+      html += 
         '<button class="nv-btn nv-small nv-danger" onclick="NetvoraVaultUI.deleteEntry(' + i + ')">Delete</button>';
     }
     return html + '</div></div>';
@@ -1796,32 +1836,10 @@ async function savePreview() {
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
       '<p class="nv-muted">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +
       'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +
-      '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm,application/zip,application/x-zip-compressed,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="NetvoraVaultUI.importFile(this)">' +
+      '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">' +
       '<label>Ya data paste karein</label><textarea id="nvPaste" placeholder="WhatsApp messages yahan paste karein"></textarea>' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Paste Data Se Entries Nikalein</button>' +
       '<div id="nvPreview"></div></div>' +
-
-      '<div class="nv-card"><h2>Common Username / Password</h2>' +
-      '<p class="nv-muted">Upar entries select kar ke ek hi username/password sab par laga sakte hain.</p>' +
-      '<label>Common username</label><input id="nvCommonUser" placeholder="admin">' +
-      '<label>Common password</label><input id="nvCommonPass" type="password">' +
-      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.applyCommon()">Selected Entries Par Apply Karein</button></div>' +
-
-      '<div class="nv-card"><h2>Colleague Ko Share File Bhejein</h2>' +
-      '<p class="nv-muted">Upar ek site/entries select karein, share PIN set karein. Encrypted <b>.netvora</b> file banegi. ' +
-      'File colleague ko bhej dein aur PIN alag se batayein — ek hi message mein nahi.</p>' +
-      '<label>Share PIN</label><input id="nvSharePin" type="password" autocomplete="new-password">' +
-      '<label>Share PIN dobara</label><input id="nvSharePin2" type="password" autocomplete="new-password">' +
-      '<button class="nv-btn" onclick="NetvoraVaultUI.exportShare()">Encrypted Share File Banayein</button></div>' +
-
-      '<div class="nv-card"><h2 id="nvManualTitle">Manual Entry Add Karein</h2>' +
-      '<label>Site name</label><input id="nvMSite"><label>Location</label><input id="nvMLocation">' +
-      '<label>Device type</label><input id="nvMType" placeholder="NVR / Camera / Router">' +
-      '<label>Device name</label><input id="nvMDevice"><label>IP address</label><input id="nvMIp" inputmode="decimal">' +
-      '<label>Username</label><input id="nvMUser"><label>Password</label><input id="nvMPass" type="password">' +
-      '<label>Notes</label><textarea id="nvMNotes"></textarea>' +
-      '<button class="nv-btn" onclick="NetvoraVaultUI.saveManual()">Entry Save Karein</button>' +
-      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.cancelEdit()">Cancel Edit</button></div>' +
 
       '<div class="nv-card"><h2>Vault PIN Change Karein</h2>' +
       '<label>Naya PIN</label><input id="nvChangePin" type="password" autocomplete="new-password">' +
@@ -1829,15 +1847,7 @@ async function savePreview() {
       '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.changePin()">PIN Change Karein</button></div>' +
       '</div>' +
 
-      '<div class="nv-card"><h2>Share File Kholain</h2>' +
-      '<p class="nv-muted">Colleague ki bheji hui .netvora file yahan khol sakte hain. Is ke liye apna vault unlock karna zaroori nahi.</p>' +
-      '<label>.netvora share file</label><input id="nvShareFile" type="file" accept=".netvora,.zip,.txt,.csv,application/json,application/zip,text/plain" onchange="NetvoraVaultUI.openShareFile(this)">' +
-      '<label>Share PIN</label><input id="nvOpenSharePin" type="password">' +
-      '<button class="nv-btn" onclick="NetvoraVaultUI.openShare()">Share File Open Karein</button>' +
-      '<div id="nvSharedWrap" style="display:none"><label>Shared entries search</label>' +
-      '<input id="nvSharedSearch" placeholder="Site / IP search" oninput="NetvoraVaultUI.renderShared()">' +
-      '<div id="nvSharedEntries"></div>' +
-      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.importShared()">Ye Entries Mere Vault Mein Save Karein</button></div></div>';
+      '';
   }
   function renderVault() {
     var locked = el('nvLocked'), unlocked = el('nvUnlocked');
@@ -1917,7 +1927,7 @@ async function savePreview() {
   window.NetvoraVaultUI = {
     setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault lock ho gaya.'); },
     deleteVault: deleteVault, changePin: changePin,
-    importFile: importFile, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,
+    importFile: importFile,pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,
     clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = ""; state.previewSource = ""; renderPreview(); },
     renderEntries: renderEntries, renderShared: renderShared,
     toggleShow: function (key) { state.shown[key] = !state.shown[key]; renderEntries(); renderShared(); touchLockTimer(); },
