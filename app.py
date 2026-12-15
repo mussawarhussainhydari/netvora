@@ -322,7 +322,11 @@ class H(BaseHTTPRequestHandler):
                 else: self.send_json(scan(q.get("cidr",["192.168.1.0/24"])[0]))
             except Exception as e: self.send_json({"error":str(e)},400)
             return
-        if u.path == "/api/ping": self.send_json({"ms": ping_ms(q.get("host", [""])[0])}); return; if u.path == "/api/traceroute": self.send_json({"lines": traceroute_lines(q.get("host", [""])[0])}); return; if u.path == "/api/all":
+        if u.path == "/api/ping":
+            self.send_json({"ms": ping_ms(q.get("host", [""])[0])}); return
+        if u.path == "/api/traceroute":
+            self.send_json({"lines": traceroute_lines(q.get("host", [""])[0])}); return
+        if u.path == "/api/all":
             c = db(); data = {t:[dict(r) for r in c.execute("SELECT * FROM %s ORDER BY id DESC" % t)]
                               for t in ("sites","devices","faults")}; c.close()
             self.send_json(data); return
@@ -334,7 +338,9 @@ class H(BaseHTTPRequestHandler):
         except Exception: data = {}
         try:
             if u.path in ("/api/nvr/cameras","/api/nvr/test","/api/update/apply"): self.send_json(nvr_cameras(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/cameras" else test_camera_login(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/test" else apply_update()); return
-            if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return; if u.path == "/api/onvif/info":
+            if u.path == "/api/wol":
+            self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
+        if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return
             if u.path == "/api/onvif/set-ip":
                 self.send_json(onvif_set_ip(data["ip"], data.get("username",""), data.get("password",""),
