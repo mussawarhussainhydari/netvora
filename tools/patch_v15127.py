@@ -204,9 +204,9 @@ HIDEOLD='''function hideOld(){
     var lab=n.closest?n.closest('label'):null;if(lab)lab.style.display='none';
   });
 }'''
-SEED='''function seedSelfGateway(net,start,end){
+SEED='''function ipNumV2(ip){var p=String(ip||'').split('.');if(p.length!==4)return -1;return ((+p[0])*16777216+(+p[1])*65536+(+p[2])*256+(+p[3]))>>>0;}function seedSelfGateway(net,start,end){
   var out=[];if(!net)return out;
-  function inRange(ip){var a=ipToNum(ip),b=ipToNum(start),c=ipToNum(end);return a!==null&&b!==null&&c!==null&&a>=Math.min(b,c)&&a<=Math.max(b,c);}
+  function inRange(ip){var a=ipNumV2(ip),b=ipNumV2(start),c=ipNumV2(end);return a!==null&&b!==null&&c!==null&&a>=Math.min(b,c)&&a<=Math.max(b,c);}
   if(net.gateway&&inRange(net.gateway))out.push({ip:net.gateway,hostname:'Gateway',ports:[],mac:'',online:true,note:'Gateway'});
   if(net.ip&&net.ip!==net.gateway&&inRange(net.ip))out.push({ip:net.ip,hostname:'This device',ports:[],mac:'',online:true,note:'This device'});
   return out;
@@ -286,7 +286,7 @@ HOME='''function buildHomeTiles(){
 def patch_scanner(path, escape=False):
     t=read(path)
     def E(s): return s.replace('\\','\\\\') if escape else s
-    if 'function seedSelfGateway' not in t:
+    if 'function ipNumV2(ip){var p=String(ip||'').split('.');if(p.length!==4)return -1;return ((+p[0])*16777216+(+p[1])*65536+(+p[2])*256+(+p[3]))>>>0;}function seedSelfGateway' not in t:
         t=sub(t,r'var api\s*=\s*\{',E(SEED)+'var api = {',path+' seed insert')
         t=sub(t,r'(networkRange\s*:\s*networkRange)',r'\1,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices',path+' api export')
     t=replace_func(t,'function hideOld',E(HIDEOLD),path+' hideOld')
