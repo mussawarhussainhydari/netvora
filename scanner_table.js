@@ -12,7 +12,7 @@ function esc(v){return s(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/
 function modelFromSerial(serial,model){
 var m=s(model),ser=s(serial).toUpperCase();
 if(m&&!/^[0-9]+$/.test(m))return m;
-var p=ser.match(/(DS-[A-Z0-9]+(?:-[A-Z0-9]+)*|IPC-[A-Z0-9-]+|DH-[A-Z0-9-]+|NVR[0-9]+[A-Z0-9-]*|XVR[0-9]+[A-Z0-9-]*|IPC[0-9]+[A-Z0-9-]*|UVC-[A-Z0-9-]+)/);
+var p=ser.match(/(DS-[A-Z0-9]+(?:-[A-Z][0-9]*)?|IPC-[A-Z0-9-]+|DH-[A-Z0-9-]+|NVR[0-9]+[A-Z0-9-]*|XVR[0-9]+[A-Z0-9-]*|IPC[0-9]+[A-Z0-9-]*|UVC-[A-Z0-9-]+)/);
 if(p)return p[1].replace(/-+$/,'');
 return m;
 }
@@ -48,7 +48,7 @@ for(var i=0;i<keys.length;i++){if(keys[i]&&seen[keys[i]]){hit=seen[keys[i]];brea
 if(!hit){out.push(d);hit=d;}else{
 ['type','hostname','model','serial','mac','status'].forEach(function(f){if(!hit[f]||/^[0-9]+$/.test(hit[f]))hit[f]=d[f]||hit[f];});
 d.ports.forEach(function(p){if(hit.ports.indexOf(p)<0)hit.ports.push(p);});
-if(hit.source.indexOf(d.source)<0)hit.source+='+'+d.source;
+if(d.mac)hit.mac=d.mac;if(hit.source.indexOf(d.source)<0)hit.source+='+'+d.source;
 hit.model=modelFromSerial(hit.serial,hit.model);hit.brand=brandOf(hit);
 }
 keyOf(hit).forEach(function(k){if(k)seen[k]=hit;});
@@ -59,7 +59,7 @@ function networkRange(ip,prefix){
 var p=(prefix==null||prefix==='')?24:parseInt(prefix,10);if(isNaN(p)||p<8||p>30)p=24;
 var n=ipNum(ip),mask=4294967296-Math.pow(2,32-p),net=Math.floor(n/Math.pow(2,32-p))*Math.pow(2,32-p);
 var size=Math.pow(2,32-p),start=net+1,end=net+size-2;
-if(size>1024)end=net+254;
+if(size>1024){var base=Math.floor(n/256)*256;start=base+1;end=base+254;}
 return {ip:ip,prefix:p,mask:ipStr(mask),network:ipStr(net)+'/'+p,gateway:ipStr(net+1),start:ipStr(start),end:ipStr(end)};
 }
 function filterDevices(list,brand,query){
@@ -122,7 +122,7 @@ var start=($('nvStart')||{}).value||'',end=($('nvEnd')||{}).value||'';
 state.devices=[];state.free=[];syncGlobals();renderTable();msg('Scanning '+start+' - '+end+' ...');
 var finish=function(){state.scanning=false;msg(state.devices.length+' devices online, '+state.free.length+' IPs free');renderTable();};
 var discoverP=fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:start,end:end})}).then(function(r){return r.json();}).then(function(d){setDevices(d.devices||d.results||[],null);}).catch(function(){});
-if(window.Android&&typeof Android.startScan==='function'){try{Android.startScan(start,end);}catch(e){}discoverP.then(function(){setTimeout(finish,500);});setTimeout(function(){if(state.scanning)finish();},120000);return;}
+if(window.Android&&typeof Android.scanRange==='function'){try{Android.scanRange(start,end);}catch(e){}discoverP.then(function(){setTimeout(finish,500);});setTimeout(function(){if(state.scanning)finish();},120000);return;}
 fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:start,end:end})}).then(function(r){return r.json();}).then(function(d){setDevices(d.devices||d.results||[],d.free||[]);return discoverP;}).then(finish).catch(function(e){msg('Scan failed: '+e);state.scanning=false;});
 }
 function hideOld(){

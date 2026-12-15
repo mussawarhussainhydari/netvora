@@ -1,4 +1,4 @@
-/* Netvora Site Vault v1.5.12.5
+/* Netvora Site Vault v1.5.12.6
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -103,7 +103,7 @@
   }
   function inferDeviceType(text) {
     var t = String(text || '').toLowerCase();
-    if (/\bnvr\b|network video/.test(t)) return 'NVR';
+    if (/(^|[^a-z])nvr([^a-z]|$)/.test(typeof x!=='undefined'?x:t)) return 'NVR';
     if (/\bdvr\b/.test(t)) return 'DVR';
     if (/router|gateway|ont|modem|wi-?fi|ssid/.test(t)) return 'Router/Wi-Fi';
     if (/switch/.test(t)) return 'Switch';
@@ -908,9 +908,97 @@ async function parseZipImport(buf) {
   all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });
   return all;
 }
-var api = {
+
+  function deviceTypeFromText(t) {
+    var x = String(t || '').toLowerCase();
+    if (/biostar|bio-star/.test(x)) return 'Access Control (Biostar)';
+    if (/ivms|i-vms/.test(x)) return 'VMS (iVMS)';
+    if (/anpr/.test(x)) return 'ANPR';
+    if (/ssm|smartpss|security user/.test(x)) return 'ACS';
+    if (/access control|acs|door|biometric|fingerprint|zkteco|zk/.test(x)) return 'Access Control';
+    if (/(^|[^a-z])nvr([^a-z]|$)/.test(typeof x!=='undefined'?x:t)) return 'NVR';
+    if (/dvr/.test(x)) return 'DVR';
+    if (/xvr/.test(x)) return 'XVR';
+    if (/vms|cms|hikcentral|milestone|genetec/.test(x)) return 'VMS';
+    if (/camera|ipc|ptz/.test(x)) return 'Camera';
+    if (/server|pc|computer|workstation/.test(x)) return 'Server/PC';
+    if (/router|switch|firewall|gateway/.test(x)) return 'Network';
+    return '';
+  }
+  function isHeaderOrSection(t) {
+    var x = String(t || '').trim().toLowerCase();
+    if (!x) return true;
+    if (/^(category|site|site name|device|device type|type|username|user name|user|password|pass|ip|ip address|address|host|notes?|description|location|name|s\.?\s?no|serial|model)$/.test(x)) return true;
+    if (/alphabetical sections|general admin|master passwords?|admin master|section\s*\(?[a-z]\s*-\s*[a-z]\)?/.test(x)) return true;
+    return false;
+  }
+  function fakeSiteType(site) {
+    var raw = String(site || '').trim();
+    var inner = raw.replace(/^\(|\)$/g, '').trim();
+    if (/^\(.*\)$/.test(raw)) return deviceTypeFromText(inner) || 'Device';
+    if (/access control device details/i.test(raw)) return 'Access Control';
+    if (/server room/i.test(raw)) return 'Server/PC';
+    if (isHeaderOrSection(raw)) return 'Section';
+    if (/^(nvr|dvr|xvr|biostar|ivms|anpr( sw)?|acs|access control|vms|camera|server room)$/i.test(inner)) return deviceTypeFromText(inner);
+    return '';
+  }
+  function validIp(v) {
+    var m = String(v || '').trim().match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(:\d+)?$/);
+    if (!m) return '';
+    for (var i = 1; i <= 4; i++) if (Number(m[i]) > 255) return '';
+    return m[1] + '.' + m[2] + '.' + m[3] + '.' + m[4];
+  }
+  function fixVaultEntries(list) {
+    var out = [], lastSite = '', category = '';
+    (list || []).forEach(function(e) {
+      if (!e) return;
+      var site = String(e.site || '').trim();
+      var user = String(e.username || '').trim();
+      var pass = String(e.password || '').trim();
+      var ipRaw = String(e.ip || '').trim();
+      if (isHeaderOrSection(site) && (isHeaderOrSection(user) || /^\d+$/.test(user) || !pass)) {
+        if (!isHeaderOrSection(site) || /alphabetical|general admin|master/i.test(site)) category = site;
+        if (/alphabetical|general admin|master/i.test(site)) category = site;
+        return;
+      }
+      if (/^(username|user|password|ip|ip address)$/i.test(user) && /^(password|username|ip)$/i.test(pass)) return;
+      var fake = fakeSiteType(site);
+      var dtype = String(e.deviceType || '').trim();
+      if (fake && fake !== 'Section') {
+        if (!dtype || /^device$/i.test(dtype)) dtype = fake;
+        site = lastSite;
+      } else if (fake === 'Section') {
+        category = String(e.site || '').trim();
+        return;
+      }
+      var paren = String(e.site || '').match(/\(([^)]+)\)/);
+      if (paren) {
+        var pt = deviceTypeFromText(paren[1]);
+        if (pt && (!dtype || /^device$/i.test(dtype))) dtype = pt;
+        if (site) site = site.replace(/\s*\([^)]+\)\s*/g, ' ').trim() || lastSite;
+      }
+      if (!dtype || /^device$/i.test(dtype)) dtype = deviceTypeFromText(site + ' ' + user + ' ' + (e.notes || '')) || dtype || 'Device';
+      var ip = validIp(ipRaw);
+      if (!ip && ipRaw) {
+        if (/\s/.test(user) || deviceTypeFromText(user)) {
+          var ut = deviceTypeFromText(user);
+          if (ut && (!dtype || /^device$/i.test(dtype))) dtype = ut;
+          user = ipRaw;
+        } else if (!user) user = ipRaw;
+        ip = '';
+      }
+      if (site && !fakeSiteType(site)) lastSite = site;
+      if (!site) site = lastSite;
+      e.site = site; e.username = user; e.password = pass; e.ip = ip; e.deviceType = dtype;
+      if (category && !e.category) e.category = category;
+      if (e.site || e.username || e.password || e.ip) out.push(e);
+    });
+    return out;
+  }
+
+  var api = {
     encryptJson: encryptJson, decryptJson: decryptJson,
-    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,
+    parseText: parseText, rowsToEntries: rowsToEntries, fixVaultEntries: fixVaultEntries, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,
     dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,
     ITERATIONS: ITERATIONS
   };
@@ -1080,34 +1168,18 @@ function previewSelectedCount() {
   return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;
 }
 function previewListHtml() {
-  var indexes = previewVisibleIndexes();
-  if (!indexes.length) return "<div class=\"nv-muted\">Search se koi entry match nahi hui.</div>";
-  var groups = [], bySite = {};
-  indexes.forEach(function (i) {
-    var site = state.preview[i].site || "Unknown Site";
-    var key = site.toLowerCase();
-    if (!bySite[key]) { bySite[key] = { site: site, indexes: [] }; groups.push(bySite[key]); }
-    bySite[key].indexes.push(i);
-  });
-  var totals = {};
-  state.preview.forEach(function (e) { var k = (e.site || "Unknown Site").toLowerCase(); totals[k] = (totals[k] || 0) + 1; });
-  var html = "";
-  groups.forEach(function (group) {
-    var total = totals[group.site.toLowerCase()] || group.indexes.length;
-    html += "<div class=\"nv-preview-group\"><b>" + esc(group.site) + "</b> <span class=\"nv-muted\">(" + group.indexes.length + (total !== group.indexes.length ? " of " + total : "") + (total === 1 ? " entry" : " entries") + ")</span></div>";
-    group.indexes.forEach(function (i) {
-      var e = state.preview[i];
-      html += "<div class=\"nv-item\"><label class=\"nv-check\"><input type=\"checkbox\" id=\"nvPrev" + i + "\"" + (state.previewSelected[i] ? " checked" : "") + " onchange=\"NetvoraVaultUI.previewToggle(" + i + ",this.checked)\"> Save karein</label>" +
-        "<label>Site</label><input id=\"nvPrevSite" + i + "\" value=\"" + esc(e.site) + "\" onchange=\"NetvoraVaultUI.previewSite(" + i + ",this.value)\">" +
-        "<div class=\"nv-muted\">" + esc(e.deviceType || "Device") + (e.deviceName ? " \u00b7 " + esc(e.deviceName) : "") +
-        (e.ip ? " \u00b7 IP " + esc(e.ip) : "") + (e.username ? " \u00b7 User " + esc(e.username) : "") +
-        (e.password ? " \u00b7 Password \u2022\u2022\u2022\u2022\u2022\u2022" : " \u00b7 Password nahi mila") +
-        (e.location ? " \u00b7 " + esc(e.location) : "") + "</div></div>";
-    });
-  });
-  return html;
-}
-function renderPreview() {
+    var rows = state.preview.map(function(e, i) {
+      return '<tr><td><input type="checkbox" id="nvPrev' + i + '" checked></td>' +
+        '<td><input id="nvPrevSite' + i + '" value="' + esc(e.site || '') + '" style="min-width:130px"></td>' +
+        '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +
+        '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';
+    }).join('');
+    return '<div style="overflow:auto"><table style="border-collapse:collapse;width:100%">' +
+      '<thead><tr><th></th><th style="text-align:left">Site</th><th style="text-align:left">Device Type</th>' +
+      '<th style="text-align:left">Username</th><th style="text-align:left">IP</th>' +
+      '<th style="text-align:left">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function renderPreview() {
   var box = el("nvPreview");
   if (!state.preview.length) { box.innerHTML = ""; return; }
   var siteCount = {};

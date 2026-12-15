@@ -40,11 +40,11 @@ public class MainActivity extends Activity {
     private String pendingSaveContent;
     private static final int REQUEST_CHOOSER_CHOOSER = 7101;
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.5";
+    private static final String CURRENT_VERSION = "1.5.12.6";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
-    // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.5 is 267).
-    private static final long CURRENT_VERSION_CODE = 267;
+    // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.6 is 267).
+    private static final long CURRENT_VERSION_CODE = 268;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
 
@@ -372,7 +372,60 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getVersion() { return installedVersion(); }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
         @JavascriptInterface public void downloadUpdate(String url) { downloadApk(url); }
-        @JavascriptInterface public void discoverDevices(){MainActivity.this.startDiscoveryService();} @JavascriptInterface public void stopScan(){Intent intent=new Intent(MainActivity.this,ScanService.class);intent.setAction(ScanService.ACTION_STOP);startService(intent);} @JavascriptInterface public void exportCsv(String filename,String content){NetTools.saveCsv(MainActivity.this,filename,content);} @JavascriptInterface public void wakeOnLan(String mac,String broadcast){NetTools.wakeOnLan(MainActivity.this,mac,broadcast,script->MainActivity.this.callJs(script));} @JavascriptInterface public void pingHost(String host,int seq){NetTools.pingHost(host,seq,script->MainActivity.this.callJs(script));} @JavascriptInterface public void tracerouteHost(String host){NetTools.tracerouteHost(host,script->MainActivity.this.callJs(script));} @JavascriptInterface public void openRtsp(String url){NetTools.openRtsp(MainActivity.this,url);} @JavascriptInterface public void fetchNvrCameras(String brand,String ip,String port,String user,String pass){fetchNvrCamerasNative(brand,ip,port,user,pass);} @JavascriptInterface public void testCameraLogin(String brand,String ip,String port,String user,String pass,int index){testCameraLoginNative(brand,ip,port,user,pass,index);} @JavascriptInterface public void scanRange(String startIp, String endIp, int timeoutMs) { MainActivity.this.startIpScanService(startIp, endIp, timeoutMs); }
+        @JavascriptInterface public void discoverDevices(){MainActivity.this.startDiscoveryService();} @JavascriptInterface public void stopScan(){Intent intent=new Intent(MainActivity.this,ScanService.class);intent.setAction(ScanService.ACTION_STOP);startService(intent);} @JavascriptInterface public void exportCsv(String filename,String content){NetTools.saveCsv(MainActivity.this,filename,content);} @JavascriptInterface public void wakeOnLan(String mac,String broadcast){NetTools.wakeOnLan(MainActivity.this,mac,broadcast,script->MainActivity.this.callJs(script));} @JavascriptInterface public void pingHost(String host,int seq){NetTools.pingHost(host,seq,script->MainActivity.this.callJs(script));} @JavascriptInterface public void tracerouteHost(String host){NetTools.tracerouteHost(host,script->MainActivity.this.callJs(script));} @JavascriptInterface public void openRtsp(String url){NetTools.openRtsp(MainActivity.this,url);} @JavascriptInterface public void fetchNvrCameras(String brand,String ip,String port,String user,String pass){fetchNvrCamerasNative(brand,ip,port,user,pass);} @JavascriptInterface public void testCameraLogin(String brand,String ip,String port,String user,String pass,int index){testCameraLoginNative(brand,ip,port,user,pass,index);} @JavascriptInterface public String networkInfo() {
+            try {
+                org.json.JSONArray arr = new org.json.JSONArray();
+                org.json.JSONObject primary = null;
+                try {
+                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(android.content.Context.WIFI_SERVICE);
+                    android.net.DhcpInfo d = wm.getDhcpInfo();
+                    if (d != null && d.ipAddress != 0) {
+                        String ip = android.text.format.Formatter.formatIpAddress(d.ipAddress);
+                        String gw = android.text.format.Formatter.formatIpAddress(d.gateway);
+                        String mask = android.text.format.Formatter.formatIpAddress(d.netmask);
+                        int prefix = 24;
+                        try { prefix = Integer.bitCount(d.netmask); } catch (Exception e) {}
+                        if (prefix < 8 || prefix > 30) prefix = 24;
+                        String base = ip.substring(0, ip.lastIndexOf('.'));
+                        primary = new org.json.JSONObject();
+                        primary.put("name", "Wi-Fi"); primary.put("ip", ip); primary.put("prefix", prefix);
+                        primary.put("mask", mask); primary.put("gateway", gw);
+                        primary.put("network", base + ".0/" + prefix);
+                        primary.put("start", base + ".1"); primary.put("end", base + ".254");
+                        arr.put(primary);
+                    }
+                } catch (Exception e) {}
+                try {
+                    java.util.Enumeration<java.net.NetworkInterface> ifs = java.net.NetworkInterface.getNetworkInterfaces();
+                    while (ifs.hasMoreElements()) {
+                        java.net.NetworkInterface ni = ifs.nextElement();
+                        if (!ni.isUp() || ni.isLoopback()) continue;
+                        for (java.net.InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                            if (!(ia.getAddress() instanceof java.net.Inet4Address)) continue;
+                            String ip = ia.getAddress().getHostAddress();
+                            if (ip == null || ip.startsWith("127.")) continue;
+                            boolean dup = false;
+                            for (int i = 0; i < arr.length(); i++) if (ip.equals(arr.getJSONObject(i).optString("ip"))) dup = true;
+                            if (dup) continue;
+                            int prefix = ia.getNetworkPrefixLength();
+                            if (prefix < 8 || prefix > 30) prefix = 24;
+                            String base = ip.substring(0, ip.lastIndexOf('.'));
+                            org.json.JSONObject o = new org.json.JSONObject();
+                            o.put("name", ni.getDisplayName()); o.put("ip", ip); o.put("prefix", prefix);
+                            o.put("network", base + ".0/" + prefix);
+                            o.put("start", base + ".1"); o.put("end", base + ".254");
+                            arr.put(o);
+                            if (primary == null) primary = o;
+                        }
+                    }
+                } catch (Exception e) {}
+                org.json.JSONObject out = new org.json.JSONObject();
+                out.put("interfaces", arr);
+                if (primary != null) out.put("primary", primary);
+                return out.toString();
+            } catch (Exception e) { return "{\"interfaces\":[]}"; }
+        }
+        @JavascriptInterface public void scanRange(String startIp, String endIp, int timeoutMs) { MainActivity.this.startIpScanService(startIp, endIp, timeoutMs); }
         @JavascriptInterface public void copyText(String text) { copyTextNative(text); }
         @JavascriptInterface public void saveTextFile(String filename, String content) {
             saveTextFileNative(filename, content);
@@ -422,9 +475,9 @@ public class MainActivity extends Activity {
             + "</style></head><body>"
             + "<header><button class='burger' onclick='openSidebar()'>&#9776;</button>"
             + "<div class='brand'>Netvora<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.5</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.6</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.5</span></div>"
+            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.6</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -437,7 +490,7 @@ public class MainActivity extends Activity {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.5</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.6</b><span>Version</span></div></div></div>"
             + "<div class='grid'>"
             + "<button class='tile' onclick=\"go('devices')\">Device Management<small>Add and open saved devices</small></button>"
             + "<button class='tile' onclick=\"go('scanner')\">IP Scanner<small>Scan a Start IP to End IP range</small></button>" + "<button class='tile' onclick=\"go('saved')\">Saved Devices<small>View, search and clean saved devices</small></button>" + "<button class='tile' onclick=\"go('nvrpass')\">NVR Camera Passwords<small>Get camera passwords from NVR</small></button>"
@@ -484,7 +537,7 @@ public class MainActivity extends Activity {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua and UNV usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.5</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.6</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer Netvora version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()'>Download Update</button>"
@@ -556,7 +609,7 @@ public class MainActivity extends Activity {
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
             + "</script><script>" + ExtraFeatures.js() + "</script>"
             + "<script>" /*SITE_VAULT_START*/
-            + "/* Netvora Site Vault v1.5.12.5\n"
+            + "/* Netvora Site Vault v1.5.12.6\n"
             + "   Local-only encrypted site credentials.\n"
             + "   - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.\n"
             + "   - PIN and plaintext passwords are never written to localStorage or files.\n"
@@ -661,7 +714,7 @@ public class MainActivity extends Activity {
             + "  }\n"
             + "  function inferDeviceType(text) {\n"
             + "    var t = String(text || '').toLowerCase();\n"
-            + "    if (/\\bnvr\\b|network video/.test(t)) return 'NVR';\n"
+            + "    if (/(^|[^a-z])nvr([^a-z]|$)/.test(typeof x!=='undefined'?x:t)) return 'NVR';\n"
             + "    if (/\\bdvr\\b/.test(t)) return 'DVR';\n"
             + "    if (/router|gateway|ont|modem|wi-?fi|ssid/.test(t)) return 'Router/Wi-Fi';\n"
             + "    if (/switch/.test(t)) return 'Switch';\n"
@@ -1470,9 +1523,98 @@ public class MainActivity extends Activity {
             + "  all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });\n"
             + "  return all;\n"
             + "}\n"
-            + "var api = {\n"
+            + "\n"
+            + "  function deviceTypeFromText(t) {\n"
+            + "    var x = String(t || '').toLowerCase();\n"
+            + "    if (/biostar|bio-star/.test(x)) return 'Access Control (Biostar)';\n"
+            + "    if (/ivms|i-vms/.test(x)) return 'VMS (iVMS)';\n"
+            + "    if (/anpr/.test(x)) return 'ANPR';\n"
+            + "    if (/ssm|smartpss|security user/.test(x)) return 'ACS';\n"
+            + "    if (/access control|acs|door|biometric|fingerprint|zkteco|zk/.test(x)) return 'Access Control';\n"
+            + "    if (/(^|[^a-z])nvr([^a-z]|$)/.test(typeof x!=='undefined'?x:t)) return 'NVR';\n"
+            + "    if (/dvr/.test(x)) return 'DVR';\n"
+            + "    if (/xvr/.test(x)) return 'XVR';\n"
+            + "    if (/vms|cms|hikcentral|milestone|genetec/.test(x)) return 'VMS';\n"
+            + "    if (/camera|ipc|ptz/.test(x)) return 'Camera';\n"
+            + "    if (/server|pc|computer|workstation/.test(x)) return 'Server/PC';\n"
+            + "    if (/router|switch|firewall|gateway/.test(x)) return 'Network';\n"
+            + "    return '';\n"
+            + "  }\n"
+            + "  function isHeaderOrSection(t) {\n"
+            + "    var x = String(t || '').trim().toLowerCase();\n"
+            + "    if (!x) return true;\n"
+            + "    if (/^(category|site|site name|device|device type|type|username|user name|user|password|pass|ip|ip address|address|host|notes?|description|location|name|s\\.?\\s?no|serial|model)$/.test(x)) return true;\n"
+            + "    if (/alphabetical sections|general admin|master passwords?|admin master|section\\s*\\(?[a-z]\\s*-\\s*[a-z]\\)?/.test(x)) return true;\n"
+            + "    return false;\n"
+            + "  }\n"
+            + "  function fakeSiteType(site) {\n"
+            + "    var raw = String(site || '').trim();\n"
+            + "    var inner = raw.replace(/^\\(|\\)$/g, '').trim();\n"
+            + "    if (/^\\(.*\\)$/.test(raw)) return deviceTypeFromText(inner) || 'Device';\n"
+            + "    if (/access control device details/i.test(raw)) return 'Access Control';\n"
+            + "    if (/server room/i.test(raw)) return 'Server/PC';\n"
+            + "    if (isHeaderOrSection(raw)) return 'Section';\n"
+            + "    if (/^(nvr|dvr|xvr|biostar|ivms|anpr( sw)?|acs|access control|vms|camera|server room)$/i.test(inner)) return deviceTypeFromText(inner);\n"
+            + "    return '';\n"
+            + "  }\n"
+            + "  function validIp(v) {\n"
+            + "    var m = String(v || '').trim().match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(:\\d+)?$/);\n"
+            + "    if (!m) return '';\n"
+            + "    for (var i = 1; i <= 4; i++) if (Number(m[i]) > 255) return '';\n"
+            + "    return m[1] + '.' + m[2] + '.' + m[3] + '.' + m[4];\n"
+            + "  }\n"
+            + "  function fixVaultEntries(list) {\n"
+            + "    var out = [], lastSite = '', category = '';\n"
+            + "    (list || []).forEach(function(e) {\n"
+            + "      if (!e) return;\n"
+            + "      var site = String(e.site || '').trim();\n"
+            + "      var user = String(e.username || '').trim();\n"
+            + "      var pass = String(e.password || '').trim();\n"
+            + "      var ipRaw = String(e.ip || '').trim();\n"
+            + "      if (isHeaderOrSection(site) && (isHeaderOrSection(user) || /^\\d+$/.test(user) || !pass)) {\n"
+            + "        if (!isHeaderOrSection(site) || /alphabetical|general admin|master/i.test(site)) category = site;\n"
+            + "        if (/alphabetical|general admin|master/i.test(site)) category = site;\n"
+            + "        return;\n"
+            + "      }\n"
+            + "      if (/^(username|user|password|ip|ip address)$/i.test(user) && /^(password|username|ip)$/i.test(pass)) return;\n"
+            + "      var fake = fakeSiteType(site);\n"
+            + "      var dtype = String(e.deviceType || '').trim();\n"
+            + "      if (fake && fake !== 'Section') {\n"
+            + "        if (!dtype || /^device$/i.test(dtype)) dtype = fake;\n"
+            + "        site = lastSite;\n"
+            + "      } else if (fake === 'Section') {\n"
+            + "        category = String(e.site || '').trim();\n"
+            + "        return;\n"
+            + "      }\n"
+            + "      var paren = String(e.site || '').match(/\\(([^)]+)\\)/);\n"
+            + "      if (paren) {\n"
+            + "        var pt = deviceTypeFromText(paren[1]);\n"
+            + "        if (pt && (!dtype || /^device$/i.test(dtype))) dtype = pt;\n"
+            + "        if (site) site = site.replace(/\\s*\\([^)]+\\)\\s*/g, ' ').trim() || lastSite;\n"
+            + "      }\n"
+            + "      if (!dtype || /^device$/i.test(dtype)) dtype = deviceTypeFromText(site + ' ' + user + ' ' + (e.notes || '')) || dtype || 'Device';\n"
+            + "      var ip = validIp(ipRaw);\n"
+            + "      if (!ip && ipRaw) {\n"
+            + "        if (/\\s/.test(user) || deviceTypeFromText(user)) {\n"
+            + "          var ut = deviceTypeFromText(user);\n"
+            + "          if (ut && (!dtype || /^device$/i.test(dtype))) dtype = ut;\n"
+            + "          user = ipRaw;\n"
+            + "        } else if (!user) user = ipRaw;\n"
+            + "        ip = '';\n"
+            + "      }\n"
+            + "      if (site && !fakeSiteType(site)) lastSite = site;\n"
+            + "      if (!site) site = lastSite;\n"
+            + "      e.site = site; e.username = user; e.password = pass; e.ip = ip; e.deviceType = dtype;\n"
+            + "      if (category && !e.category) e.category = category;\n"
+            + "      if (e.site || e.username || e.password || e.ip) out.push(e);\n"
+            + "    });\n"
+            + "    return out;\n"
+            + "  }\n"
+            + "\n"
+            + "  var api = {\n"
             + "    encryptJson: encryptJson, decryptJson: decryptJson,\n"
-            + "    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,\n"
+        + siteVaultSeparator()
+            + "    parseText: parseText, rowsToEntries: rowsToEntries, fixVaultEntries: fixVaultEntries, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,\n"
             + "    dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,\n"
             + "    ITERATIONS: ITERATIONS\n"
             + "  };\n"
@@ -1560,7 +1702,6 @@ public class MainActivity extends Activity {
             + "    localStorage.removeItem(VAULT_KEY);\n"
             + "    lockVault('Site Vault delete ho gaya. Ab naya PIN set kar sakte hain.');\n"
             + "  }\n"
-        + siteVaultSeparator()
             + "  async function changePin() {\n"
             + "    var pin = el('nvChangePin').value, pin2 = el('nvChangePin2').value;\n"
             + "    if (!pin || pin.length < 4) { status('Naya PIN kam se kam 4 characters ka rakhein.', false); return; }\n"
@@ -1643,34 +1784,18 @@ public class MainActivity extends Activity {
             + "  return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;\n"
             + "}\n"
             + "function previewListHtml() {\n"
-            + "  var indexes = previewVisibleIndexes();\n"
-            + "  if (!indexes.length) return \"<div class=\\\"nv-muted\\\">Search se koi entry match nahi hui.</div>\";\n"
-            + "  var groups = [], bySite = {};\n"
-            + "  indexes.forEach(function (i) {\n"
-            + "    var site = state.preview[i].site || \"Unknown Site\";\n"
-            + "    var key = site.toLowerCase();\n"
-            + "    if (!bySite[key]) { bySite[key] = { site: site, indexes: [] }; groups.push(bySite[key]); }\n"
-            + "    bySite[key].indexes.push(i);\n"
-            + "  });\n"
-            + "  var totals = {};\n"
-            + "  state.preview.forEach(function (e) { var k = (e.site || \"Unknown Site\").toLowerCase(); totals[k] = (totals[k] || 0) + 1; });\n"
-            + "  var html = \"\";\n"
-            + "  groups.forEach(function (group) {\n"
-            + "    var total = totals[group.site.toLowerCase()] || group.indexes.length;\n"
-            + "    html += \"<div class=\\\"nv-preview-group\\\"><b>\" + esc(group.site) + \"</b> <span class=\\\"nv-muted\\\">(\" + group.indexes.length + (total !== group.indexes.length ? \" of \" + total : \"\") + (total === 1 ? \" entry\" : \" entries\") + \")</span></div>\";\n"
-            + "    group.indexes.forEach(function (i) {\n"
-            + "      var e = state.preview[i];\n"
-            + "      html += \"<div class=\\\"nv-item\\\"><label class=\\\"nv-check\\\"><input type=\\\"checkbox\\\" id=\\\"nvPrev\" + i + \"\\\"\" + (state.previewSelected[i] ? \" checked\" : \"\") + \" onchange=\\\"NetvoraVaultUI.previewToggle(\" + i + \",this.checked)\\\"> Save karein</label>\" +\n"
-            + "        \"<label>Site</label><input id=\\\"nvPrevSite\" + i + \"\\\" value=\\\"\" + esc(e.site) + \"\\\" onchange=\\\"NetvoraVaultUI.previewSite(\" + i + \",this.value)\\\">\" +\n"
-            + "        \"<div class=\\\"nv-muted\\\">\" + esc(e.deviceType || \"Device\") + (e.deviceName ? \" \\u00b7 \" + esc(e.deviceName) : \"\") +\n"
-            + "        (e.ip ? \" \\u00b7 IP \" + esc(e.ip) : \"\") + (e.username ? \" \\u00b7 User \" + esc(e.username) : \"\") +\n"
-            + "        (e.password ? \" \\u00b7 Password \\u2022\\u2022\\u2022\\u2022\\u2022\\u2022\" : \" \\u00b7 Password nahi mila\") +\n"
-            + "        (e.location ? \" \\u00b7 \" + esc(e.location) : \"\") + \"</div></div>\";\n"
-            + "    });\n"
-            + "  });\n"
-            + "  return html;\n"
-            + "}\n"
-            + "function renderPreview() {\n"
+            + "    var rows = state.preview.map(function(e, i) {\n"
+            + "      return '<tr><td><input type=\"checkbox\" id=\"nvPrev' + i + '\" checked></td>' +\n"
+            + "        '<td><input id=\"nvPrevSite' + i + '\" value=\"' + esc(e.site || '') + '\" style=\"min-width:130px\"></td>' +\n"
+            + "        '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +\n"
+            + "        '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';\n"
+            + "    }).join('');\n"
+            + "    return '<div style=\"overflow:auto\"><table style=\"border-collapse:collapse;width:100%\">' +\n"
+            + "      '<thead><tr><th></th><th style=\"text-align:left\">Site</th><th style=\"text-align:left\">Device Type</th>' +\n"
+            + "      '<th style=\"text-align:left\">Username</th><th style=\"text-align:left\">IP</th>' +\n"
+            + "      '<th style=\"text-align:left\">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>';\n"
+            + "  }\n"
+            + "  function renderPreview() {\n"
             + "  var box = el(\"nvPreview\");\n"
             + "  if (!state.preview.length) { box.innerHTML = \"\"; return; }\n"
             + "  var siteCount = {};\n"
@@ -1689,6 +1814,7 @@ public class MainActivity extends Activity {
             + "  var count = el(\"nvPreviewCount\");\n"
             + "  if (count) count.textContent = previewSelectedCount() + \" selected\";\n"
             + "}\n"
+        + siteVaultSeparator()
             + "function previewSearch(value) {\n"
             + "  syncPreviewInputs();\n"
             + "  state.previewSearch = value || \"\";\n"
@@ -1761,7 +1887,6 @@ public class MainActivity extends Activity {
             + "        '<button class=\"nv-btn nv-small nv-danger\" onclick=\"NetvoraVaultUI.deleteEntry(' + i + ')\">Delete</button>';\n"
             + "    }\n"
             + "    return html + '</div></div>';\n"
-        + siteVaultSeparator()
             + "  }\n"
             + "  function renderEntries() {\n"
             + "    var box = el('nvEntries');\n"
@@ -1890,6 +2015,7 @@ public class MainActivity extends Activity {
             + "  function downloadText(filename, text) {\n"
             + "    if (window.Android && Android.saveTextFile) {\n"
             + "      Android.saveTextFile(filename, text);\n"
+        + siteVaultSeparator()
             + "      status('Share file save karne ke liye jagah select karein. Phir woh file colleague ko bhej dein, PIN alag se batayein.', true);\n"
             + "      return;\n"
             + "    }\n"
@@ -1962,7 +2088,6 @@ public class MainActivity extends Activity {
             + "\n"
             + "      '<div id=\"nvLocked\">' +\n"
             + "      '<div class=\"nv-card\" id=\"nvSetPinCard\"><h2>Pehli dafa: Vault PIN Set Karein</h2>' +\n"
-        + siteVaultSeparator()
             + "      '<label>Naya PIN (6 digit behtar hai)</label><input id=\"nvNewPin\" type=\"password\" autocomplete=\"new-password\">' +\n"
             + "      '<label>PIN dobara likhein</label><input id=\"nvNewPin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
             + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.setPin()\">PIN Set Kar Ke Vault Banayein</button>' +\n"
@@ -2091,6 +2216,7 @@ public class MainActivity extends Activity {
             + "      tabSection.id = 'vaultTab';\n"
             + "      tabSection.className = 'tab';\n"
             + "      tabSection.style.display = 'none';\n"
+        + siteVaultSeparator()
             + "      tabSection.innerHTML = '<h2>Site Vault</h2>' + vaultHtml();\n"
             + "      var firstTab = document.querySelector('section.tab');\n"
             + "      if (firstTab && firstTab.parentNode) firstTab.parentNode.appendChild(tabSection);\n"
