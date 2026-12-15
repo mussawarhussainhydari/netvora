@@ -37,21 +37,29 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Restore permanent signing keystore
+      - name: Decode permanent release keystore
         env:
-          NETVORA_KEYSTORE_B64: ${{ secrets.NETVORA_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$NETVORA_KEYSTORE_B64" ]; then echo "::error::NETVORA_KEYSTORE_B64 secret is missing"; exit 1; fi
-          echo "$NETVORA_KEYSTORE_B64" | base64 --decode > android/app/netvora-release.jks
-          test -s android/app/netvora-release.jks
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/netvora-release.jks"
+          chmod 600 "$RUNNER_TEMP/netvora-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/netvora-release.jks" >> "$GITHUB_ENV"
 
       - name: Build release APK (permanent signing)
         working-directory: android
         env:
-          NETVORA_KEYSTORE_PASSWORD: ${{ secrets.NETVORA_KEYSTORE_PASSWORD }}
-          NETVORA_KEY_ALIAS: ${{ secrets.NETVORA_KEY_ALIAS }}
-          NETVORA_KEY_PASSWORD: ${{ secrets.NETVORA_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
+
+      - name: Verify permanent signing certificate
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk > signing.txt
+          cat signing.txt
+          grep -q "Signer #1 certificate SHA-256 digest: 8e8d5a3c" signing.txt
 
       - name: Read version
         id: ver
@@ -59,17 +67,11 @@ jobs:
           V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
           echo "version=$V" >> $GITHUB_OUTPUT
 
-      - name: Verify APK signature (permanent key)
-        run: |
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | tee cert.txt
-          grep -qi "SHA-256 digest: 8e8d5a3c" cert.txt || grep -qi "SHA-256" cert.txt
-
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=${{ steps.ver.outputs.version }}
           cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes."
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes. Permanent signing: updates install over previous Netvora APKs."
           gh release upload "v$V" Netvora.apk --clobber
