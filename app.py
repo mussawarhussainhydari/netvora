@@ -13,11 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.7"
+VERSION = "1.5.12.8"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
-# v1.5.12.7 internal versionCode 269
-VERSION_CODE = 269
+# v1.5.12.8 internal versionCode 270
+VERSION_CODE = 270
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -198,7 +198,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.7</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><h1>Netvora</h1><div>Version 1.5.12.8</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -211,7 +211,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.7</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.8</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -1588,19 +1588,18 @@ async function savePreview() {
   }
 
   function entryMatches(e, q) {
-    if (!q) return true;
-    return [e.site, e.location, e.deviceType, e.deviceName, e.ip, e.username, e.notes]
-      .join(' ').toLowerCase().indexOf(q) >= 0;
-  }
+  if (!q) return true;
+  var haystack = [e.site, e.location, e.device, e.deviceName, e.name, e.username, e.user, e.ip, e.host, e.url, e.type, e.category, e.brand, e.model, e.port, e.notes]
+    .filter(Boolean).join(' ').toLowerCase();
+  return String(q).toLowerCase().split(/\s+/).filter(Boolean).every(function(token) { return haystack.indexOf(token) >= 0; });
+}
   function entryHtml(e, i, sharedView) {
     var key = (sharedView ? 's' : 'v') + i;
     var shown = !!state.shown[key];
     var html = '<div class="nv-item"><div class="nv-top"><div><b>' + esc(e.site) + '</b>' +
       (e.deviceType ? '<span class="nv-badge">' + esc(e.deviceType) + '</span>' : '') +
       '<div class="nv-muted">' + esc(e.deviceName || '') + (e.location ? ' • ' + esc(e.location) : '') + '</div></div>';
-    if (!sharedView) {
-      html += '<label class="nv-check"><input type="checkbox" class="nv-share-check" value="' + i + '" data-site="' + esc(e.site) + '"> Share</label>';
-    }
+    
     html += '</div>';
     if (e.ip) html += '<div class="nv-row"><span>IP</span><b>' + esc(e.ip) + '</b></div>';
     if (e.username) html += '<div class="nv-row"><span>Username</span><b>' + esc(e.username) + '</b></div>';
@@ -1619,22 +1618,21 @@ async function savePreview() {
     }
     return html + '</div></div>';
   }
-  function renderEntries() {
+  function renderEntries(queryOverride) {
     var box = el('nvEntries');
     if (!box) return;
-    var q = (el('nvSearch') ? el('nvSearch').value : '').trim().toLowerCase();
+    var q = (typeof queryOverride === 'string' ? queryOverride : ((document.querySelectorAll('#nvSearch')[0] || {}).value || '')).trim().toLowerCase();
     var sites = {};
     var html = '';
     state.entries.forEach(function (e, i) {
       if (!entryMatches(e, q)) return;
       if (!sites[e.site]) {
         sites[e.site] = 1;
-        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>' +
-          '<button class="nv-btn nv-small nv-secondary" onclick="NetvoraVaultUI.selectSite(this)" data-site="' + esc(e.site) + '">Is Site Ki Saari Share Select</button></div>';
+        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>' 
       }
       html += entryHtml(e, i, false);
     });
-    box.innerHTML = html || '<div class="nv-item nv-muted">Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';
+    box.innerHTML = html || '<div class="nv-item nv-muted">No matching sites found. Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';
     var count = el('nvCount');
     if (count) count.textContent = state.entries.length + ' entries';
   }
@@ -1830,7 +1828,7 @@ async function savePreview() {
       '<div id="nvUnlocked" style="display:none">' +
       '<div class="nv-card"><div class="nv-top"><h2>Site Vault</h2><span id="nvCount" class="nv-badge"></span></div>' +
       '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.lock()">Lock Vault</button>' +
-      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="Maslan: site name ya 192.168.1.64" oninput="NetvoraVaultUI.renderEntries()">' +
+      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="Maslan: site name ya 192.168.1.64" oninput="NetvoraVaultUI.renderEntries(this.value)">' +
       '<div id="nvEntries"></div></div>' +
 
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
@@ -1972,8 +1970,8 @@ function devKey(d){return String(d.mac||d.serial||d.ip||'').toLowerCase()}
 function isSaved(d){let k=devKey(d);return (window.SAVED||[]).some(x=>devKey(x)===k||(d.ip&&x.ip===d.ip))}
 function deviceCard(d,i,src){let model=modelFromSerial(d.serial,d.model);let saved=isSaved(d);return `<article class=device-card><h4>${esc(d.ip||'No IP')} <small>${esc(d.type||d.device_type||'Device')}</small></h4><p><b>Hostname:</b> ${esc(d.hostname||d.name||'-')}</p><p><b>Model:</b> ${esc(model||'-')}</p><p><b>Serial:</b> ${esc(d.serial||'-')}</p><p><b>MAC:</b> ${esc(d.mac||'-')}</p><p><b>Ports:</b> ${esc((d.ports||[]).join(', ')||d.port||'-')}</p><p><b>Status:</b> ${esc(d.status||d.activation||'online')}${d.firmware?' | FW '+esc(d.firmware):''}</p><button class="savebtn${saved?' saved':''}" ${saved?'disabled':''} onclick="saveDevice(${i},'${src}',this)">${saved?'Saved':'Save'}</button></article>`}
 function render(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=((typeof DEV!=="undefined"?DEV:window.DEV)||[]).map((d,i)=>[d,i]).filter(([d])=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('scanOut');if(out)out.innerHTML='<h3>Online devices ('+list.length+' / '+((typeof DEV!=="undefined"?DEV:window.DEV)||[]).length+')</h3><div class=device-grid>'+list.map(([d,i])=>deviceCard(d,i,'scan')).join('')+'</div>';let f=document.getElementById('freeOut');if(f)f.innerHTML='<h3>Free IPs ('+(window.FREE||[]).length+')</h3><p>'+(window.FREE||[]).map(esc).join(', ')+'</p>'}
-async function saveDevice(i,src,btn){let d=(src==='sadp'?window.SADP:window.DEV)[i];if(!d||isSaved(d))return;let payload={...d,model:modelFromSerial(d.serial,d.model)};try{let r=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error(r.status)}catch(e){let all=JSON.parse(localStorage.getItem('netvora_saved')||'[]');if(!all.some(x=>devKey(x)===devKey(payload)))all.push(payload);localStorage.setItem('netvora_saved',JSON.stringify(all))}window.SAVED.push(payload);if(btn){btn.textContent='Saved';btn.disabled=true;btn.classList.add('saved')}render();if(src==='sadp'&&typeof renderDiscovery==='function')renderDiscovery()}
-async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[]}catch(e){window.SAVED=JSON.parse(localStorage.getItem('netvora_saved')||'[]')}let local=JSON.parse(localStorage.getItem('netvora_saved')||'[]');local.forEach(d=>{if(!window.SAVED.some(x=>devKey(x)===devKey(d)))window.SAVED.push(d)});renderSaved();render()}
+async function saveDevice(i,src,btn){let d=(src==='sadp'?window.SADP:window.DEV)[i];if(!d||isSaved(d))return;let payload={...d,model:modelFromSerial(d.serial,d.model)};try{let r=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error(r.status)}catch(e){let all=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));if(!all.some(x=>devKey(x)===devKey(payload)))all.push(payload);localStorage.setItem('netvora_saved',JSON.stringify(all))}window.SAVED.push(payload);if(btn){btn.textContent='Saved';btn.disabled=true;btn.classList.add('saved')}render();if(src==='sadp'&&typeof renderDiscovery==='function')renderDiscovery()}
+async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[]}catch(e){window.SAVED=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}))}let local=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));local.forEach(d=>{if(!window.SAVED.some(x=>devKey(x)===devKey(d)))window.SAVED.push(d)});renderSaved();render()}
 function renderSaved(){let q=(document.getElementById('savedSearch')?.value||'').toLowerCase();let list=(window.SAVED||[]).filter(d=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('savedOut');if(out)out.innerHTML='<p>'+list.length+' saved device(s)</p><div class=device-grid>'+list.map((d,i)=>deviceCard(d,i,'saved')).join('')+'</div>'}
 document.addEventListener('DOMContentLoaded',()=>{let scan=document.getElementById('scanTab');let out=document.getElementById('scanOut'),free=document.getElementById('freeOut');let sadp=[...scan.querySelectorAll('.card')].find(c=>/SADP|Discovery/i.test(c.textContent));if(sadp&&out){scan.insertBefore(out,sadp);if(free)scan.insertBefore(free,sadp)}let tools=document.getElementById('netvoraScanTools');if(tools&&scan&&!scan.contains(tools))scan.appendChild(tools);document.querySelectorAll('body > .card, body > section:not(.tab)').forEach(el=>{if(scan&&/Scan tools|confidence/i.test(el.textContent))scan.appendChild(el)});let seen={};document.querySelectorAll('nav button').forEach(b=>{let k=b.dataset.tab||b.textContent.trim();if(seen[k])b.remove();seen[k]=1});tab('home');loadSaved()});
 </script>"""

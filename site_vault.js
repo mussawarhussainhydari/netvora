@@ -1280,19 +1280,18 @@ async function savePreview() {
   }
 
   function entryMatches(e, q) {
-    if (!q) return true;
-    return [e.site, e.location, e.deviceType, e.deviceName, e.ip, e.username, e.notes]
-      .join(' ').toLowerCase().indexOf(q) >= 0;
-  }
+  if (!q) return true;
+  var haystack = [e.site, e.location, e.device, e.deviceName, e.name, e.username, e.user, e.ip, e.host, e.url, e.type, e.category, e.brand, e.model, e.port, e.notes]
+    .filter(Boolean).join(' ').toLowerCase();
+  return String(q).toLowerCase().split(/\s+/).filter(Boolean).every(function(token) { return haystack.indexOf(token) >= 0; });
+}
   function entryHtml(e, i, sharedView) {
     var key = (sharedView ? 's' : 'v') + i;
     var shown = !!state.shown[key];
     var html = '<div class="nv-item"><div class="nv-top"><div><b>' + esc(e.site) + '</b>' +
       (e.deviceType ? '<span class="nv-badge">' + esc(e.deviceType) + '</span>' : '') +
       '<div class="nv-muted">' + esc(e.deviceName || '') + (e.location ? ' • ' + esc(e.location) : '') + '</div></div>';
-    if (!sharedView) {
-      html += '<label class="nv-check"><input type="checkbox" class="nv-share-check" value="' + i + '" data-site="' + esc(e.site) + '"> Share</label>';
-    }
+    
     html += '</div>';
     if (e.ip) html += '<div class="nv-row"><span>IP</span><b>' + esc(e.ip) + '</b></div>';
     if (e.username) html += '<div class="nv-row"><span>Username</span><b>' + esc(e.username) + '</b></div>';
@@ -1311,22 +1310,21 @@ async function savePreview() {
     }
     return html + '</div></div>';
   }
-  function renderEntries() {
+  function renderEntries(queryOverride) {
     var box = el('nvEntries');
     if (!box) return;
-    var q = (el('nvSearch') ? el('nvSearch').value : '').trim().toLowerCase();
+    var q = (typeof queryOverride === 'string' ? queryOverride : ((document.querySelectorAll('#nvSearch')[0] || {}).value || '')).trim().toLowerCase();
     var sites = {};
     var html = '';
     state.entries.forEach(function (e, i) {
       if (!entryMatches(e, q)) return;
       if (!sites[e.site]) {
         sites[e.site] = 1;
-        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>' +
-          '<button class="nv-btn nv-small nv-secondary" onclick="NetvoraVaultUI.selectSite(this)" data-site="' + esc(e.site) + '">Is Site Ki Saari Share Select</button></div>';
+        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>' 
       }
       html += entryHtml(e, i, false);
     });
-    box.innerHTML = html || '<div class="nv-item nv-muted">Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';
+    box.innerHTML = html || '<div class="nv-item nv-muted">No matching sites found. Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';
     var count = el('nvCount');
     if (count) count.textContent = state.entries.length + ' entries';
   }
@@ -1522,7 +1520,7 @@ async function savePreview() {
       '<div id="nvUnlocked" style="display:none">' +
       '<div class="nv-card"><div class="nv-top"><h2>Site Vault</h2><span id="nvCount" class="nv-badge"></span></div>' +
       '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.lock()">Lock Vault</button>' +
-      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="Maslan: site name ya 192.168.1.64" oninput="NetvoraVaultUI.renderEntries()">' +
+      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="Maslan: site name ya 192.168.1.64" oninput="NetvoraVaultUI.renderEntries(this.value)">' +
       '<div id="nvEntries"></div></div>' +
 
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
