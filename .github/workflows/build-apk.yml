@@ -73,5 +73,5 @@ jobs:
         run: |
           V=${{ steps.ver.outputs.version }}
           cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes. Permanent signing: updates install over previous Netvora APKs."
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.8: Home duplicate grid removed, Saved Devices unified, Site Vault search fixed, Share controls removed. Permanent signing."
           gh release upload "v$V" Netvora.apk --clobber
