@@ -472,7 +472,7 @@ public class ScanService extends Service {
                 } catch (Exception ignored) {
                 }
             }
-            emitJs("onDiscovery(" + discoveryResult.toString().replace("</", "<\/") + ")");
+            emitJs("onDiscovery(" + discoveryResult.toString().replace("</", "<" + (char) 92 + "/") + ")");
         } else {
             emitJs("updateScanProgress(" + doneCount.get() + "," + total + ");"
                     + "scanDone(" + foundCount.get() + ",'"
