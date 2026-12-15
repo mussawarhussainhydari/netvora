@@ -7,6 +7,10 @@ package com.netvora.app;
  * offline MAC vendor list, Wake-on-LAN, ping graph, traceroute and an
  * RTSP stream helper. The same script is used by the desktop app, where
  * Android bridge calls are replaced by local HTTP endpoints.
+ * WARNING: this is a Java text block, NOT a raw string. JS escapes must be
+ * doubled in this file (write backslash-backslash-n for a JS newline escape,
+ * backslash-backslash-quote for an escaped quote); a single backslash is
+ * consumed by Java and breaks the JS (v1.5.12.1 dead-tile bug).
  */
 public final class ExtraFeatures {
     private ExtraFeatures() {
@@ -175,9 +179,9 @@ function exportScanCsv() {
   if (!rows.length) { alert('Nothing to export yet. Run an IP scan or discovery first.'); return; }
   var cols = ['source','ip','name','category','confidence','reason','ports','mac','vendor','model','serial','firmware'];
   function cell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
-  var csv = cols.join(',') + '\n';
+  var csv = cols.join(',') + '\\n';
   rows.forEach(function(r) {
-    csv += cols.map(function(c) { return cell(r[c]); }).join(',') + '\n';
+    csv += cols.map(function(c) { return cell(r[c]); }).join(',') + '\\n';
   });
   var now = new Date();
   var stamp = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
@@ -405,14 +409,14 @@ function runTraceroute() {
   fetch('/api/traceroute?host=' + encodeURIComponent(host))
     .then(function(r) { return r.json(); })
     .then(function(d) {
-      el('tracerouteResult').textContent = (d.lines || []).join('\n') || d.message || 'No route found.';
+      el('tracerouteResult').textContent = (d.lines || []).join('\\n') || d.message || 'No route found.';
     })
     .catch(function(e) { el('tracerouteResult').textContent = 'Traceroute failed: ' + e; });
 }
 function onTracerouteLine(ttl, ip, ms, done) {
   var box = el('tracerouteResult');
   if (ttl === 1) box.textContent = '';
-  box.textContent += ttl + '  ' + ip + (ms >= 0 ? '  ' + ms.toFixed(1) + ' ms' : '  *') + '\n';
+  box.textContent += ttl + '  ' + ip + (ms >= 0 ? '  ' + ms.toFixed(1) + ' ms' : '  *') + '\\n';
   if (done) box.textContent += 'Done.';
 }
 
@@ -456,7 +460,7 @@ function initExtraFeatures() {
     '<input id="savedRangeName" placeholder="Range name (optional)" style="flex:1;min-width:160px">' +
     '<button class="btn secondary" onclick="saveCurrentRange()">Save current range</button></div>' +
     '<label>Site snapshot</label>' +
-    '<div class="small muted">Save today\'s devices, then compare on the next visit to see new, missing and changed devices.</div>' +
+    '<div class="small muted">Save today\\'s devices, then compare on the next visit to see new, missing and changed devices.</div>' +
     '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px">' +
     '<button class="btn secondary" onclick="saveSiteSnapshot()">Save snapshot</button>' +
     '<button class="btn secondary" onclick="compareSiteSnapshot()">Compare with snapshot</button></div>' +

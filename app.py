@@ -13,11 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.1"
+VERSION = "1.5.12.2"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
-# 262, this v1.5.12.1 is 263, next 1.5.12.2 will be 264, 1.5.12.3 = 265).
-VERSION_CODE = 263
+# 262, this v1.5.12.2 is 263, next 1.5.12.2 will be 264, 1.5.12.3 = 265).
+VERSION_CODE = 264
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan
@@ -198,7 +198,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 </style>
-<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 1.5.12.1</p>
+<header><h1>Netvora</h1><p>CCTV &bull; Network &bull; ZK Attendance / Access &bull; Version 1.5.12.2</p>
 <button onclick=checkUpdate()>Check Update</button> <button id=updBtn style=display:none onclick=applyUpdate()>Update Now</button>
 <span id=updmsg></span></header>
 <nav>
@@ -313,9 +313,9 @@ let bw=c*m,spare=bw*1.2,gb=m*10.8*c*d,poe=c*w;
 calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (20% spare ke saath <b>${spare.toFixed(1)} Mbps</b>)<br>`+
 `Storage ${d} din: <b>${Math.round(gb).toLocaleString()} GB</b> (lagbhag ${(gb/1000).toFixed(1)} TB) - is se bara disk lein<br>`+
 `PoE total: <b>${poe} W</b> - switch is se zyada watts wala lein`}
-checkUpdate();/*netvora-extra-marker*/
+checkUpdate();</script><script>/*netvora-extra-marker*/
 </script><script>/*SITE_VAULT_START*/
-/* Netvora Site Vault v1.5.12.1
+/* Netvora Site Vault v1.5.12.2
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
