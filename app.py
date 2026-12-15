@@ -338,9 +338,8 @@ class H(BaseHTTPRequestHandler):
         except Exception: data = {}
         try:
             if u.path in ("/api/nvr/cameras","/api/nvr/test","/api/update/apply"): self.send_json(nvr_cameras(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/cameras" else test_camera_login(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/test" else apply_update()); return
-            if u.path == "/api/wol":
-            self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
-        if u.path == "/api/onvif/info":
+            if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
+            if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return
             if u.path == "/api/onvif/set-ip":
                 self.send_json(onvif_set_ip(data["ip"], data.get("username",""), data.get("password",""),
