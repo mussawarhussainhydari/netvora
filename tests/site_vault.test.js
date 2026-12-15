@@ -1,0 +1,96 @@
+/* Synthetic dummy data only. Run: node --test tests/site_vault.test.js */
+const test = require('node:test');
+const assert = require('node:assert');
+const vault = require('../site_vault.js');
+
+const whatsapp = [
+  '15/12/2026, 8:01 am - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.',
+  '15/12/2026, 8:02 am - Ali: Assalamualaikum, aaj site par kab jana hai?',
+  '15/12/2026, 8:03 am - Mussawar: 10 baje, camera bhi check karna hai',
+  '15/12/2026, 8:04 am - Ali: Alpha Warehouse',
+  'Location: Jebel Ali',
+  'NVR IP: 192.168.1.200',
+  'Username: admin',
+  'Password: DummyPass1',
+  '15/12/2026, 8:05 am - Ali: lunch kar liya?',
+  '15/12/2026, 8:06 am - Mussawar: Site: Beta Villa',
+  'Camera IP: 192.168.1.64 User: admin Pass: DummyPass2',
+  'Router IP: 192.168.1.1 Username: admin Password: DummyPass3',
+  '15/12/2026, 8:07 am - Ali: theek hai bhai, kal milte hain',
+  '15/12/2026, 8:08 am - Mussawar: Site: Alpha Warehouse',
+  'NVR IP: 192.168.1.200',
+  'Username: admin',
+  'Password: DummyPass1'
+].join('\n');
+
+test('WhatsApp export: filters unrelated chat, ignores headers, dedupes', () => {
+  const entries = vault.parseText(whatsapp);
+  assert.strictEqual(entries.length, 3, JSON.stringify(entries, null, 2));
+  assert.strictEqual(entries[0].site, 'Alpha Warehouse');
+  assert.strictEqual(entries[0].location, 'Jebel Ali');
+  assert.strictEqual(entries[0].ip, '192.168.1.200');
+  assert.strictEqual(entries[0].username, 'admin');
+  assert.strictEqual(entries[0].password, 'DummyPass1');
+  assert.strictEqual(entries[1].site, 'Beta Villa');
+  assert.strictEqual(entries[1].ip, '192.168.1.64');
+  assert.strictEqual(entries[2].deviceType, 'Router/Wi-Fi');
+  assert.ok(!JSON.stringify(entries).includes('lunch'));
+  assert.ok(!JSON.stringify(entries).includes('Assalamualaikum'));
+});
+
+test('bulk paste blocks', () => {
+  const entries = vault.parseText([
+    'Gamma Shop',
+    'IP: 10.0.0.50',
+    'User: operator',
+    'Password: DummyPass4',
+    '',
+    'Kal meeting hai, camera wala kaam baad mein hoga'
+  ].join('\n'));
+  assert.strictEqual(entries.length, 1);
+  assert.strictEqual(entries[0].site, 'Gamma Shop');
+  assert.strictEqual(entries[0].username, 'operator');
+});
+
+test('CSV template columns, quoted cells, example row skipped', () => {
+  const csv = [
+    'Site Name,Location,Device Type,Device Name,IP Address,Username,Password,Notes',
+    'EXAMPLE SITE - delete this row,Dubai,NVR,Main NVR,192.168.1.200,admin,****,Example only',
+    '"Delta, Warehouse",Al Quoz,NVR,Main NVR,192.168.2.200,admin,DummyPass5,"Gate, office"'
+  ].join('\n');
+  const entries = vault.parseCsv(csv);
+  assert.strictEqual(entries.length, 1);
+  assert.strictEqual(entries[0].site, 'Delta, Warehouse');
+  assert.strictEqual(entries[0].notes, 'Gate, office');
+});
+
+test('vault encryption round trip, no plaintext, wrong PIN fails', async () => {
+  const data = { entries: [{ site: 'Alpha', ip: '192.168.1.200', username: 'admin', password: 'DummyPass1' }] };
+  const env = await vault.encryptJson('123456', data, 'netvora-vault');
+  assert.ok(!JSON.stringify(env).includes('DummyPass1'));
+  assert.ok(!JSON.stringify(env).includes('123456'));
+  assert.deepStrictEqual(await vault.decryptJson('123456', env), data);
+  await assert.rejects(() => vault.decryptJson('999999', env), /PIN ghalat/);
+  const env2 = await vault.encryptJson('123456', data, 'netvora-vault');
+  assert.notStrictEqual(env.salt, env2.salt);
+  assert.notStrictEqual(env.iv, env2.iv);
+  assert.notStrictEqual(env.data, env2.data);
+});
+
+test('share file round trip with separate PIN', async () => {
+  const data = { entries: [{ site: 'Beta Villa', ip: '192.168.1.64', username: 'admin', password: 'DummyPass2' }] };
+  const env = await vault.encryptJson('654321', data, 'netvora-share');
+  assert.strictEqual(env.format, 'netvora-share');
+  assert.ok(!JSON.stringify(env).includes('DummyPass2'));
+  assert.deepStrictEqual(await vault.decryptJson('654321', env), data);
+  await assert.rejects(() => vault.decryptJson('123456', env), /PIN ghalat/);
+});
+
+test('search fields are present on parsed entries', () => {
+  const entries = vault.parseText(whatsapp);
+  const q = 'beta';
+  const found = entries.filter(e => [e.site, e.location, e.deviceType, e.deviceName, e.ip, e.username]
+    .join(' ').toLowerCase().includes(q));
+  assert.strictEqual(found.length, 2);
+  assert.ok(entries.some(e => e.ip === '192.168.1.64'));
+});
