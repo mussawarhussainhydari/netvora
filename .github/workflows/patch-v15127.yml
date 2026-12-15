@@ -29,7 +29,7 @@ jobs:
           node --check site_vault.js
           node --check scanner_table.js
           set -o pipefail; node tests/site_vault.test.js 2>&1 | grep -E '^(ok|not ok|# (tests|pass|fail))'
-          set -o pipefail; node tests/scanner_table.test.js 2>&1 | grep -E '^(ok|not ok|# (tests|pass|fail))'
+          node tests/scanner_table.test.js
           python tests/check_embedded_vault.py
           python -m py_compile app.py net_tools.py
           grep -q '1.5.12.7' version.json
