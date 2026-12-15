@@ -40,7 +40,7 @@ jobs:
         run: |
           $version = (Get-Content version.json | ConvertFrom-Json).version
           $tag = "v$version"
-          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v2.6.1 fixes: removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count consistent on load."
+          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v1.5.12.1: Site Vault (PIN-locked encrypted local storage), WhatsApp chat .txt / copy-paste / CSV import with preview, unrelated chats ignored, duplicates removed, site/IP search, show/copy credentials, common username/password apply, PIN-protected encrypted .netvora share files. No plaintext password export."
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "Netvora $tag" --notes $notes

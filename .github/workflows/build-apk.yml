@@ -5,6 +5,8 @@ on:
     branches: [ main ]
     paths:
       - "android/**"
+      - "site_vault.js"
+      - "app.py"
       - "version.json"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -65,7 +67,7 @@ jobs:
         run: |
           VERSION="$(jq -r .version version.json)"
           cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          NOTES="Netvora v$VERSION with permanent Android signing. Uninstall the old app one last time, then install this APK. Future updates will install over this version. Includes sidebar, device type/hostname/ports, Saved/Already Saved duplicate prevention, Saved Devices, cache clear, in-app update and back button. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.exe . v2.6.1 fixes: removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count consistent on load."
+          NOTES="Netvora v$VERSION with permanent Android signing; updates install over the previous version. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/v$VERSION/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/v$VERSION/Netvora.exe . v1.5.12.1: Site Vault (PIN-locked encrypted local storage), WhatsApp chat .txt / copy-paste / CSV import with preview, unrelated chats ignored, duplicates removed, site/IP search, show/copy credentials, common username/password apply, PIN-protected encrypted .netvora share files. No plaintext password export."
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" Netvora.apk --clobber
             gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"
