@@ -218,10 +218,10 @@ function scanPayloadDevices(payload){
 }
 '''
 RUNSCAN='''function runScan(){
-  var start=($('nvScanStart')||{}).value||'',end=($('nvScanEnd')||{}).value||'';
+  var start=($('nvStart')||{}).value||'',end=($('nvEnd')||{}).value||'';
   if(!start||!end){msg('Set Start and End IP first (tap Auto-detect).');return;}
   if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;if($('scanStart'))$('scanStart').value=start;if($('scanEnd'))$('scanEnd').value=end;
-  state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
+  state.scanning=true;state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
   state.free=[];renderTable();
   msg('Scanning '+start+' - '+end+' …');
   var settled=false;
@@ -231,7 +231,7 @@ RUNSCAN='''function runScan(){
     msg(note||('Scan complete: '+online+' device(s) online.'));
     renderTable();syncGlobals();
   }
-  window.__nvScanFinish=finish;
+  window.__nvScanFinish=finish;window.scanDone=function(found,total){state.scanning=false;var b=$('nvScanBtn');if(b)b.disabled=false;if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);finish(found);};
   var watchdog=setTimeout(function(){
     if(!settled)finish(0,'Scan timed out with no result from the scanner service. Check Wi-Fi connection and try again.');
   },120000);
@@ -297,7 +297,7 @@ def patch_scanner(path, escape=False):
     if 'window.scanProgress' not in t:
         t=sub(t,r'(window\.scanDone\s*=\s*function)',
           E("window.scanProgress=function(done,total,found){msg('Scanning… '+done+'/'+total+' checked, '+found+' found');};\n  window.scanError=function(m){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);msg('Scan failed: '+m);};\n  ")+r'\1',path+' scan callbacks')
-    t=sub(t,r"window\.scanDone\s*=\s*function\(\)\{.*?\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone',flags=re.S)
+    t=sub(t,r"window\.scanDone\s*=\s*function\(\)\{.*?\};",E("window.scanDone=function(found,total){if(window.__nvScanWatchdog)clearTimeout(window.__nvScanWatchdog);renderTable();syncGlobals();if(window.__nvScanFinish)window.__nvScanFinish(found);else msg('Scan complete.');};"),path+' scanDone',flags=re.S) if False else t
     t=t.replace('1.5.12.6','1.5.12.7')
     must('Android.scanRange(start, end, 350)' in t,path+' scanRange args')
     write(path,t)
