@@ -70,7 +70,7 @@ jobs:
             gh release upload "v$VERSION" Netvora.apk --clobber
             gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"
           else
-            gh release create "v$VERSION" Netvora.apk --target "$GITHUB_SHA" --title "Netvora v$VERSION" --notes "$NOTES"
+            gh release create "v$VERSION" Netvora.apk --target "$GITHUB_SHA" --title "Netvora v$VERSION" --notes "$NOTES" || { gh release upload "v$VERSION" Netvora.apk --clobber; gh release edit "v$VERSION" --title "Netvora v$VERSION" --notes "$NOTES"; }
           fi
 
       - name: Remove decoded keystore
