@@ -21,7 +21,6 @@ jobs:
         run: |
           mv scanner_table.js/scanner_table.js ./scanner_table.js.tmp && rm -rf scanner_table.js && mv scanner_table.js.tmp scanner_table.js
           mv patch_v15126.py/patch_v15126.py ./patch_run.py && rm -rf patch_v15126.py
-          rm -rf .github/workflows/patch-v15126.yml
           sed -i "s/.*j = s.index.*/    k=s.index(chr(39)*3,i); j=s.index(chr(39)*3,k+3)/" patch_run.py
           sed -i "s/public void startScan/public void scanRange/g" patch_run.py
           sed -i "s/Android.startScan/Android.scanRange/g" scanner_table.js
@@ -55,10 +54,10 @@ jobs:
           for f in tests/*.test.js; do echo "== $f"; node "$f"; done
       - name: Commit patched release
         run: |
-          rm -f patch_run.py vault_patch.py .github/workflows/patch2.yml
+          rm -f patch_run.py vault_patch.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
+          git add -A -- ':!.github/workflows'
           git status --short
           git commit -m 'v1.5.12.6: fix online device table, DHCP auto-range, brand tabs, SADP merge, vault parser'
           git push
