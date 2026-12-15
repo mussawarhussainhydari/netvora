@@ -22,8 +22,8 @@ jobs:
           mv scanner_table.js/scanner_table.js ./scanner_table.js.tmp && rm -rf scanner_table.js && mv scanner_table.js.tmp scanner_table.js
           mv patch_v15126.py/patch_v15126.py ./patch_run.py && rm -rf patch_v15126.py
           rm -rf .github/workflows/patch-v15126.yml
-          sed -i "s/.*j = s.index.*/    k=s.index(chr(34)*3,i); j=s.index(chr(34)*3,k+3)/" patch_run.py
-          grep -n "chr(34)" patch_run.py
+          sed -i "s/.*j = s.index.*/    k=s.index(chr(39)*3,i); j=s.index(chr(39)*3,k+3)/" patch_run.py
+          grep -n "chr(39)" patch_run.py
           python patch_run.py
       - name: Syntax and simulated scan tests
         run: |
