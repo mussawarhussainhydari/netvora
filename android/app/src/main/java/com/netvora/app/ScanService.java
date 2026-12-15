@@ -372,7 +372,7 @@ public class ScanService extends Service {
                                    JSONArray devices, Set<String> seen) {
         DatagramSocket socket = null;
         try {
-            socket = new DatagramSocket();
+            socket = new java.net.MulticastSocket();
             openSockets.add(socket);
             socket.setBroadcast(true);
             socket.setSoTimeout(400);
@@ -434,7 +434,7 @@ public class ScanService extends Service {
             device.put("source", source);
             device.put("ip", ip);
             device.put("mac", parseTag(xml, "MAC"));
-            device.put("model", firstNonEmpty(parseTag(xml, "DeviceDescription"),
+            device.put("model", firstNonEmpty(parseTag(xml, "DeviceType"), parseTag(xml, "DeviceDescription"),
                     parseTag(xml, "Model"), scopeValue(xml, "hardware"),
                     scopeValue(xml, "name")));
             device.put("serial", firstNonEmpty(parseTag(xml, "DeviceSN"),
@@ -472,7 +472,7 @@ public class ScanService extends Service {
                 } catch (Exception ignored) {
                 }
             }
-            emitJs("onDiscovery('" + jsEscape(discoveryResult.toString()) + "')");
+            emitJs("onDiscovery(" + discoveryResult.toString().replace("</", "<\/") + ")");
         } else {
             emitJs("updateScanProgress(" + doneCount.get() + "," + total + ");"
                     + "scanDone(" + foundCount.get() + ",'"
@@ -752,7 +752,7 @@ public class ScanService extends Service {
                 if (parts.length >= 4 && parts[0].equals(ip)
                         && parts[3].contains(":")
                         && !"00:00:00:00:00:00".equals(parts[3])) {
-                    return parts[3];
+                    return parts[3].toUpperCase();
                 }
             }
         } catch (Exception ignored) {
