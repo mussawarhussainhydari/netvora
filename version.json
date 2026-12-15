@@ -6,5 +6,5 @@
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.6/Netvora.apk",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.6/Netvora.exe",
-  "notes": "Fixed Device Management online list staying 0/0 (scan results now populate the table), auto-detect DHCP network/range, one Scan button, brand tabs (All/Hikvision/Dahua/UNV/ZK/Other), SADP/ONVIF merged into table with real model from serial, live search by IP/MAC/serial/model."
+  "notes": "Fixed Device Management online list staying 0/0: scan results populate a sortable/searchable table with brand tabs (All/Hikvision/Dahua/UNV/ZK/Other), DHCP network auto-detection with one Scan button, SADP/ONVIF merged with real model from serial. Site Vault parser fixes: device-type parentheticals inherit previous site, Excel header/section rows skipped, IP validation, preview columns. Delete wrong vault entries and re-import after updating."
 }
