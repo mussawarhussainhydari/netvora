@@ -1,9 +1,1 @@
-{
-  "name": "Netvora",
-  "version": "1.5.12.3",
-  "versionCode 265,
-  "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.exe",
-  "notes": "v1.5.12.3 navigation fix: Home tiles and sidebar open again (ExtraFeatures JS escape bug fixed and isolated in its own script block). Site Vault encrypted site backup, Batch IP Plan, Site Memory and Device Reset included."
-}
+{"name":"Netvora","version":"1.5.12.3","version_code":265,"versionCode":265,"download_url":"https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py","apk_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.apk","exe_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.3/Netvora.exe","notes":"v1.5.12.3 laptop sidebar UI: each section opens only its own content, scan tools inside scanner, device cards upfront with Save/Saved, real model from serial, search and free IPs."}
