@@ -33,13 +33,16 @@ jobs:
           name: Netvora-exe
           path: dist/Netvora.exe
 
-      - name: Publish EXE to v2.6.0 release
+      - name: Publish EXE to release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release view v2.6.0 *> $null
+          $version = (Get-Content version.json | ConvertFrom-Json).version
+          $tag = "v$version"
+          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v2.6.1 fixes: removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count consistent on load."
+          gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v2.6.0 --title "Netvora v2.6.0" --notes "Netvora v2.6.0"
+            gh release create $tag --title "Netvora $tag" --notes $notes
           }
-          gh release upload v2.6.0 dist/Netvora.exe --clobber
+          gh release upload $tag dist/Netvora.exe --clobber
