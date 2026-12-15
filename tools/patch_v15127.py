@@ -157,9 +157,9 @@ def patch_vault():
       '</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">','import input')
     # remove Manual / Share / Common sections from template
     for a,b in [
-      (r"'<div class=\"nv-card\"><h2>Common Username / Password</h2>'.*?applyCommon.*?'</div>' \+",''),
-      (r"'<div class=\"nv-card\"><h2>Colleague Ko Share File Bhejein</h2>'.*?createShareFile.*?'</div>' \+",''),
-      (r"'<div class=\"nv-card\"><h2>Manual Entry Add</h2>'.*?addManual.*?'</div>' \+",''),
+      (r"'<div class=\"nv-card\"><h2>Common Username / Password</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
+      (r"'<div class=\"nv-card\"><h2>Colleague Ko Share File Bhejein</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
+      (r"'<div class=\"nv-card\"><h2>Manual Entry Add</h2>'.*?.*?(?='<div class=\"nv-card\">)",''),
     ]:
         t=sub(t,a,b,'remove section '+a[:40],flags=re.S)
     t=sub(t,r"'<div class=\"nv-card\"><h2>Share File Kholain</h2>'.*?(?=\nfunction renderVault)","'';\n",'remove share open',flags=re.S)
