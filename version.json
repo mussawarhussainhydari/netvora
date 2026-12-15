@@ -1,9 +1,9 @@
 {
   "name": "Netvora",
-  "version": "2.6.0",
-  "version_code": 260,
+  "version": "2.6.1",
+  "version_code": 261,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.0/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.0/Netvora.exe",
-  "notes": "v2.6.0: Fixed duplicate Saved Devices, improved device identification (router/camera/mobile/laptop/ZK) with MAC and vendor guess, added NVR Camera Passwords page. Permanent Android signing so updates install over previous version."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v2.6.1/Netvora.exe",
+  "notes": "v2.6.1: Removed duplicate Saved Devices home tile, added NVR Camera Passwords home tile, fixed page titles, Device Reset now requires brand/IP/model/serial and auto-fills from saved/scanned devices, home Devices count is consistent on load."
 }
