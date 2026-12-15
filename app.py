@@ -13,11 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.4"
+VERSION = "1.5.12.5"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
-# v1.5.12.4 internal versionCode 266
-VERSION_CODE = 266
+# v1.5.12.5 internal versionCode 267
+VERSION_CODE = 267
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan
@@ -198,7 +198,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.4</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><h1>Netvora</h1><div>Version 1.5.12.5</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -211,7 +211,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.4</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.5</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -306,7 +306,7 @@ calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (20% spare ke saath <b>${s
 `PoE total: <b>${poe} W</b> - switch is se zyada watts wala lein`}
 checkUpdate();</script><script>/*netvora-extra-marker*/
 </script><script>/*SITE_VAULT_START*/
-/* Netvora Site Vault v1.5.12.3
+/* Netvora Site Vault v1.5.12.5
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -416,7 +416,14 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     if (/router|gateway|ont|modem|wi-?fi|ssid/.test(t)) return 'Router/Wi-Fi';
     if (/switch/.test(t)) return 'Switch';
     if (/\bzk\b|zkteco|attendance|access control/.test(t)) return 'ZK Device';
-    if (/camera|ipc|\bcam\b|hikvision|dahua|unv|uniview|imou|ezviz/.test(t)) return 'Camera';
+    if (/\bvms\b/.test(t)) return "VMS";
+  if (/\bacs\b|access control/.test(t)) return "ACS";
+  if (/\banpr\b/.test(t)) return "ANPR";
+  if (/ezstation/.test(t)) return "EzStation";
+  if (/ivms/.test(t)) return "iVMS";
+  if (/\bpc\b|computer/.test(t)) return "PC";
+  if (/server/.test(t)) return "Server";
+  if (/camera|ipc|\bcam\b|hikvision|dahua|unv|uniview|imou|ezviz/.test(t)) return 'Camera';
     return '';
   }
 
@@ -523,7 +530,354 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     }
     return messages;
   }
-  function parseBlock(lines, context) {
+    var DEVICE_WORDS = "NVR|DVR|XVR|HVR|VMS|ACS|ANPR|EZSTATION|IVMS|CAMERA|CAM|CCTV|PC|SERVER|ROUTER|SWITCH|FIREWALL|BIOMETRIC|ATTENDANCE|ACCESS\\s+CONTROL|INTERCOM|ALARM|RECORDER|WIFI|UPS|PRINTER|GATE";
+  var IP_SRC = "\\d{1,3}(?:\\.\\d{1,3}){3}";
+  function canonicalDevice(raw) {
+    var d = cleanValue(raw).toUpperCase().replace(/\s+/g, " ");
+    if (d === "ROUTER/WI-FI" || d === "ROUTER/WIFI") return "Router/Wi-Fi";
+    if (d === "ROUTER") return "Router/Wi-Fi";
+    if (d === "SWITCH") return "Switch / Network";
+    if (d === "GATE") return "Gate / Barrier";
+    if (d.indexOf("/") >= 0) return d.split("/").map(function (part) { return canonicalDevice(part); }).join("/");
+    if (d === "CAMERA" || d === "CAM") return "Camera";
+    if (d === "WIFI" || d === "WI-FI") return "Wi-Fi";
+    if (d === "EZSTATION") return "EzStation";
+    if (d === "IVMS") return "iVMS";
+    if (d === "ACCESS CONTROL") return "ACS";
+    if (/^(NVR|DVR|XVR|HVR|VMS|ACS|ANPR|CCTV|UPS|PC)$/.test(d)) return d;
+    return d.charAt(0) + d.slice(1).toLowerCase();
+  }
+  function splitPasswords(value) {
+    var out = [];
+    String(value == null ? "" : value).split(/[\u2022\u00b7|]/).forEach(function (part) {
+      part.split(/\s*\/\s*/).forEach(function (piece) {
+        piece.split(/\s*[,;]\s*/).forEach(function (token) {
+          var p = cleanValue(token).replace(/^["\u0027\(\[]+/, "").replace(/["\u0027\)\].,;:]+$/, "");
+          if (p && !/^(uname|username|pwd|password|ip|gateway|subnet)$/i.test(p) && out.indexOf(p) < 0) out.push(p);
+        });
+      });
+    });
+    return out;
+  }
+  function addPasswords(entry, values) {
+    if (!entry.passwords) entry.passwords = entry.password ? splitPasswords(entry.password) : [];
+    (values || []).forEach(function (p) { if (p && entry.passwords.indexOf(p) < 0) entry.passwords.push(p); });
+    entry.password = entry.passwords.join(" / ");
+  }
+  function addNote(entry, note) {
+    var n = cleanValue(note);
+    if (!n || n === entry.site) return;
+    var lines = entry.notes ? entry.notes.split("\n") : [];
+    if (lines.indexOf(n) < 0) lines.push(n);
+    entry.notes = lines.join("\n");
+  }
+  function setDevice(entry, deviceType, deviceName) {
+    if (!deviceType && !deviceName) return;
+    var type = deviceType ? canonicalDevice(deviceType) : "";
+    var name = cleanValue(deviceName) || type;
+    if (!entry.deviceType) { entry.deviceType = type || name; entry.deviceName = name; return; }
+    var types = entry.deviceType.split(" / ");
+    if (type && types.indexOf(type) < 0) entry.deviceType += " / " + type;
+    if (name && entry.deviceName.split(" / ").indexOf(name) < 0) {
+      entry.deviceName = entry.deviceName && entry.deviceName !== type ? entry.deviceName + " / " + name : name;
+    }
+  }
+  function cleanSiteCandidate(raw) {
+    var s = cleanValue(raw).replace(/^[\u2022\u00b7\-*#>|\s]+/, "").replace(/^\d{1,4}[.)]\s+/, "");
+    s = s.replace(/^(site(?:\s+name)?|branch(?:\s+name)?)\s*[:\-\u2013\u2014]\s*/i, "");
+    s = s.replace(/[\s:\-\u2013\u2014,;|]+$/, "").trim();
+    if (!s || s.length < 2 || !/[A-Za-z]/.test(s)) return "";
+    if (/^(uname|username|user|pwd|password|pass|ip|gateway|subnet|mask|dns|idf|mdf|note|notes|remark|device|location|address)\b/i.test(s)) return "";
+    if (new RegExp("^" + IP_SRC + "$").test(s)) return "";
+    return s;
+  }
+  function extractCandidateInfo(raw) {
+    var text = cleanValue(raw), notes = [], location = "";
+    text = text.replace(/\b(gateway|gw|subnet(?:\s*mask)?|mask|dns)\s*(?:[:=]|[-\u2013\u2014])?\s*(\d{1,3}(?:\.\d{1,3}){3}(?:\s*\/\s*\d{1,2})?|\/\d{1,2})/gi, function (m, label, value) {
+      notes.push(cleanValue(label) + ": " + cleanValue(value).replace(/\s+/g, "")); return " ";
+    });
+    text = text.replace(/\b(idf|mdf)(?:\s+location)?\s*(?:[:=]|[-\u2013\u2014])?\s*((?:\d+(?:st|nd|rd|th)?\s+(?:floor|level)|ground\s+floor|basement|mezzanine|(?:room|block|building|wing|rack|cabinet|gate|entrance|floor|level)\s+\S+|[A-Za-z]+\s+(?:building|block|wing|floor))(?:\s*[,\/]\s*(?:\d+(?:st|nd|rd|th)?\s+(?:floor|level)|(?:room|block|building|wing|rack|cabinet)\s+\S+))?)?/gi, function (m, label, value) {
+      location = cleanValue(label.toUpperCase() + " " + (value || "")); notes.push(location); return " ";
+    });
+    text = cleanValue(text).replace(/^[\u2022\u00b7\-*#>|\s]+/, "").replace(/[\s:\-\u2013\u2014,;|]+$/, "");
+    var deviceType = "", deviceName = "";
+    var tail = new RegExp("\\b(" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*(\\d{1,3}))?\\s*[:\\-\\u2013\\u2014]?\\s*$", "i").exec(text);
+    if (tail) {
+      deviceType = canonicalDevice(tail[1]);
+      deviceName = deviceType + (tail[2] ? " " + tail[2] : "");
+      text = cleanValue(text.slice(0, tail.index)).replace(/[\s:\-\u2013\u2014,;|]+$/, "");
+    } else {
+      var head = new RegExp("^(" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*(\\d{1,3}))?\\s*[:\\-\\u2013\\u2014]?\\s+(.+)$", "i").exec(text);
+      if (head && /^(NVR|DVR|XVR|HVR|VMS|ACS|ANPR|EZSTATION|IVMS|CAMERA|CAM|PC|SERVER|ROUTER)$/i.test(head[1]) && head[3].split(/\s+/).length <= 6) {
+        deviceType = canonicalDevice(head[1]);
+        deviceName = deviceType + (head[2] ? " " + head[2] : "");
+        text = cleanValue(head[3]);
+      }
+    }
+    var site = cleanSiteCandidate(text);
+    if (site && site.split(/\s+/).length > 8) {
+      notes.push(site);
+      site = cleanSiteCandidate(site.split(/\s+/).slice(-6).join(" ").replace(/^(and|the|at|in|on|for)\s+/i, ""));
+    }
+    return { site: site, deviceType: deviceType, deviceName: deviceName, notes: notes, location: location };
+  }
+  function analyzePrefix(prefix) {
+    var raw = String(prefix || "").replace(/\u00a0/g, " ");
+    var lines = raw.split(/\r?\n/).map(function (line) { return cleanValue(line); }).filter(function (line) { return line && !/^[\u2022\u00b7\-*#>|]+$/.test(line); });
+    var earlierNotes = [], candidate = "";
+    if (lines.length > 1) {
+      candidate = lines[lines.length - 1];
+      earlierNotes = lines.slice(0, -1);
+      var probe = extractCandidateInfo(candidate);
+      if (!probe.site && earlierNotes.length) {
+        var prevInfo = extractCandidateInfo(earlierNotes[earlierNotes.length - 1]);
+        if (prevInfo.site) {
+          candidate = earlierNotes.pop();
+          if (probe.deviceType) candidate += " " + probe.deviceName;
+          probe.notes.forEach(function (n) { earlierNotes.push(n); });
+        }
+      }
+    } else {
+      candidate = lines.length ? lines[0] : "";
+    }
+    var info = extractCandidateInfo(candidate);
+    info.earlierNotes = earlierNotes.map(function (line) { return cleanValue(line); }).filter(Boolean);
+    return info;
+  }
+  function collectAnchors(text) {
+    var anchors = [];
+    function add(type, regex, map) {
+      var m; regex.lastIndex = 0;
+      while ((m = regex.exec(text)) !== null) {
+        if (!m[0]) { regex.lastIndex++; continue; }
+        var a = map(m);
+        if (a) { a.type = type; a.start = m.index; a.end = a.endOverride || (m.index + m[0].length); anchors.push(a); }
+      }
+    }
+    var pwdVal = "[^\\s,;|]+(?:\\s*[\u2022\u00b7|]\\s*(?!(?:uname|username|pwd|password|ip|gateway|subnet|idf|mdf)\\b)[^\\s,;|]+|\\s*\\/\\s*(?!(?:uname|username|pwd|password|ip|gateway|subnet|idf|mdf)\\b)[^\\s,;|]+)*";
+    add("user", new RegExp("\\b(?:u\\s*name|user\\s*name|username|user\\s*id|login\\s*id|login|user)\\s*(?:[:=]|[-\u2013\u2014])\\s*([^\\s,;|]+)|\\b(?:uname|username|u\\s*name)\\s+([A-Za-z][A-Za-z0-9._@-]*)", "gi"), function (m) {
+      var v = cleanValue(m[1] || m[2]).replace(/[.)\]]+$/, "");
+      if (!v || /^(pwd|password|ip|gateway|subnet|idf|mdf)$/i.test(v)) return null;
+      var parts = v.split("/");
+      return { username: parts[0], passwords: splitPasswords(parts.slice(1).join("/")) };
+    });
+    add("devicePwd", new RegExp("\\b(" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*(\\d{1,3}))?\\s*(?:pwd|password|passwd|pass)(?:\\s*(?:[:=]|[-\u2013\u2014])\\s*|\\s+)(" + pwdVal + ")", "gi"), function (m) {
+      var pw = splitPasswords(m[3]);
+      if (!pw.length || /^(is|the|and)$/i.test(pw[0])) return null;
+      var type = canonicalDevice(m[1]);
+      return { deviceType: type, deviceName: type + (m[2] ? " " + m[2] : ""), passwords: pw };
+    });
+    add("deviceIpPass", new RegExp("\\b(" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*(\\d{1,3}))?\\s*(?:[-\u2013\u2014:]\\s*)?(?:ip\\s*(?:[:=]|[-\u2013\u2014])\\s*)?(" + IP_SRC + ")(?:\\s*[:\\/]\\s*\\d{1,5})?\\s*[-\u2013\u2014:]\\s*(" + pwdVal + ")", "gi"), function (m) {
+      var type = canonicalDevice(m[1]);
+      return { deviceType: type, deviceName: type + (m[2] ? " " + m[2] : ""), ip: m[3], passwords: splitPasswords(m[4]) };
+    });
+    add("deviceIp", new RegExp("\\b(" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*(\\d{1,3}))?(?:\\s*[-\u2013\u2014:]\\s*(?:ip\\s*(?:[:=]|[-\u2013\u2014])\\s*)?|\\s+ip\\s*(?:[:=]|[-\u2013\u2014])\\s*|\\s+)(" + IP_SRC + ")", "gi"), function (m) {
+      var type = canonicalDevice(m[1]);
+      return { deviceType: type, deviceName: type + (m[2] ? " " + m[2] : ""), ip: m[3] };
+    });
+    add("pwd", new RegExp("\\b(?:pwd|password|passwd|pass)\\s*(?:[:=]|[-\u2013\u2014])\\s*(" + pwdVal + ")|\\b(?:pwd|password)\\s+([^\\s,;|]+)", "gi"), function (m) {
+      var pw = splitPasswords(m[1] || m[2]);
+      if (!pw.length || /^(is|the|and)$/i.test(pw[0])) return null;
+      return { passwords: pw };
+    });
+    add("ip", new RegExp("\\b(?:ip(?:\\s*address)?|host(?:\\s*address)?)\\s*(?:[:=]|[-\u2013\u2014])\\s*(" + IP_SRC + ")", "gi"), function (m) { return { ip: m[1] }; });
+    add("note", new RegExp("\\b(gateway|gw|subnet\\s*mask|subnet|mask|dns(?:\\s*server)?)\\s*(?:[:=]|[-\u2013\u2014])?\\s*(" + IP_SRC + "(?:\\s*\\/\\s*\\d{1,2})?|\\/\\d{1,2})", "gi"), function (m) {
+      return { label: cleanValue(m[1]), value: cleanValue(m[2]).replace(/\s+/g, "") };
+    });
+    add("note", /\b(port)\s*(?:[:=]|[-\u2013\u2014])\s*(\d{1,5})/gi, function (m) { return { label: "Port", value: m[2] }; });
+    function noteValue(start) {
+      var rest = text.slice(start);
+      var line = rest.split("\n")[0];
+      if (!/\b(uname|username|pwd|password)\b/i.test(line)) return { value: cleanValue(line).replace(/[,;]+$/, ""), end: start + line.length };
+      var tokens = [], tm, tokenRe = /\S+/g;
+      while ((tm = tokenRe.exec(line)) !== null) tokens.push({ text: tm[0], index: tm.index });
+      var used = 0;
+      for (var i = 0; i < tokens.length && used < 8; i++) {
+        var tok = tokens[i].text.replace(/[,;]+$/, "");
+        if (/^(uname|username|pwd|password|ip|gateway|subnet|idf|mdf)$/i.test(tok)) break;
+        var next = i + 1 < tokens.length ? tokens[i + 1].text.replace(/[,;]+$/, "") : "";
+        var locWord = /^(floor|level|room|block|building|wing|rack|cabinet|gate|entrance|basement|mezzanine|ground|street|road|avenue|near|opposite|beside|and|the|at|in|on|\d+(st|nd|rd|th)?|[A-Za-z]|\d+)$/i.test(tok);
+        var nextLoc = /^(floor|level|room|block|building|wing|rack|cabinet|gate|entrance|street|road|avenue)$/i.test(next);
+        if (used >= 2 && /^[A-Z]/.test(tok) && !locWord && !nextLoc) break;
+        if (used >= 1 && !locWord && !nextLoc && !/^[a-z]/.test(tok) && !/^\d/.test(tok)) break;
+        used++;
+      }
+      if (!used) used = Math.min(1, tokens.length);
+      var endTok = tokens[used - 1];
+      return { value: cleanValue(line.slice(0, endTok.index + endTok.text.length)).replace(/[,;]+$/, ""), end: start + endTok.index + endTok.text.length };
+    }
+    add("note", /\b(idf|mdf|location|note|notes|remark|remarks|address)\s*(?:[:=]|[-\u2013\u2014])\s*/gi, function (m) {
+      var nv = noteValue(m.index + m[0].length);
+      if (!nv.value) return null;
+      return { label: cleanValue(m[1]), value: nv.value, endOverride: nv.end };
+    });
+    add("siteLabel", /\b(site(?:\s*name)?|branch(?:\s*name)?)\s*(?:[:=]|[-\u2013\u2014])\s*/gi, function () { return {}; });
+    add("deviceLabel", new RegExp("\\b(device(?:\\s*type|\\s*name)?|type)\\s*(?:[:=]|[-\u2013\u2014])\\s*((?:" + DEVICE_WORDS + ")(?:\\s*[-#]?\\s*\\d{1,3})?(?:\\s*\\/\\s*[A-Za-z][A-Za-z0-9-]*)?|[A-Za-z][A-Za-z0-9-]*(?:\\s+[A-Za-z][A-Za-z0-9-]*){0,2})", "gi"), function (m) {
+      var info = extractCandidateInfo(m[2]);
+      if (m[2].indexOf("/") >= 0) return { deviceType: canonicalDevice(m[2]), deviceName: cleanValue(m[2]) }; return { deviceType: info.deviceType || cleanValue(m[2]), deviceName: info.deviceName || cleanValue(m[2]) };
+    });
+    add("bareIp", new RegExp("\\b(" + IP_SRC + ")\\b", "g"), function (m) {
+      var ok = m[1].split(".").every(function (o) { return Number(o) <= 255; });
+      return ok ? { ip: m[1] } : null;
+    });
+    var priority = { deviceIpPass: 1, devicePwd: 2, user: 3, note: 4, ip: 5, deviceIp: 6, pwd: 7, deviceLabel: 8, siteLabel: 9, bareIp: 10 };
+    anchors.sort(function (a, b) { return a.start - b.start || priority[a.type] - priority[b.type] || (b.end - b.start) - (a.end - a.start); });
+    var kept = [], lastEnd = -1;
+    anchors.forEach(function (a) { if (a.start >= lastEnd) { kept.push(a); lastEnd = a.end; } });
+    return kept;
+  }
+  function parseConcatenated(text, context) {
+    var anchors = collectAnchors(text);
+    var strong = anchors.filter(function (a) { return a.type === "user" || a.type === "devicePwd" || a.type === "deviceIpPass"; });
+    if (!strong.length) return null;
+    var entries = [], current = null, lastEnd = 0;
+    var pendingSite = "", pendingDevice = null, pendingNotes = [], pendingLocation = "";
+    function newEntry(site, info) {
+      var entry = { site: site || pendingSite || (current ? current.site : (context && context.site ? context.site : "")), location: pendingLocation || (context && context.location ? context.location : ""), deviceType: "", deviceName: "", ip: "", username: "", password: "", passwords: [], notes: "" };
+      entries.push(entry); current = entry;
+      if (pendingDevice) setDevice(entry, pendingDevice.deviceType, pendingDevice.deviceName);
+      if (info) { setDevice(entry, info.deviceType, info.deviceName); (info.notes || []).forEach(function (n) { addNote(entry, n); }); if (info.location && !entry.location) entry.location = info.location; }
+      pendingNotes.forEach(function (n) { addNote(entry, n); });
+      pendingSite = ""; pendingDevice = null; pendingNotes = []; pendingLocation = "";
+      return entry;
+    }
+    function attachEarlier(info, entry) {
+      (info.earlierNotes || []).forEach(function (line) {
+        var lineInfo = extractCandidateInfo(line);
+        if (lineInfo.notes.length && !lineInfo.site) lineInfo.notes.forEach(function (n) { addNote(entry, n); });
+        else addNote(entry, line);
+        if (lineInfo.location && !entry.location) entry.location = lineInfo.location;
+      });
+    }
+    anchors.forEach(function (anchor) {
+      var prefix = text.slice(lastEnd, anchor.start);
+      var slash = /^\s*\/\s*(\S+)\s*/.exec(prefix);
+      if (slash && current && !current.password && anchor.type !== "user") {
+        addPasswords(current, splitPasswords(slash[1]));
+        prefix = prefix.slice(slash[0].length);
+      }
+      var info = analyzePrefix(prefix);
+      var siteCandidate = info.site || "";
+      if (anchor.type === "siteLabel") {
+        if (current) attachEarlier(info, current);
+        if (siteCandidate) pendingNotes.push(siteCandidate);
+      } else if (anchor.type === "note") {
+        var noteText = anchor.label + ": " + anchor.value;
+        var isLocation = /^(idf|mdf|location)$/i.test(anchor.label);
+        if (siteCandidate && (!current || siteCandidate.toLowerCase() !== current.site.toLowerCase())) {
+          pendingSite = siteCandidate;
+          if (info.deviceType) pendingDevice = info;
+          pendingNotes.push(noteText);
+          if (isLocation) pendingLocation = anchor.label.toUpperCase() === "LOCATION" ? anchor.value : anchor.label.toUpperCase() + " " + anchor.value;
+          if (current) attachEarlier(info, current);
+        } else if (current) {
+          attachEarlier(info, current);
+          addNote(current, noteText);
+          if (isLocation && !current.location) current.location = /^(idf|mdf)$/i.test(anchor.label) ? anchor.label.toUpperCase() + " " + anchor.value : anchor.value;
+        } else {
+          pendingNotes.push(noteText);
+          if (isLocation) pendingLocation = /^(idf|mdf)$/i.test(anchor.label) ? anchor.label.toUpperCase() + " " + anchor.value : anchor.value;
+        }
+      } else if (anchor.type === "deviceLabel") {
+        if (siteCandidate) pendingSite = siteCandidate;
+        if (current && !current.username && !current.password && !siteCandidate) setDevice(current, anchor.deviceType, anchor.deviceName);
+        else pendingDevice = anchor;
+        if (current) attachEarlier(info, current);
+      } else if (anchor.type === "user") {
+        var entry;
+        if (current && !current.username && !siteCandidate && !pendingSite) {
+          entry = current;
+          attachEarlier(info, entry);
+          setDevice(entry, info.deviceType, info.deviceName);
+          (info.notes || []).forEach(function (n) { addNote(entry, n); });
+          if (info.location && !entry.location) entry.location = info.location;
+        } else {
+          var previous = current;
+          entry = newEntry(siteCandidate, info);
+          if (previous && info.earlierNotes.length) attachEarlier(info, previous);
+          else attachEarlier(info, entry);
+        }
+        entry.username = anchor.username;
+        if (anchor.passwords && anchor.passwords.length) addPasswords(entry, anchor.passwords);
+      } else if (anchor.type === "devicePwd" || anchor.type === "pwd") {
+        var target;
+        if (siteCandidate || !current || pendingSite) {
+          var prev2 = current;
+          target = newEntry(siteCandidate, info);
+          if (prev2 && info.earlierNotes.length) attachEarlier(info, prev2); else attachEarlier(info, target);
+        } else {
+          target = current;
+          attachEarlier(info, target);
+          setDevice(target, info.deviceType, info.deviceName);
+          (info.notes || []).forEach(function (n) { addNote(target, n); });
+          if (info.location && !target.location) target.location = info.location;
+        }
+        if (anchor.type === "devicePwd") {
+          var hadPassword = !!target.password;
+          setDevice(target, anchor.deviceType, anchor.deviceName);
+          addPasswords(target, anchor.passwords);
+          if (hadPassword) addNote(target, anchor.deviceName + " password: " + anchor.passwords.join(" / "));
+        } else {
+          addPasswords(target, anchor.passwords);
+        }
+      } else if (anchor.type === "deviceIpPass" || anchor.type === "deviceIp") {
+        var target2;
+        var attach = current && !siteCandidate && !pendingSite && !current.ip && (anchor.type === "deviceIp" || !current.password);
+        if (attach) {
+          target2 = current;
+          attachEarlier(info, target2);
+          (info.notes || []).forEach(function (n) { addNote(target2, n); });
+        } else {
+          var prev3 = current;
+          target2 = newEntry(siteCandidate, info);
+          if (prev3 && info.earlierNotes.length) attachEarlier(info, prev3); else attachEarlier(info, target2);
+        }
+        setDevice(target2, anchor.deviceType, anchor.deviceName);
+        if (anchor.ip) target2.ip = anchor.ip;
+        if (anchor.passwords) addPasswords(target2, anchor.passwords);
+      } else if (anchor.type === "ip" || anchor.type === "bareIp") {
+        if (siteCandidate && (!current || current.ip || siteCandidate.toLowerCase() !== current.site.toLowerCase())) {
+          var prev4 = current;
+          var ipEntry = newEntry(siteCandidate, info);
+          if (prev4 && info.earlierNotes.length) attachEarlier(info, prev4); else attachEarlier(info, ipEntry);
+          ipEntry.ip = anchor.ip;
+        } else if (!current) {
+          var firstIp = newEntry(siteCandidate, info);
+          attachEarlier(info, firstIp);
+          firstIp.ip = anchor.ip;
+        } else {
+          attachEarlier(info, current);
+          setDevice(current, info.deviceType, info.deviceName);
+          (info.notes || []).forEach(function (n) { addNote(current, n); });
+          if (!current.ip) current.ip = anchor.ip;
+          else if (current.ip !== anchor.ip) addNote(current, "Additional IP: " + anchor.ip);
+        }
+      }
+      lastEnd = anchor.end;
+    });
+    var trailing = text.slice(lastEnd);
+    var trailSlash = /^\s*\/\s*(\S+)\s*/.exec(trailing);
+    if (trailSlash && current && !current.password) { addPasswords(current, splitPasswords(trailSlash[1])); trailing = trailing.slice(trailSlash[0].length); }
+    if (current && cleanValue(trailing)) {
+      var trailInfo = analyzePrefix(trailing);
+      attachEarlier(trailInfo, current);
+      (trailInfo.notes || []).forEach(function (n) { addNote(current, n); });
+      if (trailInfo.location && !current.location) current.location = trailInfo.location;
+      if (trailInfo.site && trailInfo.site.toLowerCase() !== current.site.toLowerCase()) addNote(current, trailInfo.site);
+      if (trailInfo.deviceType) setDevice(current, trailInfo.deviceType, trailInfo.deviceName);
+    }
+    var result = entries.filter(function (e) { return e.username || e.password || e.ip; });
+    result.forEach(function (e) {
+      if (!e.site) e.site = "Imported Site";
+      if (!e.deviceType && e.deviceName) e.deviceType = inferDeviceType(e.deviceName);
+      if (!e.passwords) e.passwords = splitPasswords(e.password);
+      e.password = e.passwords.join(" / ");
+    });
+    return result.length ? result : null;
+  }
+function parseBlock(lines, context) {
+  var concatEntries = parseConcatenated(lines.join("\n"), context || {});
+  if (concatEntries && concatEntries.length) { if (context) { context.site = concatEntries[concatEntries.length - 1].site; context.location = concatEntries[concatEntries.length - 1].location || context.location || ""; } return concatEntries; }
     var entries = [];
     var entry = { site: context.site || '', location: context.location || '', deviceType: '', deviceName: '', ip: '', username: '', password: '', notes: '' };
     var heading = '';
@@ -660,7 +1014,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  async function extractZipText(buf) {
+  async function unzipEntries(buf) {
     if (!isZipBuffer(buf)) throw new Error("Ye ZIP file nahi lagti.");
     var view = new DataView(buf); var bytes = new Uint8Array(buf);
     var eocd = -1;
@@ -684,7 +1038,22 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
       entries.push({ name: name, method: method, compSize: compSize, size: size, localOffset: localOffset });
       offset += 46 + nameLen + extraLen + commentLen;
     }
-    var texts = entries.filter(function (e) { return /\.(txt|csv)$/i.test(e.name) && e.name.indexOf("__MACOSX") !== 0; });
+    for (var ei = 0; ei < entries.length; ei++) entries[ei].data = await readZipEntry(bytes, view, entries[ei]);
+  return entries;
+}
+async function readZipEntry(bytes, view, e) {
+  if (e.size > 20971520) throw new Error("Chat file bohat bari hai (20 MB se zyada).");
+  var lo = e.localOffset;
+  if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("ZIP file kharab hai.");
+  var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);
+  var data = bytes.slice(start, start + e.compSize);
+  var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);
+  if (!raw) throw new Error("ZIP compression type support nahi: " + e.method);
+  return raw;
+}
+async function extractZipText(buf) {
+  var entries = await unzipEntries(buf);
+  var texts = entries.filter(function (e) { return /\.(txt|csv)$/i.test(e.name) && e.name.indexOf("__MACOSX") !== 0; });
     if (!texts.length) throw new Error("ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.");
     texts.sort(function (a, b) {
       var score = function (e) { return /_chat\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\.txt$/i.test(e.name) ? 1 : 2); };
@@ -692,22 +1061,164 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     });
     var chosen = texts[0].name.toLowerCase().indexOf("_chat") >= 0 || texts.length === 1 ? [texts[0]] : texts;
     var parts = [];
-    for (var c = 0; c < chosen.length; c++) {
-      var e = chosen[c];
-      if (e.size > 20971520) throw new Error("Chat file bohat bari hai (20 MB se zyada).");
-      var lo = e.localOffset;
-      if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("ZIP file kharab hai.");
-      var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);
-      var data = bytes.slice(start, start + e.compSize);
-      var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);
-      if (!raw) throw new Error("ZIP compression type support nahi: " + e.method);
-      parts.push(decodeUtf8(raw));
-    }
-    return parts.join(String.fromCharCode(10));
+    for (var c = 0; c < chosen.length; c++) parts.push(decodeUtf8(chosen[c].data));
+  return parts.join(String.fromCharCode(10));
   }
-  var api = {
+  function decodeXmlEntities(s) {
+  return String(s || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "\u0027").replace(/&#x([0-9a-fA-F]+);/g, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(parseInt(d, 10)); }).replace(/&amp;/g, "&");
+}
+function xmlAttr(tag, name) {
+  var escaped = name.replace(/:/g, "\\:");
+  var m = new RegExp(escaped + "\\s*=\\s*\"([^\"]*)\"").exec(tag) || new RegExp(escaped + "\\s*=\\s*\\u0027([^\\u0027]*)\\u0027").exec(tag);
+  return m ? decodeXmlEntities(m[1]) : "";
+}
+function parseSharedStrings(xml) {
+  var out = [];
+  if (!xml) return out;
+  var re = /<si\b[^>]*>([\s\S]*?)<\/si>/g, m;
+  while ((m = re.exec(xml)) !== null) {
+    var parts = [], tre = /<t\b[^>]*>([\s\S]*?)<\/t>/g, t;
+    while ((t = tre.exec(m[1])) !== null) parts.push(decodeXmlEntities(t[1]));
+    out.push(parts.join(""));
+  }
+  return out;
+}
+function columnIndex(ref) {
+  var letters = /^[A-Z]+/i.exec(ref || "");
+  if (!letters) return -1;
+  var n = 0, s = letters[0].toUpperCase();
+  for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+  return n - 1;
+}
+function parseSheetRows(xml, shared) {
+  var rows = [];
+  var rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/g, rm;
+  while ((rm = rowRe.exec(xml || "")) !== null) {
+    var row = [], cellRe = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, cm;
+    while ((cm = cellRe.exec(rm[1])) !== null) {
+      var attrs = cm[1], inner = cm[2] || "";
+      var idx = columnIndex(xmlAttr(attrs, "r"));
+      if (idx < 0) idx = row.length;
+      var type = xmlAttr(attrs, "t"), value = "";
+      if (type === "inlineStr" || /<is\b/.test(inner)) {
+        var parts = [], tre = /<t\b[^>]*>([\s\S]*?)<\/t>/g, t;
+        while ((t = tre.exec(inner)) !== null) parts.push(decodeXmlEntities(t[1]));
+        value = parts.join("");
+      } else {
+        var vm = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(inner);
+        if (vm) value = decodeXmlEntities(vm[1]);
+        if (type === "s") value = shared[parseInt(value, 10)] || "";
+        else if (type === "b") value = value === "1" ? "TRUE" : "FALSE";
+        else if (/^\d+\.0+$/.test(value)) value = value.replace(/\.0+$/, "");
+      }
+      row[idx] = String(value == null ? "" : value).trim();
+    }
+    if (row.some(function (c) { return cleanValue(c); })) rows.push(row);
+  }
+  return rows;
+}
+function headerField(cell) {
+  var h = cleanValue(cell).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  var map = { "site": "site", "site name": "site", "branch": "site", "branch name": "site", "project": "site", "project name": "site", "device": "deviceType", "device type": "deviceType", "type": "deviceType", "device category": "deviceType", "device name": "deviceName", "device label": "deviceName", "label": "deviceName", "username": "username", "user name": "username", "uname": "username", "user": "username", "user id": "username", "login": "username", "login id": "username", "password": "password", "pass": "password", "pwd": "password", "passcode": "password", "pin": "password", "ip": "ip", "ip address": "ip", "host": "ip", "host address": "ip", "location": "location", "area": "location", "zone": "location", "notes": "notes", "note": "notes", "remark": "notes", "remarks": "notes", "comment": "notes", "comments": "notes", "gateway": "gateway", "subnet": "subnet", "subnet mask": "subnet", "port": "port", "address": "address", "name": "name" };
+  return map[h] || "";
+}
+function rowsToEntries(rows, sheetName) {
+  if (!rows || !rows.length) return [];
+  var headerIndex = -1, mapping = [];
+  for (var r = 0; r < Math.min(rows.length, 5); r++) {
+    var fields = rows[r].map(headerField);
+    var known = fields.filter(Boolean).length;
+    if (known >= 2 && (fields.indexOf("password") >= 0 || fields.indexOf("username") >= 0 || fields.indexOf("ip") >= 0)) { headerIndex = r; mapping = fields; break; }
+  }
+  var start = 0;
+  if (headerIndex >= 0) {
+    start = headerIndex + 1;
+    if (mapping.indexOf("site") < 0 && mapping.indexOf("name") >= 0) mapping[mapping.indexOf("name")] = "site";
+  } else {
+    var width = Math.max.apply(null, rows.map(function (row) { return row.length; }));
+    mapping = width >= 5 ? ["site", "deviceType", "username", "password", "ip", "notes"] : (width === 4 ? ["site", "username", "password", "ip"] : ["site", "username", "password"]);
+  }
+  var lastSite = sheetName && !/^sheet\d*$/i.test(sheetName) && mapping.indexOf("site") < 0 ? cleanValue(sheetName) : "";
+  var entries = [];
+  for (var i = start; i < rows.length; i++) {
+    var fields2 = {}, notes = [];
+    rows[i].forEach(function (cell, col) {
+      var field = mapping[col], value = cleanValue(cell);
+      if (!field || !value) return;
+      if (field === "gateway" || field === "subnet" || field === "port") notes.push(field.charAt(0).toUpperCase() + field.slice(1) + ": " + value);
+      else if (field === "notes") notes.push(value);
+      else if (field === "address") { if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(value)) fields2.ip = value; else fields2.location = value; }
+      else if (field === "password" && fields2.password) fields2.password += " / " + value;
+      else if (!fields2[field]) fields2[field] = value;
+    });
+    if (fields2.site) lastSite = fields2.site;
+    var site = fields2.site || lastSite;
+    if (!site && !fields2.username && !fields2.password && !fields2.ip) continue;
+    if (!fields2.username && !fields2.password && !fields2.ip) continue;
+    var deviceInfo = fields2.deviceType ? extractCandidateInfo(fields2.deviceType) : null;
+    var deviceType = deviceInfo && deviceInfo.deviceType ? deviceInfo.deviceType : (fields2.deviceType ? canonicalDevice(fields2.deviceType) : "");
+    if (fields2.deviceType && fields2.deviceType.indexOf("/") >= 0) deviceType = canonicalDevice(fields2.deviceType);
+    var entry = { site: site || "Imported Site", location: fields2.location || "", deviceType: deviceType, deviceName: fields2.deviceName || (deviceInfo && deviceInfo.deviceName) || deviceType, ip: fields2.ip || "", username: fields2.username || "", password: "", passwords: splitPasswords(fields2.password || ""), notes: notes.join("\n") };
+    entry.password = entry.passwords.join(" / ");
+    if (!entry.deviceType) entry.deviceType = inferDeviceType(entry.deviceName);
+    entries.push(entry);
+  }
+  return entries;
+}
+async function parseXlsx(buf) {
+  var zipEntries = await unzipEntries(buf);
+  var byName = {};
+  zipEntries.forEach(function (e) { byName[e.name.toLowerCase()] = e; });
+  function textOf(name) { var e = byName[name.toLowerCase()]; return e ? decodeUtf8(e.data) : ""; }
+  var shared = parseSharedStrings(textOf("xl/sharedStrings.xml"));
+  var relMap = {}, relsXml = textOf("xl/_rels/workbook.xml.rels");
+  var relRe = /<Relationship\b[^>]*>/g, rel;
+  while ((rel = relRe.exec(relsXml)) !== null) relMap[xmlAttr(rel[0], "Id")] = xmlAttr(rel[0], "Target");
+  var sheets = [], workbookXml = textOf("xl/workbook.xml");
+  var sheetRe = /<sheet\b[^>]*>/g, sm;
+  while ((sm = sheetRe.exec(workbookXml)) !== null) {
+    var target = relMap[xmlAttr(sm[0], "r:id")] || relMap[xmlAttr(sm[0], "id")] || "";
+    if (!target) continue;
+    target = target.replace(/^\//, "").replace(/^xl\//, "");
+    if (target.indexOf("../") === 0) target = target.replace(/^(\.\.\/)+/, "");
+    sheets.push({ name: xmlAttr(sm[0], "name"), path: "xl/" + target });
+  }
+  if (!sheets.length) {
+    sheets = zipEntries.filter(function (e) { return /^xl\/worksheets\/[^\/]+\.xml$/i.test(e.name); }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (e) { return { name: "", path: e.name }; });
+  }
+  var all = [];
+  sheets.forEach(function (sheet) {
+    var xml = textOf(sheet.path);
+    if (xml) all = all.concat(rowsToEntries(parseSheetRows(xml, shared), sheet.name));
+  });
+  if (!all.length) throw new Error("Excel file me site entries nahi mile. Columns check karein: Site, Device, Username, Password, IP.");
+  all = dedupeEntries(all);
+  all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });
+  return all;
+}
+async function parseZipImport(buf) {
+  var zipEntries = await unzipEntries(buf);
+  var all = [];
+  for (var i = 0; i < zipEntries.length; i++) {
+    var e = zipEntries[i];
+    if (/\.xlsx$/i.test(e.name) || /\.xlsm$/i.test(e.name)) {
+      var data = e.data;
+      all = all.concat(await parseXlsx(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)));
+    }
+  }
+  var hasText = zipEntries.some(function (e) { return /\.(txt|csv)$/i.test(e.name) || /chat/i.test(e.name); });
+  if (hasText) {
+    var text = await extractZipText(buf);
+    if (cleanValue(text)) all = all.concat(parseImport(text, "chat.txt"));
+  }
+  if (!all.length) throw new Error("ZIP me site entries nahi mile. WhatsApp chat .txt, CSV ya Excel .xlsx file check karein.");
+  all = dedupeEntries(all);
+  all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });
+  return all;
+}
+var api = {
     encryptJson: encryptJson, decryptJson: decryptJson,
-    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, isZipBuffer: isZipBuffer,
+    parseText: parseText, parseCsv: parseCsv, parseImport: parseImport, stripWhatsAppHeader: stripWhatsAppHeader, extractZipText: extractZipText, parseXlsx: parseXlsx, parseZipImport: parseZipImport, parseConcatenated: parseConcatenated, rowsToEntries: rowsToEntries, isZipBuffer: isZipBuffer,
     dedupeEntries: dedupeEntries, entryKey: entryKey, validIp: validIp,
     ITERATIONS: ITERATIONS
   };
@@ -785,7 +1296,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     return {
       id: e.id || uid(), site: e.site || 'Unknown Site', location: e.location || '',
       deviceType: e.deviceType || '', deviceName: e.deviceName || '', ip: e.ip || '',
-      username: e.username || '', password: e.password || '', notes: e.notes || '',
+      username: e.username || '', password: (Array.isArray(e.passwords) && e.passwords.length ? e.passwords : splitPasswords(e.password || "")).join(" / "), passwords: Array.isArray(e.passwords) && e.passwords.length ? e.passwords.slice() : splitPasswords(e.password || ""), notes: e.notes || '',
       updatedAt: e.updatedAt || ''
     };
   }
@@ -823,55 +1334,132 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
       });
     }
   async function importFile(input) {
-    if (!input.files || !input.files[0]) return;
-    var file = input.files[0];
-    try {
-      var text = await readFile(file);
-      showPreview(parseImport(text, file.name), file.name);
-    } catch (e) { status(e.message, false); }
-    input.value = '';
-  }
-  function importPaste() {
+  if (!input.files || !input.files[0]) return;
+  var file = input.files[0];
+  try {
+    var buf = await readFileBuffer(file);
+    var entries;
+    if (/\.xlsx$/i.test(file.name) || /\.xlsm$/i.test(file.name)) entries = await parseXlsx(buf);
+    else if (isZipBuffer(buf)) entries = await parseZipImport(buf);
+    else entries = parseImport(decodeUtf8(new Uint8Array(buf)), file.name);
+    showPreview(entries, file.name);
+  } catch (e) { status(e.message, false); }
+  input.value = "";
+}
+function readFileBuffer(file) {
+  return new Promise(function (resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function () { resolve(reader.result); };
+    reader.onerror = function () { reject(new Error("File parh nahi sakti.")); };
+    reader.readAsArrayBuffer(file);
+  });
+}
+function importPaste() {
     var text = el('nvPaste').value;
     if (!text.trim()) { status('Pehle WhatsApp chat se copy kiya hua data paste karein.', false); return; }
     showPreview(parseImport(text, ''), 'pasted data');
   }
-  function showPreview(entries, source) {
-    state.preview = dedupeEntries(entries).map(normalizeEntry);
-    touchLockTimer();
-    renderPreview();
-    if (state.preview.length) {
-      status(source + ' se ' + state.preview.length + ' site entries mili. Check kar ke Save dabayein. Baaki chats save nahi hongi.', true);
-    } else {
-      status('Is data mein site password/IP wali entries nahi mili. WhatsApp chat export (.txt) ya sahi messages copy kar ke dobara try karein.', false);
-    }
-  }
-  function renderPreview() {
-    var box = el('nvPreview');
-    if (!box) return;
-    if (!state.preview.length) { box.innerHTML = ''; return; }
-    var html = '<h3>Import Preview (' + state.preview.length + ')</h3>' +
-      '<p class="nv-muted">Jo entry galat ho usay uncheck kar dein. Site ka naam yahin theek bhi kar sakte hain. Password yahan chhupa rahega.</p>';
-    state.preview.forEach(function (e, i) {
-      html += '<div class="nv-item"><label class="nv-check"><input type="checkbox" id="nvPrev' + i + '" checked> Save karein</label>' +
-        '<label>Site</label><input id="nvPrevSite' + i + '" value="' + esc(e.site) + '">' +
-        '<div class="nv-muted">' + esc(e.deviceType || 'Device') + (e.deviceName ? ' • ' + esc(e.deviceName) : '') +
-        (e.ip ? ' • IP ' + esc(e.ip) : '') + (e.username ? ' • User ' + esc(e.username) : '') +
-        (e.password ? ' • Password ••••••' : ' • Password nahi mila') +
-        (e.location ? ' • ' + esc(e.location) : '') + '</div></div>';
+  function showPreview(entries, sourceName) {
+  state.preview = entries || [];
+  state.previewSelected = {};
+  state.preview.forEach(function (e, i) { state.previewSelected[i] = true; });
+  state.previewSearch = "";
+  state.previewSource = sourceName || "";
+  renderPreview();
+  status(state.preview.length + " entries mili" + (sourceName ? " (" + sourceName + ")" : "") + ". Site names check kar ke save karein.", true);
+}
+function syncPreviewInputs() {
+  state.preview.forEach(function (e, i) {
+    var siteInput = el("nvPrevSite" + i);
+    if (siteInput && siteInput.value) e.site = siteInput.value.trim();
+    var check = el("nvPrev" + i);
+    if (check) state.previewSelected[i] = !!check.checked;
+  });
+}
+function previewVisibleIndexes() {
+  var q = cleanValue(state.previewSearch).toLowerCase();
+  var indexes = [];
+  state.preview.forEach(function (e, i) {
+    if (!q || [e.site, e.location, e.deviceType, e.deviceName, e.ip, e.username, e.notes].join(" ").toLowerCase().indexOf(q) >= 0) indexes.push(i);
+  });
+  return indexes;
+}
+function previewSelectedCount() {
+  return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;
+}
+function previewListHtml() {
+  var indexes = previewVisibleIndexes();
+  if (!indexes.length) return "<div class=\"nv-muted\">Search se koi entry match nahi hui.</div>";
+  var groups = [], bySite = {};
+  indexes.forEach(function (i) {
+    var site = state.preview[i].site || "Unknown Site";
+    var key = site.toLowerCase();
+    if (!bySite[key]) { bySite[key] = { site: site, indexes: [] }; groups.push(bySite[key]); }
+    bySite[key].indexes.push(i);
+  });
+  var totals = {};
+  state.preview.forEach(function (e) { var k = (e.site || "Unknown Site").toLowerCase(); totals[k] = (totals[k] || 0) + 1; });
+  var html = "";
+  groups.forEach(function (group) {
+    var total = totals[group.site.toLowerCase()] || group.indexes.length;
+    html += "<div class=\"nv-preview-group\"><b>" + esc(group.site) + "</b> <span class=\"nv-muted\">(" + group.indexes.length + (total !== group.indexes.length ? " of " + total : "") + (total === 1 ? " entry" : " entries") + ")</span></div>";
+    group.indexes.forEach(function (i) {
+      var e = state.preview[i];
+      html += "<div class=\"nv-item\"><label class=\"nv-check\"><input type=\"checkbox\" id=\"nvPrev" + i + "\"" + (state.previewSelected[i] ? " checked" : "") + " onchange=\"NetvoraVaultUI.previewToggle(" + i + ",this.checked)\"> Save karein</label>" +
+        "<label>Site</label><input id=\"nvPrevSite" + i + "\" value=\"" + esc(e.site) + "\" onchange=\"NetvoraVaultUI.previewSite(" + i + ",this.value)\">" +
+        "<div class=\"nv-muted\">" + esc(e.deviceType || "Device") + (e.deviceName ? " \u00b7 " + esc(e.deviceName) : "") +
+        (e.ip ? " \u00b7 IP " + esc(e.ip) : "") + (e.username ? " \u00b7 User " + esc(e.username) : "") +
+        (e.password ? " \u00b7 Password \u2022\u2022\u2022\u2022\u2022\u2022" : " \u00b7 Password nahi mila") +
+        (e.location ? " \u00b7 " + esc(e.location) : "") + "</div></div>";
     });
-    html += '<button class="nv-btn" onclick="NetvoraVaultUI.savePreview()">Selected Entries Save Karein</button>' +
-      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.clearPreview()">Preview Cancel</button>';
-    box.innerHTML = html;
-  }
-  async function savePreview() {
+  });
+  return html;
+}
+function renderPreview() {
+  var box = el("nvPreview");
+  if (!state.preview.length) { box.innerHTML = ""; return; }
+  var siteCount = {};
+  state.preview.forEach(function (e) { siteCount[(e.site || "Unknown Site").toLowerCase()] = true; });
+  box.innerHTML = "<h3>Import Preview (" + state.preview.length + " entries, " + Object.keys(siteCount).length + " sites)</h3>" +
+    "<div class=\"nv-muted\">Source: " + esc(state.previewSource || "Paste") + " \u00b7 <span id=\"nvPreviewCount\">" + previewSelectedCount() + " selected</span></div>" +
+    "<label>Search preview</label><input id=\"nvPreviewSearch\" placeholder=\"Site, device, IP ya username search karein\" value=\"" + esc(state.previewSearch) + "\" oninput=\"NetvoraVaultUI.previewSearch(this.value)\">" +
+    "<div class=\"nv-actions\"><button onclick=\"NetvoraVaultUI.previewSelectAll(true)\">Select all</button><button onclick=\"NetvoraVaultUI.previewSelectAll(false)\">Unselect all</button></div>" +
+    "<div id=\"nvPreviewList\">" + previewListHtml() + "</div>" +
+    "<div class=\"nv-actions\"><button class=\"nv-primary\" onclick=\"NetvoraVaultUI.savePreview()\">Selected entries save karein</button>" +
+    "<button onclick=\"NetvoraVaultUI.clearPreview()\">Cancel</button></div>";
+}
+function renderPreviewList() {
+  var list = el("nvPreviewList");
+  if (list) list.innerHTML = previewListHtml();
+  var count = el("nvPreviewCount");
+  if (count) count.textContent = previewSelectedCount() + " selected";
+}
+function previewSearch(value) {
+  syncPreviewInputs();
+  state.previewSearch = value || "";
+  renderPreviewList();
+}
+function previewSelectAll(selected) {
+  syncPreviewInputs();
+  previewVisibleIndexes().forEach(function (i) { state.previewSelected[i] = !!selected; });
+  renderPreviewList();
+}
+function previewToggle(index, checked) {
+  state.previewSelected[index] = !!checked;
+  var count = el("nvPreviewCount");
+  if (count) count.textContent = previewSelectedCount() + " selected";
+}
+function previewSite(index, value) {
+  if (state.preview[index]) state.preview[index].site = cleanValue(value) || state.preview[index].site;
+}
+async function savePreview() {
     var existing = {};
     state.entries.forEach(function (e) { existing[entryKey(e)] = 1; });
     var added = 0, skipped = 0;
-    state.preview.forEach(function (e, i) {
-      var check = el('nvPrev' + i);
-      if (!check || !check.checked) return;
-      e.site = (el('nvPrevSite' + i).value || e.site).trim() || 'Unknown Site';
+    syncPreviewInputs();
+  state.preview.forEach(function (e, i) {
+    if (!state.previewSelected[i]) return;
+    e.site = (e.site || "Unknown Site").trim() || "Unknown Site";
       if (existing[entryKey(e)]) { skipped++; return; }
       existing[entryKey(e)] = 1;
       e.updatedAt = new Date().toISOString();
@@ -1136,7 +1724,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
       '<p class="nv-muted">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +
       'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +
-      '<label>WhatsApp ZIP / chat .txt / CSV file</label><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,application/zip,application/x-zip-compressed,text/plain,text/csv" onchange="NetvoraVaultUI.importFile(this)">' +
+      '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm,application/zip,application/x-zip-compressed,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="NetvoraVaultUI.importFile(this)">' +
       '<label>Ya data paste karein</label><textarea id="nvPaste" placeholder="WhatsApp messages yahan paste karein"></textarea>' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Paste Data Se Entries Nikalein</button>' +
       '<div id="nvPreview"></div></div>' +
@@ -1196,7 +1784,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
     style.id = 'nvStyle';
     style.textContent =
       '.nv-card{border:1px solid rgba(120,150,180,.45);border-radius:16px;padding:16px;margin:14px 0}' +
-      '.nv-muted{opacity:.78;line-height:1.45}.nv-item{border:1px solid rgba(120,150,180,.4);border-radius:14px;padding:13px;margin:10px 0}' +
+      '.nv-muted{opacity:.78;line-height:1.45}.nv-item{border:1px solid rgba(120,150,180,.4);border-radius:14px;padding:13px;margin:10px 0}.nv-preview-group{margin:18px 0 4px;font-size:1.05em}' +
       '.nv-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}' +
       '.nv-row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.nv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}' +
       '.nv-btn{border:0;border-radius:12px;background:#0891b2;color:#fff;padding:13px 16px;font-size:15px;font-weight:700;margin-top:12px;cursor:pointer}' +
@@ -1257,8 +1845,8 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   window.NetvoraVaultUI = {
     setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault lock ho gaya.'); },
     deleteVault: deleteVault, changePin: changePin,
-    importFile: importFile, importPaste: importPaste, savePreview: savePreview,
-    clearPreview: function () { state.preview = []; renderPreview(); },
+    importFile: importFile, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,
+    clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = ""; state.previewSource = ""; renderPreview(); },
     renderEntries: renderEntries, renderShared: renderShared,
     toggleShow: function (key) { state.shown[key] = !state.shown[key]; renderEntries(); renderShared(); touchLockTimer(); },
     copyValue: function (key, field) {
