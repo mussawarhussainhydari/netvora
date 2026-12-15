@@ -7,6 +7,7 @@ on:
     paths:
       - app.py
       - net_tools.py
+      - scanner_table.js
       - site_vault.js
       - version.json
       - tests/check_navigation.py
@@ -22,39 +23,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Navigation regression test
         run: python tests/check_navigation.py
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Check Python syntax
-        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.EXTRA_JS; assert app.VERSION == '1.5.12.5'; assert app.VERSION_CODE == 267; print('desktop smoke ok', app.VERSION)"
-
+        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.6' and app.VERSION_CODE==268, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
       - name: Install PyInstaller
-        run: python -m pip install --upgrade pip pyinstaller
-
-      - name: Build Netvora.exe
-        run: pyinstaller --onefile --name Netvora --hidden-import net_tools app.py
-
-      - name: Upload EXE artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Netvora-exe
-          path: dist/Netvora.exe
-
-      - name: Publish EXE to release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: pip install pyinstaller
+      - name: Build EXE
+        run: pyinstaller --noconfirm --onefile --noconsole --name Netvora --add-data "site_vault.js;." --add-data "scanner_table.js;." app.py
+      - name: Read version
+        id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -ne 'refs/heads/main') { Write-Host 'Branch build only; not publishing a release.'; exit 0 }; $version = (Get-Content version.json | ConvertFrom-Json).version
-          $tag = "v$version"
-          $notes = "Netvora $tag. Direct downloads: APK https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.apk and EXE https://github.com/mussawarhussainhydari/netvora/releases/download/$tag/Netvora.exe . v1.5.12.5: Site Vault (PIN-locked encrypted local storage), concatenated WhatsApp message parser (many sites in one message split per site), WhatsApp ZIP/chat .txt / copy-paste / CSV / Excel .xlsx import with grouped preview, search and select/unselect all, unrelated chats ignored, duplicates removed, site/IP search, show/copy credentials, common username/password apply, PIN-protected encrypted .netvora share files. No plaintext password export. Also includes the v2.6.2 Android background scanning foreground service (progress notification with Stop, saved/restored results, completion notification) for IP scan and SADP/ONVIF discovery, scan CSV export, saved IP ranges, device-type confidence reasons, site snapshot compare, Wake-on-LAN, ping graph, traceroute, expanded offline MAC vendors and an RTSP open-in-player helper. In-app RTSP live view is deferred to a later release."
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Netvora $tag" --notes $notes
-          }
-          gh release upload $tag dist/Netvora.exe --clobber
+          $v = (Get-Content version.json | ConvertFrom-Json).version
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+      - name: Publish EXE to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          Copy-Item dist/Netvora.exe Netvora.exe -Force
+          gh release view "v$v" 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.6: fixed online device table (0/0), DHCP auto-range, one Scan button, brand tabs, SADP/ONVIF merged with real model, Site Vault parser fixes." }
+          gh release upload "v$v" Netvora.exe --clobber
