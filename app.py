@@ -17,7 +17,7 @@ VERSION = "1.5.12.3"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # 262, this v1.5.12.3 is 263, next 1.5.12.3 will be 264, 1.5.12.3 = 265).
-VERSION_CODE = 264
+VERSION_CODE = 265
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan
