@@ -28,7 +28,7 @@ jobs:
           set -ex
           node --check site_vault.js
           node --check scanner_table.js
-          code=0; node tests/site_vault.test.js > /tmp/v.log 2>&1 || code=$?; grep -E '^(ok|not ok|# (tests|pass|fail))' /tmp/v.log || true; grep -A8 'not ok' /tmp/v.log | head -60 || true; test $code -eq 0
+          code=0; node tests/site_vault.test.js > /tmp/v.log 2>&1 || code=$?; grep -E '^(ok|not ok|# (tests|pass|fail))' /tmp/v.log || true; head -80 /tmp/v.log; test $code -eq 0
           node tests/scanner_table.test.js
           python tests/check_embedded_vault.py
           python -m py_compile app.py net_tools.py
