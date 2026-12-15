@@ -1,0 +1,46 @@
+name: Patch v1.5.12.6 scanner table
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'patch_v15126.py'
+      - '.github/workflows/patch-v15126.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Apply patch
+        run: python patch_v15126.py
+      - name: Syntax and simulated scan tests
+        run: |
+          python -m py_compile app.py net_tools.py nvr_tools.py
+          node --check scanner_table.js
+          node tests/scanner_table.test.js
+          python -c "import net_tools; print(net_tools.network_info())"
+          grep -q nvScanner net_tools.py
+          grep -q nvScanner android/app/src/main/java/com/netvora/app/ExtraFeatures.java
+          grep -q networkInfo android/app/src/main/java/com/netvora/app/MainActivity.java
+          grep -q '1.5.12.6' version.json
+          grep -q '268' version.json
+      - name: Regression tests (all sections + vault)
+        run: |
+          for f in tests/*.py; do echo "== $f"; python "$f"; done
+          for f in tests/*.test.js; do echo "== $f"; node "$f"; done
+      - name: Commit patched release
+        run: |
+          rm -f patch_v15126.py .github/workflows/patch-v15126.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          git commit -m 'v1.5.12.6: fix online device table, DHCP auto-range, brand tabs, SADP merge'
+          git push
