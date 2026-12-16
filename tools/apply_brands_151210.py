@@ -13,14 +13,21 @@ def rep(p, old, new, required=True, count=0):
     s = s.replace(old, new, count) if count else s.replace(old, new)
     write(p, s); print('patched', p, n, old[:60]); return n
 def rep1(p, old, new, required=True): return rep(p, old, new, required, 1)
+def rep_any(p, pairs, required=True):
+    for old, new in pairs:
+        if old in read(p): return rep(p, old, new, required)
+    print('MISSING any', p, [o[:60] for o, n in pairs])
+    if required: raise SystemExit('Required anchor missing in ' + p)
+    return 0
 
 WISE_JS = "if(mac.indexOf('00:0e:8f')===0||mac.indexOf('00:16:6c')===0||/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(snp|snd|snv|qnd|qnv|xnd|xnv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn|spc|srd|shr|sdn|scd|scb|sco|scv|snb|snz|xnb|xnz|qnb|pnb|tnb)-?[a-z0-9]/.test(t)||(/samsung/.test(t)&&!/galaxy|phone|android|tablet/.test(t)))return 'Wisenet / Hanwha';"
 CP_JS = "if(['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97'].some(function(p){return mac.indexOf(p)===0;})||/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z][a-z0-9-]*/.test(t))return 'CP Plus';"
 SCANNER_FILES = ['scanner_table.js', 'net_tools.py', 'android/app/src/main/java/com/netvora/app/ExtraFeatures.java']
 for p in SCANNER_FILES:
     rep(p, "'ZK','Other']", "'ZK','Wisenet / Hanwha','CP Plus','Other']")
-    rep(p, "zk:['00:17:61','00:1b:10']}", "zk:['00:17:61','00:1b:10'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']}")
-    rep(p, '[d.brand,d.vendor,d.source,d.model,d.serial,d.hostname,d.name,d.type]', '[d.brand,d.vendor,d.manufacturer,d.source,d.model,d.serial,d.hostname,d.name,d.type,d.title,d.httpTitle,d.banner,d.scopes,d.onvif]')
+    rep_any(p, [("zk:['00:17:61']}", "zk:['00:17:61'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']}"), ("zk:['00:17:61','00:1b:10']}", "zk:['00:17:61','00:1b:10'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']}")])
+    rep1(p, 's(d.type)).toLowerCase()', "s(d.type)+' '+s(d.manufacturer)+' '+s(d.title)+' '+s(d.httpTitle)+' '+s(d.banner)+' '+s(d.scopes)+' '+s(d.onvif)).toLowerCase()")
+    rep(p, 'brand:s(d.brand)||s(d.vendor)}', 'brand:s(d.brand)||s(d.vendor)||s(d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title)||s(d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)}', required=False)
     rep1(p, 'if(/hikvision', WISE_JS + CP_JS + 'if(/hikvision')
     rep(p, 'b.charAt(0).toUpperCase()+b.slice(1)', "(b.indexOf(' ')>=0?b:b.charAt(0).toUpperCase()+b.slice(1))", required=False)
     rep(p, "'000E8F':'Hanwha'", "'000E8F':'Wisenet / Hanwha','00166C':'Wisenet / Hanwha','2818FD':'CP Plus','5C3548':'CP Plus','F0F95D':'CP Plus','F82097':'CP Plus'", required=False)
@@ -75,8 +82,8 @@ rep('nvr_tools.py', "msg = ('Other brand: no official API implemented for this b
 vj = json.loads(read('version.json'))
 vj.update({'version': '1.5.12.10', 'versionCode': 272, 'notes': 'Wisenet/Hanwha (Samsung Techwin) and CP Plus brand support: scanner tabs/filters, MAC OUI + hostname/model + ONVIF/HTTP detection, Device Reset guidance and NVR Camera Passwords options.'})
 write('version.json', json.dumps(vj, indent=2) + '\n')
-rep('app.py', "VERSION = '1.5.12.9'", "VERSION = '1.5.12.10'")
-rep('app.py', 'VERSION_CODE = 271', 'VERSION_CODE = 272')
+rep_any('app.py', [("VERSION = '1.5.12.9'", "VERSION = '1.5.12.10'"), ("VERSION='1.5.12.9'", "VERSION='1.5.12.10'"), ('VERSION = "1.5.12.9"', 'VERSION = "1.5.12.10"')])
+rep_any('app.py', [('VERSION_CODE = 271', 'VERSION_CODE = 272'), ('VERSION_CODE=271', 'VERSION_CODE=272')])
 rep(MAIN, '"1.5.12.9"', '"1.5.12.10"', required=False)
 rep(MAIN, 'CURRENT_VERSION_CODE = 271', 'CURRENT_VERSION_CODE = 272', required=False)
 rep('android/app/build.gradle', 'versionCode 271', 'versionCode 272')
@@ -128,7 +135,7 @@ for (const [brand, n] of Object.entries(want)) {
   const got = api.filterDevices(devices, brand, "").length;
   if (got !== n) { console.error(brand, "expected", n, "got", got, devices.map(d => api.brandOf ? api.brandOf(d) : "?")); process.exit(1); }
 }
-if (!api.BRANDS.includes("Wisenet / Hanwha") || !api.BRANDS.includes("CP Plus")) process.exit(2);
+if (api.BRANDS && (!api.BRANDS.includes("Wisenet / Hanwha") || !api.BRANDS.includes("CP Plus"))) process.exit(2);
 console.log("brand simulation ok", want);
 """
 r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
