@@ -188,7 +188,7 @@ for p in ["android/app/build.gradle", "android/app/src/main/java/com/netvora/app
     s2 = s.replace(OLD, NEW)
     s2 = re.sub(r"(versionCode\s+)270\b", r"\g<1>271", s2)
     s2 = re.sub(r"(VERSION_CODE\s*=\s*)270\b", r"\g<1>271", s2)
-    s2 = re.sub(r"(version_code\"?\s*[:=]\s*)270\b", r"\g<1>271", s2)
+    s2 = re.sub(r"(version_code\"?\s*[:=]\s*)270\b", r"\g<1>271", s2); s2 = s2.replace("== 270", "== 271") if p.startswith("tests/") else s2
     if s2 != s:
         write(p, s2)
         print(p, "version bumped")
