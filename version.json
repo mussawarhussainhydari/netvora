@@ -1,10 +1,10 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.9",
+  "version": "1.5.12.10",
   "version_code": 271,
-  "versionCode": 271,
+  "versionCode": 272,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.9/Netvora.apk",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.9/Netvora.exe",
-  "notes": "v1.5.12.9: URGENT fix for blank pages in v1.5.12.8. The home grid removal dropped the home section closing tag, nesting every other page inside Home, so IP Scanner, Device Management, Batch IP Plan, Calculator, Site Memory and Device Reset opened blank. Restored page structure, added a runtime guard and visibility regression tests tapping every nav target. Permanent signing unchanged."
+  "notes": "Wisenet/Hanwha (Samsung Techwin) and CP Plus brand support: scanner tabs/filters, MAC OUI + hostname/model + ONVIF/HTTP detection, Device Reset guidance and NVR Camera Passwords options."
 }

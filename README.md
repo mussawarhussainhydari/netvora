@@ -4,6 +4,9 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
+## v1.5.12.10
+- Added Wisenet / Hanwha (Hanwha Vision, formerly Samsung Techwin) and CP Plus (Aditya Infotech) camera brands: scanner brand tabs/filters beside Hikvision, Dahua, UNV and ZK; detection by MAC OUI, hostname/model keywords, ONVIF scopes/manufacturer and HTTP title/banner; Device Reset brand list with official reset guidance; NVR Camera Passwords brand options.
+
 ## v1.5.12.9 Home / Saved Devices / Site Vault search fixes
 
 - Home: duplicate old tile grid removed; only Device/Site/Tools icon sections remain, dark navy cards.

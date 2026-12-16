@@ -17,21 +17,21 @@ if(p)return p[1].replace(/-+$/,'');
 return m;
 }
 function portsOf(d){var p=d.ports||d.open_ports||d.openPorts||'';if(Array.isArray(p))return p.map(Number).filter(Boolean);return s(p).split(/[^0-9]+/).map(Number).filter(Boolean);}
-var OUI={hikvision:['44:19:b6','c0:56:e3','4c:bd:8f','a4:14:37','bc:ad:28','e0:ca:3c','f8:4d:fc','54:c4:15','d4:e8:53','24:28:fd'],dahua:['3c:ef:8c','a0:bd:1d','4c:11:bf','e0:50:8b','90:02:a9','b4:4c:3b'],unv:['6c:f1:7e','48:ea:63','e4:24:6c'],zk:['00:17:61']};
+var OUI={hikvision:['44:19:b6','c0:56:e3','4c:bd:8f','a4:14:37','bc:ad:28','e0:ca:3c','f8:4d:fc','54:c4:15','d4:e8:53','24:28:fd'],dahua:['3c:ef:8c','a0:bd:1d','4c:11:bf','e0:50:8b','90:02:a9','b4:4c:3b'],unv:['6c:f1:7e','48:ea:63','e4:24:6c'],zk:['00:17:61'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']};
 function brandOf(d){
-var t=(s(d.brand)+' '+s(d.vendor)+' '+s(d.source)+' '+s(d.model)+' '+s(d.serial)+' '+s(d.hostname||d.name)+' '+s(d.type)).toLowerCase();
+var t=(s(d.brand)+' '+s(d.vendor)+' '+s(d.source)+' '+s(d.model)+' '+s(d.serial)+' '+s(d.hostname||d.name)+' '+s(d.type)+' '+s(d.manufacturer)+' '+s(d.title)+' '+s(d.httpTitle)+' '+s(d.banner)+' '+s(d.scopes)+' '+s(d.onvif)).toLowerCase();
 var mac=s(d.mac).toLowerCase().replace(/-/g,':'),ports=portsOf(d);
-if(/hikvision|sadp|ds-|ids-|cs-/.test(t))return 'Hikvision';
+if(mac.indexOf('00:0e:8f')===0||mac.indexOf('00:16:6c')===0||/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(snp|snd|snv|qnd|qnv|xnd|xnv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn|spc|srd|shr|sdn|scd|scb|sco|scv|snb|snz|xnb|xnz|qnb|pnb|tnb)-?[a-z0-9]/.test(t)||(/samsung/.test(t)&&!/galaxy|phone|android|tablet/.test(t)))return 'Wisenet / Hanwha';if(['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97'].some(function(p){return mac.indexOf(p)===0;})||/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z][a-z0-9-]*/.test(t))return 'CP Plus';if(/hikvision|sadp|ds-|ids-|cs-/.test(t))return 'Hikvision';
 if(/dahua|dh-|ipc-h|nvr[0-9]|xvr[0-9]/.test(t)||ports.indexOf(37777)>=0)return 'Dahua';
 if(/uniview|unv|uvc-|ipc[0-9]{3}/.test(t))return 'UNV';
 if(/zkteco|zk|4370/.test(t)||ports.indexOf(4370)>=0)return 'ZK';
-for(var b in OUI){for(var i=0;i<OUI[b].length;i++){if(mac.indexOf(OUI[b][i])===0)return b==='unv'?'UNV':(b==='zk'?'ZK':b.charAt(0).toUpperCase()+b.slice(1));}}
+for(var b in OUI){for(var i=0;i<OUI[b].length;i++){if(mac.indexOf(OUI[b][i])===0)return b==='unv'?'UNV':(b==='zk'?'ZK':(b.indexOf(' ')>=0?b:b.charAt(0).toUpperCase()+b.slice(1)));}}
 return 'Other';
 }
 function norm(d,source){
 if(!d||typeof d!=='object')return null;
 var ip=s(d.ip||d.ipv4||d.address||d.host);if(!ip)return null;
-var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor)};
+var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)};
 o.model=modelFromSerial(o.serial,d.model||d.device_model);
 if(!o.type)o.type=/nvr|dvr|xvr/i.test(o.model+' '+o.hostname)?'NVR/DVR':(/cam|ipc|ds-2/i.test(o.model+' '+o.hostname)?'Camera':'Device');
 o.brand=brandOf(o);return o;
@@ -86,7 +86,7 @@ function scanPayloadDevices(payload){
 var api = {modelFromSerial:modelFromSerial,brandOf:brandOf,mergeDevices:mergeDevices,networkRange:networkRange,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices,filterDevices:filterDevices,norm:norm};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
 if(typeof document==='undefined')return;
-var BRANDS=['All','Hikvision','Dahua','UNV','ZK','Other'];
+var BRANDS=['All','Hikvision','Dahua','UNV','ZK','Wisenet / Hanwha','CP Plus','Other'];
 var state={devices:[],brand:'All',query:'',sortKey:'ip',sortDir:1,free:[],nets:[],scanning:false};
 window.__netvoraScanner=state;window.__netvoraScannerApi=api;
 function $(id){return document.getElementById(id);}

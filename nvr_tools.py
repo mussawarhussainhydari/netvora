@@ -57,10 +57,17 @@ def _probe_udp(port, payload, source, devices, seen):
                 m = re.search(r'http://([^/: ]+)', x)
                 ip = m.group(1) if m else addr[0]
                 model = ''
-                for sc in _tag(body, 'Scopes').split():
-                    if '/hardware/' in sc or ('/name/' in sc and not model):
-                        model = sc.rsplit('/', 1)[-1].replace('%20', ' ')
-                d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': ''}
+            manufacturer = ''
+            dev_name = ''
+            scopes = _tag(body, 'Scopes')
+            for sc in scopes.split():
+                if '/hardware/' in sc and not model:
+                    model = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+                elif '/manufacturer/' in sc and not manufacturer:
+                    manufacturer = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+                elif '/name/' in sc and not dev_name:
+                    dev_name = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+            d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes}
             key = (source, d['ip'], d['serial'], d['mac'])
             if key not in seen:
                 seen.add(key)
@@ -152,7 +159,7 @@ def nvr_cameras(brand, ip, port, user, password):
             msg = 'Login failed. Check NVR username/password and HTTP port.'
         else:
             msg = f'Hikvision ISAPI request failed (HTTP {code}). Check IP, HTTP port and that ISAPI is enabled.'
-    elif brand == 'Dahua':
+    elif brand in ('Dahua', 'CP Plus'):
         code, body = http_auth_get(base + '/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice', user, password)
         if code == 200:
             found = {}
@@ -173,12 +180,12 @@ def nvr_cameras(brand, ip, port, user, password):
                     except Exception:
                         pass
             cams = [found[k] for k in sorted(found) if found[k]['ip']]
-            msg = ('Cameras listed from Dahua config. Password not exposed by this NVR.'
+            msg = (f'Cameras listed from {brand} config. Password not exposed by this NVR.'
                    if cams else 'Logged in, but no remote cameras were returned. Password not exposed by this NVR.')
         elif code == 401:
             msg = 'Login failed. Check NVR username/password and HTTP port.'
         else:
-            msg = f'Dahua API request failed (HTTP {code}). Password not exposed by this NVR.'
+            msg = f'{brand} API request failed (HTTP {code}). Password not exposed by this NVR.'
     elif brand == 'UNV':
         code, body = http_auth_get(base + '/LAPI/V1.0/Channel/IPCameraInfo', user, password)
         if code == 200:
