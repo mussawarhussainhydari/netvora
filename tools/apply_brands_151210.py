@@ -132,7 +132,7 @@ const devices = [
 ];
 const want = {"Wisenet / Hanwha":5, "CP Plus":4, "Hikvision":1, "Dahua":1, "UNV":1, "ZK":1};
 for (const [brand, n] of Object.entries(want)) {
-  const got = api.filterDevices(devices, brand, "").length;
+  const got = api.filterDevices(devices.map(d=>api.norm(d)), brand, "").length;
   if (got !== n) { console.error(brand, "expected", n, "got", got, devices.map(d => api.brandOf ? api.brandOf(d) : "?")); process.exit(1); }
 }
 if (api.BRANDS && (!api.BRANDS.includes("Wisenet / Hanwha") || !api.BRANDS.includes("CP Plus"))) process.exit(2);
