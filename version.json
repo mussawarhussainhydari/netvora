@@ -1,10 +1,10 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.8",
-  "version_code": 270,
-  "versionCode": 270,
+  "version": "1.5.12.9",
+  "version_code": 271,
+  "versionCode": 271,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.8/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.8/Netvora.exe",
-  "notes": "v1.5.12.8: Home duplicate old tile grid removed, only Device/Site/Tools icon sections remain with dark navy cards. Saved Devices now uses one shared storage key with migration from scanner saves, list and IP/name/type search fixed. Site Vault live search filters by site/device/username/IP with no-match message. Share checkbox and Is Site Ki Saari Share Select buttons removed from vault entries."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.9/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.9/Netvora.exe",
+  "notes": "v1.5.12.9: URGENT fix for blank pages in v1.5.12.8. The home grid removal dropped the home section closing tag, nesting every other page inside Home, so IP Scanner, Device Management, Batch IP Plan, Calculator, Site Memory and Device Reset opened blank. Restored page structure, added a runtime guard and visibility regression tests tapping every nav target. Permanent signing unchanged."
 }

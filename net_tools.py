@@ -530,7 +530,7 @@ function hideOld(){
     var lab=n.closest?n.closest('label'):null;if(lab)lab.style.display='none';
   });
 }
-function buildHomeTiles(){
+function buildHomeTiles(){try{document.querySelectorAll('section.page,section.tabpage').forEach(function(s){var p=s.parentNode;while(p&&p!==document.body){if(p.classList&&(p.classList.contains('page')||p.classList.contains('tabpage'))){p.parentNode.appendChild(s);break;}p=p.parentNode;}});}catch(e){}
   if(document.getElementById('nvHome'))return;
   var home=document.getElementById('page-home')||document.getElementById('page-dashboard')||document.getElementById('home');
   if(!home)return;
