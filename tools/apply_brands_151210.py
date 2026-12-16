@@ -27,7 +27,7 @@ for p in SCANNER_FILES:
     rep(p, "'ZK','Other']", "'ZK','Wisenet / Hanwha','CP Plus','Other']")
     rep_any(p, [("zk:['00:17:61']}", "zk:['00:17:61'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']}"), ("zk:['00:17:61','00:1b:10']}", "zk:['00:17:61','00:1b:10'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']}")])
     rep1(p, 's(d.type)).toLowerCase()', "s(d.type)+' '+s(d.manufacturer)+' '+s(d.title)+' '+s(d.httpTitle)+' '+s(d.banner)+' '+s(d.scopes)+' '+s(d.onvif)).toLowerCase()")
-    rep(p, 'brand:s(d.brand)||s(d.vendor)}', 'brand:s(d.brand)||s(d.vendor)||s(d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title)||s(d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)}', required=False)
+    rep_any(p, [('brand:s(d.brand||d.vendor)}', 'brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)}'), ('brand:s(d.brand)||s(d.vendor)}', 'brand:s(d.brand)||s(d.vendor)||s(d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title)||s(d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)}')], required=False)
     rep1(p, 'if(/hikvision', WISE_JS + CP_JS + 'if(/hikvision')
     rep(p, 'b.charAt(0).toUpperCase()+b.slice(1)', "(b.indexOf(' ')>=0?b:b.charAt(0).toUpperCase()+b.slice(1))", required=False)
     rep(p, "'000E8F':'Hanwha'", "'000E8F':'Wisenet / Hanwha','00166C':'Wisenet / Hanwha','2818FD':'CP Plus','5C3548':'CP Plus','F0F95D':'CP Plus','F82097':'CP Plus'", required=False)
