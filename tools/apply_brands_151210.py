@@ -53,9 +53,9 @@ GUIDE = ("<p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision
  "3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p>")
 for p in ['app.py', MAIN]:
     rep(p, '<option>UNV</option><option>Other</option>', '<option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option>')
-    rep1(p, "function inferResetBrand(text){var t=String(text||'').toLowerCase();", "function inferResetBrand(text){var t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';")
-    rep1(p, "<p class='muted'><b>Other:</b>", GUIDE + "<p class='muted'><b>Other:</b>")
-    rep(p, 'Dahua and UNV usually encrypt', 'Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt', required=False)
+    rep1(p, "function inferResetBrand(text){let t=String(text||'').toLowerCase();", "function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';")
+    rep1(p, "<p>Other:", GUIDE + "<p>Other:")
+    rep(p, 'Dahua/UNV: Password not exposed', 'Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed', required=False)
 
 rep('nvr_tools.py', """            model = ''
             for sc in _tag(body, 'Scopes').split():
