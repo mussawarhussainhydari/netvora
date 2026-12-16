@@ -113,7 +113,7 @@ for p in ["android/app/src/main/java/com/netvora/app/MainActivity.java", "app.py
             write(p, s2)
             print(p, "removed stray </div> after homeTiles")
 
-inject_guard("android/app/src/main/java/com/netvora/app/MainActivity.java", ["function go(id){", "function go(id) {", "go=function(id){"])
+inject_guard("android/app/src/main/java/com/netvora/app/MainActivity.java", ["function go(id){", "function go(id) {", "go=function(id){", "function go(page){"])
 inject_guard("app.py", ["function go(id){", "function tab(id,btn){"])
 inject_guard("android/app/src/main/java/com/netvora/app/ExtraFeatures.java", ["function buildHomeTiles(){"])
 inject_guard("scanner_table.js", ["function buildHomeTiles(){"])
@@ -152,9 +152,9 @@ block = r'''
       assert(scanBtns.length===1,"scanner must have exactly one visible Scan button, got "+scanBtns.length+": "+[...scanSec.querySelectorAll("button")].map(b=>b.textContent.trim()).join("|")+" in "+path);
       assert(/hikvision/i.test(scanText)&&/dahua/i.test(scanText),"scanner missing brand tabs in "+path);
       const tbl=scanSec.querySelector("table");assert(tbl,"scanner missing results table in "+path);assertVisible(w,tbl,"scanner table in "+path);
-      assert(scanSec.querySelector("progress")||scanSec.querySelector("[id*='rogress']")||/%/.test(scanText),"scanner missing progress in "+path);
+      assert(scanSec.querySelector("#scanBar")||scanSec.querySelector("progress"),"scanner missing progress bar in "+path);if(typeof w.updateScanProgress==="function"){w.updateScanProgress(128,254);}else if(typeof w.scanProgress==="function"){w.scanProgress(128,254,2);}
       const fake=[{ip:"192.168.1.1",mac:"AA:BB:CC:DD:EE:01",brand:"Gateway",model:"Router",type:"Gateway",name:"Gateway"},{ip:"192.168.1.64",mac:"AA:BB:CC:DD:EE:64",brand:"Hikvision",model:"DS-2CD",type:"Camera",name:"Camera"}];
-      let simulated=false;
+      let simulated=false;if(typeof w.addScanResult==="function"){w.addScanResult("192.168.1.1","80","Gateway","AA:BB:CC:DD:EE:01");w.addScanResult("192.168.1.64","80,554","Hikvision Camera","AA:BB:CC:DD:EE:64");simulated=true;console.log("simulated scan via addScanResult in",path);}
       for(const fn of ["nvRenderScan","nvRenderResults","renderScanResults","onScanResults","nvScanDone","scanDone","nvShowScan","showScanResults"]){if(typeof w[fn]==="function"){try{w[fn](fake);}catch(e){try{w[fn](JSON.stringify(fake));}catch(e2){}}simulated=true;console.log("simulated scan via",fn,"in",path);break;}}
       if(!simulated){scanBtns[0].click();await sleep(400);}
       await sleep(250);
