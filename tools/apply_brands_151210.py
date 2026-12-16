@@ -54,8 +54,8 @@ GUIDE = ("<p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision
 for p in ['app.py', MAIN]:
     rep(p, '<option>UNV</option><option>Other</option>', '<option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option>')
     rep1(p, "function inferResetBrand(text){let t=String(text||'').toLowerCase();", "function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';", required=False); rep1(p, "function inferResetBrand(text){var t=String(text||'').toLowerCase();", "function inferResetBrand(text){var t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';", required=False)
-    rep1(p, "<p>Other:", GUIDE + "<p>Other:")
-    rep(p, 'Dahua/UNV: Password not exposed', 'Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed', required=False)
+    rep_any(p, [("<p>Other:", GUIDE + "<p>Other:"), ("<p class='muted'><b>Other:</b>", GUIDE + "<p class='muted'><b>Other:</b>")])
+    rep_any(p, [('Dahua/UNV: Password not exposed', 'Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed'), ('Dahua and UNV usually encrypt', 'Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt')], required=False)
 
 rep('nvr_tools.py', """            model = ''
             for sc in _tag(body, 'Scopes').split():
