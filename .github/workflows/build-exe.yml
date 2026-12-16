@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check Python syntax
-        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.9' and app.VERSION_CODE==270, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
+        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.9' and app.VERSION_CODE==271, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
       - name: Install PyInstaller
         run: pip install pyinstaller
       - name: Build EXE
