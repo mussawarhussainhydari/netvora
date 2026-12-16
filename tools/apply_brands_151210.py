@@ -59,7 +59,7 @@ for p in ['app.py', MAIN]:
 
 rep('nvr_tools.py', """            model = ''
             for sc in _tag(body, 'Scopes').split():
-                if '/hardware/' in sc and not model:
+                if '/hardware/' in sc or '/name/' in sc and not model:
                     model = sc.rsplit('/', 1)[-1].replace('%20', ' ')
             d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': ''}""",
 """            model = ''
