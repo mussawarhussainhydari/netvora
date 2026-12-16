@@ -73,7 +73,7 @@ rep('nvr_tools.py', """            model = ''
                     manufacturer = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
                 elif '/name/' in sc and not dev_name:
                     dev_name = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
-            d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes}""")
+            d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes}""", required=False)
 rep('nvr_tools.py', "elif brand == 'Dahua':", "elif brand in ('Dahua', 'CP Plus'):", required=False)
 rep('nvr_tools.py', "msg = ('Cameras listed from Dahua config.", "msg = (f'Cameras listed from {brand} config.", required=False)
 rep('nvr_tools.py', "msg = f'Dahua API request failed", "msg = f'{brand} API request failed", required=False)
@@ -155,3 +155,9 @@ for p in ['tools/apply_brands_151210.py', '.github/workflows/apply-brands.yml']:
     try: os.remove(os.path.join(ROOT, p))
     except FileNotFoundError: pass
 print('APPLY OK v1.5.12.10/272')
+
+_s=read('nvr_tools.py')
+_s2=re.sub(r"model = ''\n\s+for sc in _tag\(body, 'Scopes'\)\.split\(\):\n\s+if '/hardware/' in sc[^\n]*\n\s+model = sc\.rsplit\('/', 1\)\[-1\]\.replace\('%20', ' '\)\n\s+d = \{'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': ''\}", "model = ''\n            manufacturer = ''\n            dev_name = ''\n            scopes = _tag(body, 'Scopes')\n            for sc in scopes.split():\n                if '/hardware/' in sc and not model:\n                    model = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')\n                elif '/manufacturer/' in sc and not manufacturer:\n                    manufacturer = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')\n                elif '/name/' in sc and not dev_name:\n                    dev_name = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')\n            d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes}", _s)
+print('onvif regex patched', _s2!=_s)
+write('nvr_tools.py', _s2)
+import py_compile; py_compile.compile(os.path.join(ROOT,'nvr_tools.py'), doraise=True)
