@@ -114,7 +114,7 @@ for p in ["android/app/src/main/java/com/netvora/app/MainActivity.java", "app.py
             print(p, "removed stray </div> after homeTiles")
 
 inject_guard("android/app/src/main/java/com/netvora/app/MainActivity.java", ["function go(id){"])
-inject_guard("app.py", ["function go(id){", "function tab("])
+inject_guard("app.py", ["function go(id){", "function tab(id,btn){"])
 inject_guard("android/app/src/main/java/com/netvora/app/ExtraFeatures.java", ["function buildHomeTiles(){"])
 inject_guard("scanner_table.js", ["function buildHomeTiles(){"])
 inject_guard("net_tools.py", ["function buildHomeTiles(){"])
