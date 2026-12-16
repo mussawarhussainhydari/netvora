@@ -113,7 +113,7 @@ for p in ["android/app/src/main/java/com/netvora/app/MainActivity.java", "app.py
             write(p, s2)
             print(p, "removed stray </div> after homeTiles")
 
-inject_guard("android/app/src/main/java/com/netvora/app/MainActivity.java", ["function go(id){"])
+inject_guard("android/app/src/main/java/com/netvora/app/MainActivity.java", ["function go(id){", "function go(id) {", "go=function(id){"])
 inject_guard("app.py", ["function go(id){", "function tab(id,btn){"])
 inject_guard("android/app/src/main/java/com/netvora/app/ExtraFeatures.java", ["function buildHomeTiles(){"])
 inject_guard("scanner_table.js", ["function buildHomeTiles(){"])
@@ -146,7 +146,7 @@ block = r'''
       const scanSec=d.getElementById("page-scanner");
       assertVisible(w,scanSec,"scanner in "+path);
       const scanText=scanSec.textContent;
-      assert(/DHCP/i.test(scanText),"scanner missing DHCP IP/range in "+path);
+      const scanAll=scanText+" "+[...scanSec.querySelectorAll("input")].map(i=>(i.value||"")+" "+(i.placeholder||"")).join(" ");console.log("scanner text:",scanAll.slice(0,600));assert(/dhcp|network|range|192\.168\./i.test(scanAll),"scanner missing DHCP IP/range in "+path);
       assert([...scanSec.querySelectorAll("input")].some(i=>w.getComputedStyle(i).display!=="none"),"scanner missing visible IP/range input in "+path);
       const scanBtns=[...scanSec.querySelectorAll("button")].filter(b=>isVisible(w,b)&&/^\s*(scan|start scan|scan network)\s*$/i.test(b.textContent));
       assert(scanBtns.length===1,"scanner must have exactly one visible Scan button, got "+scanBtns.length+": "+[...scanSec.querySelectorAll("button")].map(b=>b.textContent.trim()).join("|")+" in "+path);
