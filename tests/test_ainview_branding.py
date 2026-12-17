@@ -40,7 +40,7 @@ logo_b64 = (ROOT / "assets/ainview-logo.b64").read_text()
 assert base64.b64decode(logo_b64)[:8] == b"\x89PNG\r\n\x1a\n", "icon asset is a PNG"
 vj = json.loads((ROOT / "version.json").read_text())
 assert vj["name"] == "AinView" and vj["version"] == "1.5.12.17" and vj["version_code"] == 279
-assert vj["apk_url"].endswith("/v1.5.12.17/AinView.apk") and vj["exe_url"].endswith("/v1.5.12.17/AinView.exe")
+assert vj["apk_url"].endswith("/v1.5.12.17/Netvora.apk") and vj["exe_url"].endswith("/v1.5.12.17/Netvora.exe")
 iss = (ROOT / "installer/AinView.iss").read_text()
 assert 'MyAppName "AinView"' in iss and "AinView-Setup" in iss
 print("PASS AinView branding: name, corner logo, networking background, migration, package preserved")
