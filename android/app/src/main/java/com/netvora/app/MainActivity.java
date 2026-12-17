@@ -1,7 +1,6 @@
 package com.netvora.app;
 
 import android.app.Activity;
-import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -38,6 +37,7 @@ public class MainActivity extends Activity {
     private WebView web; private Intent pendingScanIntent; private boolean pageReady;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
+    private java.io.File pendingInstallApk;
     private static final int REQUEST_CHOOSER_CHOOSER = 7101;
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
     }
 
 
-    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } }     private void evalJs(String script) {
+    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } }     private void evalJs(String script) {
         runOnUiThread(() -> { try { web.evaluateJavascript(script, null); } catch (Exception ignored) {} });
     }
     private String jsQuote(String s) { return org.json.JSONObject.quote(s == null ? "" : s); }
@@ -341,26 +341,83 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private boolean canInstallPackages() {
+        return android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void launchInstaller(java.io.File apk) {
+        try {
+            Uri uri = Uri.parse("content://com.netvora.app.fileprovider/updates/AinView.apk");
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            grantUriPermission("com.android.packageinstaller", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+            callJs("onUpdateProgress(100,'Installer khul gaya hai. Android Install poochhe to Install dabayen.')");
+        } catch (Exception e) {
+            toast("Installer nahi khula: " + e.getMessage());
+            callJs("onUpdateError('Installer nahi khula. Dobara Download Update dabayen.')");
+        }
+    }
+
+    private void installDownloadedApk(java.io.File apk) {
+        if (!canInstallPackages()) {
+            pendingInstallApk = apk;
+            callJs("onUpdateProgress(100,'Download complete. Pehli dafa Android permission chahiye: khulne wali Settings mein AinView ko Allow karen, phir wapas aayen - installer khud khul jayega.')");
+            toast("Settings mein AinView ko install permission Allow karen");
+            try {
+                Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } catch (Exception e) {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)); }
+                catch (Exception ignored) {}
+            }
+            return;
+        }
+        launchInstaller(apk);
+    }
+
     private void downloadApk(String url) {
         final String target = (url == null || url.trim().isEmpty()) ? APK_URL : url.trim();
-        runOnUiThread(() -> {
+        callJs("onUpdateProgress(0,'Update app ke andar download ho raha hai...')");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
             try {
-                DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                if (manager == null) { toast("Download service is not available"); return; }
-                DownloadManager.Request request = new DownloadManager.Request(Uri.parse(target));
-                request.setTitle("AinView Update");
-                request.setDescription("Downloading AinView.apk");
-                request.setMimeType("application/vnd.android.package-archive");
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setAllowedOverMetered(true);
-                request.setAllowedOverRoaming(true);
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "AinView.apk");
-                manager.enqueue(request);
-                toast("Downloading AinView update. Open Downloads when it finishes to install.");
+                connection = (HttpURLConnection) new URL(target).openConnection();
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(30000);
+                connection.setInstanceFollowRedirects(true);
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300) throw new java.io.IOException("HTTP " + code);
+                long total = connection.getContentLengthLong();
+                java.io.File dir = new java.io.File(getCacheDir(), "updates");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File out = new java.io.File(dir, "AinView.apk");
+                java.io.File tmp = new java.io.File(dir, "AinView.apk.part");
+                long done = 0; int lastPct = -1;
+                try (java.io.InputStream in = connection.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536]; int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n); done += n;
+                        int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            callJs("onUpdateProgress(" + Math.max(pct, 0) + ",'Update download ho raha hai: " + Math.max(pct, 0) + "%')");
+                        }
+                    }
+                }
+                if (done < 100000) throw new java.io.IOException("download adhoora hai (" + done + " bytes)");
+                if (out.exists()) out.delete();
+                if (!tmp.renameTo(out)) throw new java.io.IOException("file save nahi hui");
+                runOnUiThread(() -> installDownloadedApk(out));
             } catch (Exception e) {
-                toast("Download failed. Please try again.");
+                callJs("onUpdateError('Update download nahi hua: " + jsEscape(String.valueOf(e.getMessage())) + "')");
+            } finally {
+                if (connection != null) connection.disconnect();
             }
-        });
+        }).start();
     }
 
     private static long ipToLong(String ip) {
@@ -793,7 +850,7 @@ public class Bridge {
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"
-            + "<p class='muted'>The APK downloads directly inside AinView to your Downloads folder. No browser or GitHub page opens.</p></div></section>"
+            + "<p class='muted'>Update app ke andar download hota hai, browser nahi khulta. Android security ki wajah se Install confirmation aur pehli dafa unknown-apps permission lazmi hai; Play Protect scan bhi Android ka hai, app usay bypass nahi kar sakta.</p></div></section>"
             + "</main><script>"
             + "var currentPage='home';var latestApkUrl='';var scanCount=0;var scanResultsData=[];"
             + "var titles={home:'Home Dashboard',devices:'Device Management',scanner:'IP Scanner',saved:'Saved Devices',batch:'Batch IP Plan',calculator:'Calculator',memory:'Site Memory',update:'Check Update'};"
@@ -852,11 +909,11 @@ public class Bridge {
             + "el('memoryList').innerHTML=html||'<div class=\\\'item muted\\\'>No site notes saved yet.</div>';refreshStats();}"
             + "function deleteMemory(i){var items=load('netvora_memory');items.splice(i,1);save('netvora_memory',items);renderMemory();}"
             + "function checkUpdate(){el('updateStatus').textContent='Checking for updates...';if(window.Android)Android.checkUpdate();else el('updateStatus').textContent='Update check is available inside the AinView app.';}"
-            + "function onUpdateResult(latest,apkUrl,notes,available){latestApkUrl=apkUrl||'';var db=el('downloadBtn');if(db){db.style.display=available?'inline-block':'none';db.textContent='Download Update v'+latest+' (APK)';}"
+            + "function onUpdateProgress(pct,msg){el('updateStatus').textContent=msg+' ('+pct+'%)';} function onUpdateResult(latest,apkUrl,notes,available){latestApkUrl=apkUrl||'';var db=el('downloadBtn');if(db){db.style.display=available?'inline-block':'none';db.textContent='Download Update v'+latest+' (APK)';}"
             + "if(available){el('updateStatus').textContent='Update available: v'+latest+(notes?'\\n'+notes:'')+'\\nTap Download Update to download the APK directly.';}"
             + "else{el('updateStatus').textContent='You are using the latest version'+(latest?' (v'+latest+')':'')+'.';}}"
             + "function onUpdateError(message){el('updateStatus').textContent=message;}"
-            + "function downloadUpdate(){el('updateStatus').textContent='Download started. AinView.apk will save to your Downloads folder.';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
+            + "function downloadUpdate(){el('updateStatus').textContent='Update app ke andar download ho raha hai...';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
             + "(function(){if(window.Android&&Android.getVersion){var v=Android.getVersion();var nodes=document.querySelectorAll('.appVersion');for(var i=0;i<nodes.length;i++)nodes[i].textContent=v;}"
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
             + "</script><script>" + ExtraFeatures.js() + "</script><script>" + BandwidthFeatures.js() + "</script><script>" + AssistantFeatures.js() + "</script>"

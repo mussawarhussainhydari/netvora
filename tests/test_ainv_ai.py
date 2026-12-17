@@ -50,6 +50,16 @@ def test_smart_vault_lookup_v20():
         assert "removeAttribute('open')" in a, f
         assert "[/password|reset|bhool/," not in a, f
 
+
+def test_inapp_update_v20():
+    main=read("android/app/src/main/java/com/netvora/app/MainActivity.java")
+    assert "canRequestPackageInstalls" in main and "onUpdateProgress" in main
+    assert "content://com.netvora.app.fileprovider" in main
+    assert "DownloadManager" not in main
+    assert "Play Protect" in main
+    man=read("android/app/src/main/AndroidManifest.xml")
+    assert "REQUEST_INSTALL_PACKAGES" in man and "ApkFileProvider" in man
+
 if __name__ == "__main__":
     test_version_20(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
-    test_smart_vault_lookup_v20(); print("ainv ai tests pass")
+    test_smart_vault_lookup_v20(); test_inapp_update_v20(); print("ainv ai tests pass")
