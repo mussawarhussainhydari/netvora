@@ -10,8 +10,10 @@ on:
       - scanner_table.js
       - site_vault.js
       - version.json
+      - tools/make_icon.py
       - tests/check_navigation.py
       - tests/navigation_dom.js
+      - tests/test_desktop_shell.py
       - .github/workflows/build-exe.yml
 
 permissions:
@@ -29,12 +31,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check Python syntax
-        run: python -m py_compile app.py nvr_tools.py net_tools.py && python -c "import app; assert app.VERSION=='1.5.12.11' and app.VERSION_CODE==273, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
-      - name: Install PyInstaller
-        run: pip install pyinstaller
-      - name: Build EXE
-        run: pyinstaller --noconfirm --onefile --noconsole --name Netvora --add-data "site_vault.js;." --add-data "scanner_table.js;." app.py
+      - name: Check Python syntax and desktop shell
+        run: |
+          python -m py_compile app.py nvr_tools.py net_tools.py tools/make_icon.py
+          python -c "import app; assert app.VERSION=='1.5.12.12' and app.VERSION_CODE==274, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
+          python tests/test_desktop_shell.py
+      - name: Install PyInstaller and desktop window libraries
+        run: pip install pyinstaller pywebview pillow
+      - name: Generate Netvora icon
+        run: python tools/make_icon.py
+      - name: Build EXE (proper desktop app, own window, no browser)
+        run: pyinstaller --noconfirm --onefile --noconsole --name Netvora --icon netvora.ico --collect-all webview --collect-all clr_loader --add-data "site_vault.js;." --add-data "scanner_table.js;." app.py
       - name: Read version
         id: ver
         shell: pwsh
@@ -43,11 +50,11 @@ jobs:
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
       - name: Publish EXE to GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
           Copy-Item dist/Netvora.exe Netvora.exe -Force
           gh release view "v$v" 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.10: Home duplicate grid removed, Saved Devices unified, Site Vault search fixed, Share controls removed. Permanent signing."}
+          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.12: proper Windows desktop software - own Netvora window and taskbar icon, no browser. Permanent Android signing." }
           gh release upload "v$v" Netvora.exe --clobber
