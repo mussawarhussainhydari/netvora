@@ -1,4 +1,4 @@
-/* AinView Bandwidth / Load v1.5.12.17 (original code).
+/* AinView Bandwidth / Load v1.5.12.18 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model

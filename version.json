@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.17",
-  "version_code": 279,
-  "versionCode": 279,
+  "version": "1.5.12.18",
+  "version_code": 280,
+  "versionCode": 280,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/Netvora.exe",
-  "notes": "AinView v1.5.12.17: Netvora renamed to AinView with approved emerald/gold logo (corner logo in app), networking circuit/nodes background pattern, same package/signing and data preserved (desktop data migrated from %APPDATA%\\Netvora). All v1.5.12.16 fixes kept. Permanent signing.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/Netvora.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.exe",
+  "notes": "AinView v1.5.12.18: big home logo removed, corner logo tap opens sidebar/menu (hamburger removed), inbuilt offline AinV Ai assistant (scan/search/calculations/CCTV-network answers, voice where supported). Same package/signing and data preserved.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.exe"
 }
