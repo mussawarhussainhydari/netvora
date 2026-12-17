@@ -3,11 +3,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def read(p): return (ROOT / p).read_text(errors="ignore")
 
-def test_version_18():
+def test_version_19():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.18" and d["version_code"] == 280
-    assert "1.5.12.18" in read("app.py")
+    assert d["version"] == "1.5.12.19" and d["version_code"] == 281
+    assert "1.5.12.19" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
@@ -27,6 +27,18 @@ def test_ainv_ai_everywhere():
     assert "AinV Ai" in read("android/app/src/main/java/com/netvora/app/AssistantFeatures.java")
     assert "AssistantFeatures.js()" in read("android/app/src/main/java/com/netvora/app/MainActivity.java")
 
+def test_gemini_online_and_learning():
+    for f in ("assistant.js","net_tools.py","android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
+        a=read(f)
+        assert "gemini-3.5-flash-lite" in a, f
+        assert "generativelanguage.googleapis.com" in a, f
+        assert "ainv_gemini_key" in a and "ainv_learned" in a, f
+        assert "dhondo" in a and "seekho" in a, f
+        assert "Kia hal" not in a and "Assalam-o-Alaikum, main" not in a, f
+    a=read("assistant.js")
+    assert "google_search" in a
+    assert "passwords kabhi share nahi" in a
+
 if __name__ == "__main__":
-    test_version_18(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere()
+    test_version_19(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
     print("ainv ai tests pass")

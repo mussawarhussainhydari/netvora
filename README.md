@@ -4,13 +4,13 @@ AinView (formerly Netvora) is a CCTV, networking and ZK attendance/access contro
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
-## v1.5.12.18
+## v1.5.12.19
 
-- Renamed from Netvora to **AinView** (app name only; the logo keeps AinView SOLUTIONS). Approved emerald/gold logo in the app corner (normal size), launcher/desktop/installer icon, and Home branding.
-- Networking circuit-lines/nodes pattern across the app background so it feels like networking work; text stays readable on light/dark cards.
-- Data preserved: Android package ID and permanent signing key unchanged (install-over update, Site Vault/saved devices kept); desktop data migrates from %APPDATA%\Netvora to %APPDATA%\AinView by copy, old folder never deleted.
-- All v1.5.12.16 fixes kept (saved-device dedupe, bandwidth decimal %, IP click opens browser, readable headers, Current/Specified range, Download & Install update, no scan popups, own-window desktop).
-- Downloads: [AinView.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/AinView.apk) - [AinView.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/AinView.exe) - [AinView-Setup.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/AinView-Setup.exe)
+- **AinV Ai online**: apni free Google Gemini API key AinV Ai settings mein dalen (aistudio.google.com/apikey, card nahi chahiye). Key sirf device par save hoti hai aur sirf Google Gemini ko jati hai. Online sawal/search ka jawab Gemini deta hai; Site Vault passwords kabhi Gemini ko nahi bheje jate.
+- **Offline search behtar**: Roman Urdu har spelling chalti hai, maslan "site vault men al ghurair dhondo".
+- **Seekhna**: "seekho: sawal = jawab" se AinV Ai yaad rakhta hai, sirf is device par.
+- Big home logo removed, corner logo tap opens sidebar/menu (hamburger removed), branding/background/data preserved, same package/signing install-over.
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.exe) (file names pending workflow rename; app inside is AinView)
 
 ## v1.5.12.16
 

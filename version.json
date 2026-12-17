@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.18",
-  "version_code": 280,
-  "versionCode": 280,
+  "version": "1.5.12.19",
+  "version_code": 281,
+  "versionCode": 281,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.exe",
-  "notes": "AinView v1.5.12.18: big home logo removed, corner logo tap opens sidebar/menu (hamburger removed), inbuilt offline AinV Ai assistant (scan/search/calculations/CCTV-network answers, voice where supported). Same package/signing and data preserved.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.18/Netvora.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.exe",
+  "notes": "AinView v1.5.12.19: AinV Ai online with user's own free Gemini API key (stored only on device, sent only to Google), online search grounding, offline Roman Urdu alias search (site vault men ... dhondo), seekho: learning stored locally. No canned greeting answers. Site Vault passwords never sent to Gemini. Same package/signing and data preserved.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.exe"
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.18: duplicates, bandwidth %, IP link, header contrast,
+"""v1.5.12.19: duplicates, bandwidth %, IP link, header contrast,
 range mode, design, update download button."""
 import json, pathlib, subprocess, sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent
@@ -34,6 +34,6 @@ console.log('bw math ok');
 """],cwd=ROOT,capture_output=True,text=True)
 assert out.returncode==0, out.stdout+out.stderr
 vj=json.loads(read("version.json"))
-assert vj["version"]=="1.5.12.18" and vj["version_code"]==280
-assert "v1.5.12.18/" in vj["exe_url"] and "v1.5.12.18/" in vj["apk_url"]
-print("PASS v1.5.12.18 fixes static + bandwidth math")
+assert vj["version"]=="1.5.12.19" and vj["version_code"]== 281
+assert "v1.5.12.19/" in vj["exe_url"] and "v1.5.12.19/" in vj["apk_url"]
+print("PASS v1.5.12.19 fixes static + bandwidth math")

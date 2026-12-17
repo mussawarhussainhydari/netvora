@@ -631,7 +631,7 @@ window.scanDone=function(){state.scanning=false;msg(state.devices.length+' devic
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){migrateSavedDevices();init();},50);});
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
-/* AinView Bandwidth / Load v1.5.12.18 (original code).
+/* AinView Bandwidth / Load v1.5.12.19 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -1038,11 +1038,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.18 (original code).
-   Rule-based command engine: performs real app actions (open pages, scan,
-   search saved devices / Site Vault masked, calculations) and answers
-   CCTV/network questions from a built-in knowledge base. No API key,
-   no online AI, works offline on site. */
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.19 (original code).
+   Online brain: Google Gemini API with the user's own free API key,
+   stored only on this device and sent only to Google's Gemini endpoint.
+   Offline: real app actions (open pages, scan, search saved devices /
+   Site Vault masked, calculations), built-in CCTV/network knowledge,
+   Roman Urdu spelling aliases, and user-taught answers (seekho:).
+   Site Vault passwords are never sent to Gemini or shown in chat. */
 (function(){
 'use strict';
 function $(i){return document.getElementById(i);}
@@ -1086,6 +1088,98 @@ function userSay(text){
  d.style.cssText='background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:11px 13px;margin:8px 0 8px 40px;line-height:1.55';
  d.innerHTML='<b style="color:#facc15">Aap</b><br>'+esc(text);
  log.appendChild(d);log.scrollTop=log.scrollHeight;
+}
+/* Roman Urdu spelling aliases: user ki boli samjho, har spelling. */
+function norm(t){
+ t=' '+String(t||'').toLowerCase()+' ';
+ t=t.replace(/\b(dhondo|dhoondo|dhoondho|dhondho)\b/g,'dhundo');
+ t=t.replace(/\b(dikha do|dikha dein|dikha den)\b/g,'dikhao');
+ t=t.replace(/\b(kar do|kar dein|kar den|kardo)\b/g,'karo');
+ t=t.replace(/\b(khol do|khol dein|kholdo)\b/g,'kholo');
+ t=t.replace(/\b(men|me|mai)\b/g,'mein');
+ t=t.replace(/\b(bata do|bata dein)\b/g,'batao');
+ t=t.replace(/\b(chahye|chahiye|chaiye)\b/g,'chahiye');
+ t=t.replace(/\b(sikho|seekho|yaad rakho|yad rakho)\b/g,'seekho');
+ t=t.replace(/\s+/g,' ');
+ return t.trim();
+}
+/* Seekhna: user ke sikhaye jawab, sirf is device par. */
+function learnedList(){try{var d=JSON.parse(localStorage.getItem('ainv_learned')||'[]');return Array.isArray(d)?d:[];}catch(e){return[];}}
+function learnedSave(list){try{localStorage.setItem('ainv_learned',JSON.stringify(list));}catch(e){}}
+function learnedAnswer(t){
+ var list=learnedList();
+ for(var i=0;i<list.length;i++){
+   var q=norm(list[i].q);
+   if(q&&(t===q||t.indexOf(q)>=0||q.indexOf(t)>=0))return list[i].a;
+ }
+ return null;
+}
+function renderLearned(){
+ var box=$('ainvLearned');if(!box)return;
+ var list=learnedList();
+ if(!list.length){box.innerHTML='<span style="opacity:.75">Abhi kuch nahi sikhaya. Maslan likhein: seekho: gate camera ka IP = 192.168.1.64</span>';return;}
+ box.innerHTML=list.map(function(it,i){
+   return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1"><b>'+esc(it.q)+'</b> = '+esc(it.a)+'</span><button type="button" class="ainvChip" data-ainv-del="'+i+'">Delete</button></div>';
+ }).join('');
+ Array.prototype.forEach.call(box.querySelectorAll('[data-ainv-del]'),function(b){
+   b.onclick=function(){var l=learnedList();l.splice(Number(b.getAttribute('data-ainv-del')),1);learnedSave(l);renderLearned();};
+ });
+}
+/* Gemini API: key sirf is device par, sirf Google ko jati hai. */
+function geminiKey(){try{return localStorage.getItem('ainv_gemini_key')||'';}catch(e){return '';}}
+function geminiModel(){try{return localStorage.getItem('ainv_gemini_model')||'gemini-3.5-flash-lite';}catch(e){return 'gemini-3.5-flash-lite';}}
+function keyStatus(){
+ var el=$('ainvKeyStatus');if(!el)return;
+ el.textContent=geminiKey()?('Online AI on hai (model: '+geminiModel()+'). Key is device par save hai.'):'Online AI off hai: neeche apni free Gemini API key dalen.';
+}
+function offlineContext(){
+ return savedDevices().then(function(list){
+   return 'Offline data summary (passwords kabhi share nahi hote): saved devices '+list.length+', sikhaye hue jawab '+learnedList().length+'.';
+ }).catch(function(){return '';});
+}
+function geminiCall(model,text,useSearch,ctx){
+ var body={
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. Hamesha Roman Urdu mein short, saaf aur practical jawab do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. '+ctx}]},
+  contents:[{role:'user',parts:[{text:text}]}]
+ };
+ if(useSearch)body.tools=[{google_search:{}}];
+ return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},
+  body:JSON.stringify(body)
+ }).then(function(r){
+   return r.json().catch(function(){return {};}).then(function(j){return {status:r.status,json:j};});
+ });
+}
+function askGemini(text){
+ if(!geminiKey()){
+   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Neeche settings mein apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "site vault mein ... dhundo", "seekho: sawal = jawab".');
+ }
+ if(typeof navigator!=='undefined'&&navigator.onLine===false){
+   return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakta. Offline commands try karein, ya internet on karke dobara poochhein.');
+ }
+ var useSearch=/search|latest|naya|new|price|qeemat|news|online|model|firmware|update/.test(norm(text));
+ return offlineContext().then(function(ctx){
+  var model=geminiModel();
+  return geminiCall(model,text,useSearch,ctx).then(function(res){
+   if((res.status===400||res.status===404)&&useSearch)return geminiCall(model,text,false,ctx);
+   if(res.status===404&&model!=='gemini-3.8-flash')return geminiCall('gemini-3.8-flash',text,false,ctx);
+   return res;
+  }).then(function(res){
+   if(res.status===200){
+     var c=res.json&&res.json.candidates&&res.json.candidates[0];
+     var parts=c&&c.content&&c.content.parts||[];
+     var out=parts.map(function(x){return x.text||'';}).join('').trim();
+     if(out)return esc(out).replace(/\n/g,'<br>');
+     return 'Gemini se khaali jawab aaya. Dobara try karein.';
+   }
+   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings mein key dobara check karke dalen.';
+   if(res.status===429)return 'Aaj ki free limit khatam ho gayi hai. Kal dobara try karein, ya AI Studio mein quota check karein.';
+   return 'Online AI se jawab nahi aaya (error '+res.status+'). Internet check karke dobara try karein.';
+  });
+ }).catch(function(){
+   return 'Internet tak nahi pohanch saka. Connection check karein; offline commands phir bhi chalte rahenge.';
+ });
 }
 function numAfter(t,re,dflt){var m=t.match(re);return m?parseFloat(m[1]):dflt;}
 function calcAnswer(t){
@@ -1138,21 +1232,43 @@ function searchSaved(q){
 function searchVault(q){
  openPage('vault');
  setTimeout(function(){
-  var inp=$('nvSearch');
-  if(inp){inp.value=q;inp.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(window.NetvoraVaultUI&&typeof window.NetvoraVaultUI.renderEntries==='function'){
+    window.NetvoraVaultUI.renderEntries(q);
+  }
+  var inputs=document.querySelectorAll('#nvSearch');
+  for(var i=0;i<inputs.length;i++){
+    if(inputs[i].placeholder&&/site/i.test(inputs[i].placeholder)){
+      inputs[i].value=q;inputs[i].dispatchEvent(new Event('input',{bubbles:true}));
+    }
+  }
  },350);
  return 'Site Vault khol diya hai aur "'+esc(q)+'" search laga di hai. Password wahan mask rahega; dekhna ho to vault mein PIN se unlock karke khud Show dabayen. Main chat mein password nahi dikhati.';
 }
 function helpText(){
- return 'Main <b>AinV Ai</b> hun, AinView ke andar offline assistant. Aise bol/likhein:<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault mein Dar Al Buteen dhundo"<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "bandwidth page kholo" / "calculator kholo" / "update check karo"<br>&bull; "camera offline hai kya check karun"';
+ return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; Koi bhi CCTV/network sawal online poochhein';
 }
 function handle(raw){
  var text=String(raw||'').trim();if(!text)return;
  userSay(text);
- var t=text.toLowerCase();
+ var t=norm(text);
  var ip=(t.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/)||[])[0];
  function done(html){say(html);}
  if(/^(help|madad|kya kar sakti|commands?)\b/.test(t)||t==='?'){done(helpText());return;}
+ var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\s*:?\s*(.+?)\s*=\s*(.+)$/i);
+ if(teach){
+   var list=learnedList();
+   var qk=norm(teach[1]);
+   list=list.filter(function(it){return norm(it.q)!==qk;});
+   list.push({q:teach[1].trim(),a:teach[2].trim()});
+   learnedSave(list);renderLearned();
+   done('Seekh liya: <b>'+esc(teach[1].trim())+'</b> = '+esc(teach[2].trim())+'<br>Ab jab ye poochhenge, yahi jawab dungi. Ye sirf is device par save hai.');
+   return;
+ }
+ if(/sikhaya|sikhaye|learned|yaad kya/.test(t)){
+   var ll=learnedList();
+   done(ll.length?('Sikhaye hue jawab:<br>'+ll.map(function(it){return '&bull; <b>'+esc(it.q)+'</b> = '+esc(it.a);}).join('<br>')):'Abhi kuch nahi sikhaya. Maslan: seekho: gate camera ka IP = 192.168.1.64');
+   return;
+ }
  if(/scan/.test(t)&&!/saved|vault/.test(t)){
    openPage('scanner');
    setTimeout(function(){
@@ -1162,8 +1278,8 @@ function handle(raw){
    },450);
    return;
  }
- if(/vault|site.*password|password.*site/.test(t)&&/(dhundo|search|find|dikhao|kholo|open)/.test(t)){
-   var q=t.replace(/.*(?:vault|site vault)(?:\s+mein|\s+me)?\s*/,'').replace(/\b(dhundo|search karo|search|find|dikhao|kholo|open karo|open)\b/g,'').trim();
+ if(/vault/.test(t)&&/(dhundo|search|find|dikhao|kholo|open)/.test(t)){
+   var q=t.replace(/.*vault\s*(?:mein)?\s*/,'').replace(/\b(dhundo|search karo|search|find|dikhao|kholo|open karo|open)\b/g,'').trim();
    done(searchVault(q||text));return;
  }
  if(ip&&/(search|dhundo|find|saved|dikhao)/.test(t)){searchSaved(ip).then(done);return;}
@@ -1172,6 +1288,13 @@ function handle(raw){
    if(q2&&q2.length>1){searchSaved(q2).then(done);}
    else{openPage('saved');done('Saved Devices khol diye hain.');}
    return;
+ }
+ if(/(dhundo|search karo)$/.test(t)||/\bdhundo\b/.test(t)){
+   var gq=t.replace(/\b(dhundo|search karo|search|find)\b/g,'').trim();
+   if(gq&&gq.length>1){
+     searchSaved(gq).then(function(r){done(r+'<br>'+searchVault(gq));});
+     return;
+   }
  }
  var calc=calcAnswer(t);
  if(calc&&(/(bandwidth|mbps|disk|recording|storage|poe|tb|gb)/.test(t))){done(calc);return;}
@@ -1182,8 +1305,11 @@ function handle(raw){
      if(openPage(key)){done(PAGES[key].label+' khol diya hai.');return;}
    }
  }
+ var learned=learnedAnswer(t);
+ if(learned){done(esc(learned).replace(/\n/g,'<br>'));return;}
  for(var j=0;j<KB.length;j++){if(KB[j][0].test(t)){done(KB[j][1]);return;}}
- done('Ye command samajh nahi aayi, main guess nahi karungi.<br>'+helpText());
+ say('Online soch rahi hun...');
+ askGemini(text).then(done);
 }
 function buildUI(){
  if($('ainvAssistant'))return;
@@ -1196,7 +1322,7 @@ function buildUI(){
  if(!isAndroid)section.style.display='none';
  section.innerHTML='<div class="card" id="ainvAssistant" style="padding:16px">'
   +'<h2 style="margin:4px 0">AinV Ai</h2>'
-  +'<p style="opacity:.85;margin:4px 0 10px">Offline inbuilt assistant. Bol kar ya likh kar kaam karwayen: scan, search, calculation, page kholna, CCTV/network sawal.</p>'
+  +'<p style="opacity:.85;margin:4px 0 10px">Online Gemini AI + offline app data. Bol kar ya likh kar kaam karwayen: scan, search, calculation, CCTV/network sawal.</p>'
   +'<div id="ainvLog" style="max-height:46vh;overflow-y:auto;padding-right:4px"></div>'
   +'<div style="margin:8px 0">'
   +['Scan karo','Saved devices dikhao','10 camera 4MP bandwidth','Camera offline hai kya check karun','Update check karo'].map(function(c){
@@ -1205,7 +1331,18 @@ function buildUI(){
   +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
   +'<input id="ainvInput" placeholder="Maslan: scan karo / 16 camera 7 din disk" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
   +'<button type="button" id="ainvMic" class="btn" title="Bol kar likhein">&#127908;</button>'
-  +'<button type="button" id="ainvSend" class="btn">Bhejein</button></div></div>';
+  +'<button type="button" id="ainvSend" class="btn">Bhejein</button></div>'
+  +'<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Online AI settings (Gemini API key)</summary>'
+  +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
+  +'<p style="opacity:.75;margin:4px 0">Free key: aistudio.google.com/apikey par Google account se Create API key. Key sirf is device par save hoti hai, chat ya GitHub mein nahi jati.</p>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+  +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Gemini API key yahan paste karein" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
+  +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
+  +'<button type="button" id="ainvKeySave" class="btn">Key save karo</button>'
+  +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div></details>'
+  +'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Sikhaye hue jawab</summary>'
+  +'<div id="ainvLearned" style="margin:8px 0"></div></details>'
+  +'</div>';
  var main=document.querySelector('main')||document.body;
  main.appendChild(section);
  /* nav entry */
@@ -1249,7 +1386,20 @@ function buildUI(){
      rec.start();say('Sun rahi hun... bolen.');
    }catch(e){say('Mic shuru nahi hua. Likha kar command dein.');}
  };
- say('Assalam-o-Alaikum, main <b>AinV Ai</b> hun. "scan karo" bolen, ya neeche chips dabayen. Help ke liye "help" likhein.');
+ var modelSel=$('ainvModel');if(modelSel)modelSel.value=geminiModel();
+ $('ainvKeySave').onclick=function(){
+   var v=$('ainvKey').value.trim();
+   if(!v){say('Pehle key paste karein, phir save dabayen.');return;}
+   try{localStorage.setItem('ainv_gemini_key',v);localStorage.setItem('ainv_gemini_model',$('ainvModel').value);}catch(e){}
+   $('ainvKey').value='';keyStatus();
+   say('Key save ho gayi, sirf is device par. Ab koi bhi sawal poochhein, online jawab dungi.');
+ };
+ $('ainvKeyDel').onclick=function(){
+   try{localStorage.removeItem('ainv_gemini_key');}catch(e){}
+   $('ainvKey').value='';keyStatus();say('Key delete ho gayi. Online AI band hai, offline commands chalte rahenge.');
+ };
+ keyStatus();renderLearned();
+ say('Main <b>AinV Ai</b> hun. Online sawal, scan, search, calculation - bolen ya likhein. Help ke liye "help" likhein.');
 }
 function wireLogoMenu(){
  var logo=document.querySelector('header .brandLogo')||document.querySelector('.brandLogo');
@@ -1268,9 +1418,8 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel}};
 })();
-
 '''
 
 
