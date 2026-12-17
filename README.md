@@ -4,11 +4,13 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
-## v1.5.12.15
+## v1.5.12.16
+
+- Saved Devices duplicates fixed (dedupe by IP, MAC/model/brand merged), Bandwidth calculation clearer (decimal %, estimate basis, brand auto from device), clicking a device IP opens its page in the browser, table headers readable, Current Subnet vs Specified Range clearly different, professional design with subtle pattern, and Check Update now shows a direct Download button (EXE on desktop, APK on Android).
 
 - Bandwidth / Load page: select one camera for its Mbps, select all for total load and NVR incoming Mbps, switch uplink load vs capacity (100 Mbps / 1 Gbps / 10 Gbps) with OK/Warning/Overload verdict. Measured bitrate comes from the device encoder config (Hikvision ISAPI, Dahua Encode CGI, ONVIF) only when the device answers; otherwise the value is clearly labelled ESTIMATE. Switch model capacity (switching capacity, uplink, PoE budget, approx camera count) from a built-in database; online spec search runs only after the user taps OK in the app and sends only the model string. SNMP v2c uplink load for managed switches (community typed by user, never saved).
 - Scan popups fix retained: ping/arp/traceroute console windows no longer flash on Windows during scan (CREATE_NO_WINDOW), sidebar navigation hardened, Free IPs collapsed by default.
-- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.15/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.15/Netvora.exe)
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.exe)
 
 ## v1.5.12.12
 

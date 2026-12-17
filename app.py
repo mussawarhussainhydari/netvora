@@ -18,11 +18,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.15"
+VERSION = "1.5.12.16"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 277
+VERSION_CODE = 278
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -58,6 +58,26 @@ def db():
     CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY, site_id INTEGER, name TEXT, type TEXT, brand TEXT, model TEXT, ip TEXT, mac TEXT, location TEXT, status TEXT, notes TEXT, updated TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS faults(id INTEGER PRIMARY KEY, site_id INTEGER, device_id INTEGER, title TEXT, detail TEXT, solution TEXT, status TEXT DEFAULT 'open', created TEXT DEFAULT CURRENT_TIMESTAMP, closed TEXT);
     """)
+    try:
+        rows=[dict(r) for r in c.execute("SELECT * FROM devices WHERE ip IS NOT NULL AND ip<>''")]
+        by={}
+        for r in rows: by.setdefault(str(r["ip"]).lower(),[]).append(r)
+        for ip,group in by.items():
+            if len(group)<2: continue
+            group.sort(key=lambda r: sum(1 for v in r.values() if v not in (None,"")), reverse=True)
+            keep=dict(group[0])
+            for r in group[1:]:
+                for k,v in r.items():
+                    if v in (None,""): continue
+                    if k=="brand" and keep.get("brand") in (None,"","Other"): keep[k]=v
+                    elif k=="model" and len(str(v))>len(str(keep.get("model") or "")): keep[k]=v
+                    elif keep.get(k) in (None,""): keep[k]=v
+            c.execute("UPDATE devices SET name=?,type=?,brand=?,model=?,mac=?,location=?,status=?,notes=? WHERE id=?",
+                (keep.get("name"),keep.get("type"),keep.get("brand"),keep.get("model"),keep.get("mac"),keep.get("location"),keep.get("status"),keep.get("notes"),keep["id"]))
+            for r in group[1:]: c.execute("DELETE FROM devices WHERE id=?",(r["id"],))
+        c.commit()
+    except Exception:
+        pass
     return c
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if platform.system() == "Windows" else 0
@@ -194,7 +214,7 @@ def check_update():
         update_available = tuple(int(x) for x in remote.get("version","0").split(".") if x.isdigit()) > tuple(int(x) for x in VERSION.split("."))
     return {"current":VERSION,"current_code":VERSION_CODE,"latest":remote.get("version",""),
             "latest_code":remote_code,"update_available":update_available,
-            "download_url":remote.get("download_url",""),"apk_url":remote.get("apk_url",""),"exe_url":remote.get("exe_url",""),"notes":remote.get("notes","")}
+            "download_url":remote.get("download_url",""),"apk_url":remote.get("apk_url",""),"exe_url":remote.get("exe_url",""),"setup_url":remote.get("setup_url",""),"notes":remote.get("notes","")}
 
 def apply_update():
     info = check_update()
@@ -226,8 +246,26 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .row b{color:#456}.free{display:flex;flex-wrap:wrap;gap:6px}.free span{background:#e7f6ec;border:1px solid #bfe3cc;padding:4px 8px;border-radius:8px;font-size:13px}
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
-header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.15</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}/* v1.5.12.16 professional design: subtle pattern, clear contrast */
+body{background-color:#eef3f8;background-image:radial-gradient(rgba(18,60,105,.07) 1px,transparent 1.4px),linear-gradient(135deg,#eef3f8 0%,#e7f0ea 55%,#eef3f8 100%);background-size:22px 22px,100% 100%;font-size:15.5px;line-height:1.45}
+header{background:linear-gradient(160deg,#0b2e25,#0e4d38);box-shadow:2px 0 14px rgba(0,0,0,.18)}
+nav{background:linear-gradient(180deg,#0e3b2e,#0a2c22)}
+nav button{font-size:15px;border:1px solid transparent}
+nav button.on{background:linear-gradient(90deg,#18a058,#0f7a44);box-shadow:0 2px 8px rgba(24,160,88,.4)}
+section{background:rgba(255,255,255,.96);border:1px solid #d7e3ef;border-radius:16px;box-shadow:0 4px 18px rgba(18,60,105,.10);padding:20px}
+h2{color:#0b2e25;margin-top:2px}h3{color:#123c69}
+button{font-weight:600;border-radius:9px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+button:disabled{opacity:.55;cursor:default;box-shadow:none}
+input,select,textarea{font-size:15px;background:#fff}
+input:disabled{background:#e5e7eb;color:#475569}
+table{font-size:14.5px}
+table thead th{background:#123c69!important;color:#ffffff!important;font-weight:700;padding:9px 8px;text-align:left}
+table tbody tr:nth-child(even){background:#f2f7fc}
+table tbody tr:hover{background:#e8f1fb}
+a{color:#0b5ed7}
+.card{border-color:#d7e3ef;box-shadow:0 2px 8px rgba(18,60,105,.07)}
+</style>
+<header><h1>Netvora</h1><div>Version 1.5.12.16</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -240,7 +278,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.15</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.16</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -263,10 +301,16 @@ async function j(u,o){let r=await fetch(u,o);return r.json()}
 function esc(x){return String(x??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function tab(id,btn){try{document.querySelectorAll('section.page,section.tabpage').forEach(function(s){var p=s.parentNode;while(p&&p!==document.body){if(p.classList&&(p.classList.contains('page')||p.classList.contains('tabpage'))){p.parentNode.appendChild(s);break;}p=p.parentNode;}});}catch(e){}if(id==='resetTab'&&typeof populateResetDevices==='function')populateResetDevices();document.querySelectorAll('.tab').forEach(x=>x.style.display='none');document.getElementById(id).style.display='block';
 document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));btn.classList.add('on');if(id=='siteTab')loadAll()}
+let NV_UPDATE_EXE='';
 async function checkUpdate(){updmsg.textContent='Checking...';let d=await j('/api/update/check');
 if(d.error){updmsg.textContent=d.error;return}
-updmsg.textContent=d.update_available?('Update available: v'+d.latest+' (current v'+d.current+')'):('Aap latest version v'+d.current+' par hain ✓');
-updBtn.style.display=d.update_available?'inline-block':'none'}
+NV_UPDATE_EXE=d.setup_url||d.exe_url||'';
+updmsg.textContent=d.update_available?('Update available: v'+d.latest+' (current v'+d.current+') - Download button dabayein'):('Aap latest version v'+d.current+' par hain \u2713');
+let db=document.getElementById('updDownloadBtn');if(db){db.style.display=d.update_available?'inline-block':'none';db.textContent='Download & Install v'+d.latest;}}
+async function downloadUpdateExe(){let db=document.getElementById('updDownloadBtn');if(db)db.disabled=true;updmsg.textContent='Update download ho raha hai, phir install ho kar Netvora dobara khulega...';
+try{let d=await j('/api/update/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:NV_UPDATE_EXE})});
+updmsg.textContent=d.ok?(d.installing?'Download complete, installer chal raha hai - Netvora band ho kar nayi version mein dobara khulega. Data mehfooz hai.':('Download complete: '+d.path+' ('+Math.round(d.bytes/1024)+' KB).')):('Download nahi hua: '+(d.error||'unknown'));}catch(e){updmsg.textContent='Download nahi hua: '+e.message}
+if(db)db.disabled=false}
 async function applyUpdate(){if(!confirm('Update install karun? Site data mehfooz rahega.'))return;
 let d=await j('/api/update/apply',{method:'POST'});updmsg.textContent=d.note||d.error||'Done'}
 async function doScanRange(){scanmsg.textContent='Scanning range, please wait...';let d=await j('/api/scan?start='+encodeURIComponent(sip.value)+'&end='+encodeURIComponent(eip.value));
@@ -2005,8 +2049,12 @@ function deviceLabel(d){let h=String(d.hostname||d.name||'').trim();if(h&&h!==d.
 function deviceCard(d,i,src){let model=modelFromSerial(d.serial,d.model);let saved=isSaved(d);let rows=[['Hostname',deviceLabel(d)],['Type',d.type||d.device_type],['Brand',d.brand],['Model',model],['Serial',d.serial],['MAC',d.mac],['Ports',(d.ports||d.open_ports||[]).join(', ')||d.port],['Status',d.status||d.activation||'online']].filter(r=>r[1]&&String(r[1]).trim()&&String(r[1]).trim()!=='-');return `<article class=device-card><h4>${esc(d.ip||'No IP')} <small>${esc(deviceLabel(d))}</small></h4>`+rows.map(r=>`<p><b>${r[0]}:</b> ${esc(r[1])}</p>`).join('')+`<button class="savebtn${saved?' saved':''}" ${saved?'disabled':''} onclick="saveDevice(${i},'${src}',this)">${saved?'Saved':'Save'}</button></article>`}
 function render(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=((typeof DEV!=="undefined"?DEV:window.DEV)||[]).map((d,i)=>[d,i]).filter(([d])=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('scanOut');if(out)out.innerHTML='<h3>Online devices ('+list.length+' / '+((typeof DEV!=="undefined"?DEV:window.DEV)||[]).length+')</h3><div class=device-grid>'+list.map(([d,i])=>deviceCard(d,i,'scan')).join('')+'</div>';let f=document.getElementById('freeOut');if(f)f.innerHTML='<h3>Free IPs ('+(window.FREE||[]).length+')</h3><p>'+(window.FREE||[]).map(esc).join(', ')+'</p>'}
 async function saveDevice(i,src,btn){let d=(src==='sadp'?window.SADP:window.DEV)[i];if(!d||isSaved(d))return;let payload={...d,model:modelFromSerial(d.serial,d.model)};try{let r=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error(r.status)}catch(e){let all=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));if(!all.some(x=>devKey(x)===devKey(payload)))all.push(payload);localStorage.setItem('netvora_saved',JSON.stringify(all))}window.SAVED.push(payload);if(btn){btn.textContent='Saved';btn.disabled=true;btn.classList.add('saved')}render();if(src==='sadp'&&typeof renderDiscovery==='function')renderDiscovery()}
-async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[]}catch(e){window.SAVED=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}))}let local=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));local.forEach(d=>{if(!window.SAVED.some(x=>devKey(x)===devKey(d)))window.SAVED.push(d)});renderSaved();render()}
-function renderSaved(){let q=(document.getElementById('savedSearch')?.value||'').toLowerCase();let list=(window.SAVED||[]).filter(d=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('savedOut');if(!out)return;let cell=v=>esc(v&&String(v).trim()?v:'—');out.innerHTML='<p>'+list.length+' saved device(s)</p>'+(list.length?'<div style="overflow:auto;border:1px solid #cfe3d8;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#0e3b2e;color:#fff"><th style="text-align:left;padding:8px">IP</th><th style="text-align:left;padding:8px">Name</th><th style="text-align:left;padding:8px">Type</th><th style="text-align:left;padding:8px">Brand</th><th style="text-align:left;padding:8px">Model</th><th style="text-align:left;padding:8px">Serial</th><th style="text-align:left;padding:8px">MAC</th><th style="text-align:left;padding:8px">Ports</th><th style="text-align:left;padding:8px">Status</th></tr></thead><tbody>'+list.map(d=>'<tr style="border-top:1px solid #e2eee7"><td style="padding:7px 8px"><b>'+cell(d.ip)+'</b></td><td style="padding:7px 8px">'+cell(deviceLabel(d))+'</td><td style="padding:7px 8px">'+cell(d.type)+'</td><td style="padding:7px 8px">'+cell(d.brand)+'</td><td style="padding:7px 8px">'+cell(modelFromSerial(d.serial,d.model))+'</td><td style="padding:7px 8px">'+cell(d.serial)+'</td><td style="padding:7px 8px">'+cell(d.mac)+'</td><td style="padding:7px 8px">'+cell((d.ports||d.open_ports||[]).join(', '))+'</td><td style="padding:7px 8px">'+cell(d.status||'Saved')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No saved devices yet. Scan kar ke Save dabayein.</p>')}
+async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[]}catch(e){window.SAVED=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}))}let local=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));local.forEach(d=>{if(!window.SAVED.some(x=>x.ip===d.ip))window.SAVED.push(d)});
+let _seen={},_clean=[];(window.SAVED||[]).forEach(d=>{if(!d||!d.ip)return;let k=String(d.ip).toLowerCase();if(_seen[k]){let o=_seen[k];Object.keys(d).forEach(f=>{let v=d[f];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;if(f==='brand'&&(o.brand==='Other'||!o.brand)){o.brand=v;return;}if(f==='model'&&String(v).length>String(o.model||'').length){o.model=v;return;}if(!o[f]||(Array.isArray(o[f])&&!o[f].length))o[f]=v;});}else{_seen[k]=d;_clean.push(d);}});
+window.SAVED=_clean;try{localStorage.setItem('netvora_devices',JSON.stringify(_clean));localStorage.setItem('netvora_saved','[]');localStorage.setItem('netvoraSavedIps','[]');}catch(e){}
+renderSaved();render()}
+function renderSaved(){let q=(document.getElementById('savedSearch')?.value||'').toLowerCase();let list=(window.SAVED||[]).filter(d=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('savedOut');if(!out)return;let cell=v=>esc(v&&String(v).trim()?v:'—');out.innerHTML='<p>'+list.length+' saved device(s)</p>'+(list.length?'<div style="overflow:auto;border:1px solid #cfe3d8;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#0e3b2e;color:#fff"><th style="text-align:left;padding:8px">IP</th><th style="text-align:left;padding:8px">Name</th><th style="text-align:left;padding:8px">Type</th><th style="text-align:left;padding:8px">Brand</th><th style="text-align:left;padding:8px">Model</th><th style="text-align:left;padding:8px">Serial</th><th style="text-align:left;padding:8px">MAC</th><th style="text-align:left;padding:8px">Ports</th><th style="text-align:left;padding:8px">Status</th></tr></thead><tbody>'+list.map((d,ri)=>'<tr style="border-top:1px solid #d7e3ef;background:'+(ri%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px"><a href="http://'+cell(d.ip)+'" data-open-ip="'+cell(d.ip)+'" title="Browser mein kholein" style="color:#0b5ed7;font-weight:700;text-decoration:underline">'+cell(d.ip)+'</a></td><td style="padding:7px 8px">'+cell(deviceLabel(d))+'</td><td style="padding:7px 8px">'+cell(d.type)+'</td><td style="padding:7px 8px">'+cell(d.brand)+'</td><td style="padding:7px 8px">'+cell(modelFromSerial(d.serial,d.model))+'</td><td style="padding:7px 8px">'+cell(d.serial)+'</td><td style="padding:7px 8px">'+cell(d.mac)+'</td><td style="padding:7px 8px">'+cell((d.ports||d.open_ports||[]).join(', '))+'</td><td style="padding:7px 8px">'+cell(d.status||'Saved')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No saved devices yet. Scan kar ke Save dabayein.</p>')}
+document.addEventListener('click',e=>{let a=e.target.closest?e.target.closest('[data-open-ip]'):null;if(a&&a.closest('#savedOut')){e.preventDefault();let ip=a.getAttribute('data-open-ip');fetch('/api/open-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}).catch(()=>window.open('http://'+ip,'_blank'));}});
 document.addEventListener('DOMContentLoaded',()=>{let scan=document.getElementById('scanTab');let out=document.getElementById('scanOut'),free=document.getElementById('freeOut');let sadp=[...scan.querySelectorAll('.card')].find(c=>/SADP|Discovery/i.test(c.textContent));if(sadp&&out){scan.insertBefore(out,sadp);if(free)scan.insertBefore(free,sadp)}let tools=document.getElementById('netvoraScanTools');if(tools&&scan&&!scan.contains(tools))scan.appendChild(tools);document.querySelectorAll('body > .card, body > section:not(.tab)').forEach(el=>{if(scan&&/Scan tools|confidence/i.test(el.textContent))scan.appendChild(el)});let seen={};document.querySelectorAll('nav button').forEach(b=>{let k=(b.dataset.tab||b.dataset.page||'')+'|'+b.textContent.trim().replace(/^[^A-Za-z]+/,'');let txt=b.textContent.trim().replace(/^[^A-Za-z]+/,'');if(seen[k]||seen['txt:'+txt])b.remove();seen[k]=1;seen['txt:'+txt]=1});tab('home');loadSaved()});
 </script>"""
 
@@ -2058,6 +2106,37 @@ class H(BaseHTTPRequestHandler):
                 self.send_json(snmp_uplink(data.get("ip"), data.get("community",""))); return
             if u.path == "/api/switch/specs":
                 self.send_json(online_switch_specs(data.get("model"), data.get("confirm") is True)); return
+            if u.path == "/api/open-device":
+                ip = str(data.get("ip","")).strip()
+                try: ipaddress.IPv4Address(ip)
+                except Exception: self.send_json({"error":"valid IP nahi"},400); return
+                import webbrowser; webbrowser.open("http://" + ip)
+                self.send_json({"ok":True,"url":"http://" + ip}); return
+            if u.path == "/api/update/download":
+                info = check_update(); url = str(data.get("url") or info.get("exe_url") or "")
+                if not url.startswith("https://github.com/mussawarhussainhydari/netvora/releases/download/"):
+                    self.send_json({"error":"Update link mehfooz nahi laga, roka gaya."},400); return
+                dest_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+                os.makedirs(dest_dir, exist_ok=True)
+                is_setup = url.endswith("Netvora-Setup.exe")
+                dest = os.path.join(dest_dir, "Netvora-Setup-v%s.exe" % (info.get("latest") or "update") if is_setup else "Netvora-v%s.exe" % (info.get("latest") or "update"))
+                total = 0
+                with urllib.request.urlopen(url, timeout=60) as r, open(dest + ".part","wb") as f:
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk: break
+                        f.write(chunk); total += len(chunk)
+                os.replace(dest + ".part", dest)
+                if is_setup and platform.system() == "Windows":
+                    # Launch installer silently; it replaces the installed
+                    # app, keeps %APPDATA%\Netvora data, and relaunches.
+                    subprocess.Popen([dest, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+                                     creationflags=NO_WINDOW)
+                    self.send_json({"ok":True,"path":dest,"bytes":total,"installing":True})
+                    import threading as _t
+                    _t.Timer(2.0, lambda: os._exit(0)).start()
+                    return
+                self.send_json({"ok":True,"path":dest,"bytes":total}); return
             if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
             if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return
@@ -2072,6 +2151,11 @@ class H(BaseHTTPRequestHandler):
                 cur = c.execute("INSERT INTO sites(name,location,notes) VALUES(?,?,?)",
                                 (data.get("name"),data.get("location"),data.get("notes")))
             elif u.path == "/api/devices":
+                existing = c.execute("SELECT id FROM devices WHERE lower(ip)=lower(?)", (str(data.get("ip") or ""),)).fetchone() if data.get("ip") else None
+                if existing:
+                    c.execute("UPDATE devices SET name=COALESCE(NULLIF(?,''),name),type=COALESCE(NULLIF(?,''),type),brand=CASE WHEN ? NOT IN ('','Other') THEN ? ELSE brand END,model=CASE WHEN length(COALESCE(?,''))>length(COALESCE(model,'')) THEN ? ELSE model END,mac=COALESCE(NULLIF(?,''),mac),status=COALESCE(NULLIF(?,''),status) WHERE id=?",
+                        (data.get("name"),data.get("type"),data.get("brand") or "",data.get("brand"),data.get("model"),data.get("model"),data.get("mac"),data.get("status"),existing[0]))
+                    c.commit(); self.send_json({"ok":True,"id":existing[0],"duplicate_prevented":True}); return
                 cur = c.execute("INSERT INTO devices(site_id,name,type,brand,model,ip,mac,location,status,notes) VALUES(?,?,?,?,?,?,?,?,?,?)",
                     (data.get("site_id"),data.get("name"),data.get("type"),data.get("brand"),data.get("model"),
                      data.get("ip"),data.get("mac"),data.get("location"),data.get("status"),data.get("notes")))

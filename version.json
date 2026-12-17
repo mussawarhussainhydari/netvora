@@ -1,10 +1,11 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.15",
-  "version_code": 277,
-  "versionCode": 277,
+  "version": "1.5.12.16",
+  "version_code": 278,
+  "versionCode": 278,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.15/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.15/Netvora.exe",
-  "notes": "Netvora v1.5.12.15: Bandwidth / Load page - per-camera Mbps (measured via ISAPI/Dahua/ONVIF encoder config when device answers, otherwise clearly labelled estimate), selected-camera total, NVR incoming total, switch uplink load vs capacity with warning, switch model capacity from built-in database, online spec search only after in-app OK, SNMP uplink load. Scan popup fix and proper desktop own-window app retained. Permanent Android signing."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.exe",
+  "notes": "Netvora v1.5.12.16: Saved Devices duplicates fixed (dedupe by IP, merged MAC/model/brand), Bandwidth calculation clearer (decimal %, estimate basis, brand auto from device), IP click opens device page in browser, table headers readable (white on dark), Current Subnet vs Specified Range clear difference, professional design with subtle pattern, Check Update now shows direct Download button (EXE/APK). Permanent signing.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora-Setup.exe"
 }

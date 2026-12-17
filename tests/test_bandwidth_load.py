@@ -1,4 +1,4 @@
-"""Netvora v1.5.12.15 Bandwidth / Load tests.
+"""Netvora v1.5.12.16 Bandwidth / Load tests.
 
 Math, estimate labelling, switch DB, capacity verdict, online-permission
 gate, SNMP BER parsing, and 3-copy sync (bandwidth.js, net_tools.py,
@@ -27,7 +27,7 @@ assert.equal(a.estimateMbps({type:'Camera',model:'DS-2CD2043 4MP'}),5);
 assert.equal(a.estimateMbps({type:'Camera'}),3);
 assert.equal(a.estimateMbps({type:'NVR'}),0);
 // measured beats estimate, manual beats estimate
-assert.deepEqual(a.deviceMbps({type:'Camera',measuredMbps:6.5}),{mbps:6.5,source:'measured'});
+assert.deepEqual(a.deviceMbps({type:'Camera',measuredMbps:6.5}),{mbps:6.5,source:'measured',basis:'device se asal encoder bitrate'});
 assert.equal(a.deviceMbps({type:'Camera',manualMbps:2}).source,'manual');
 assert.equal(a.deviceMbps({type:'Camera'}).source,'estimate');
 // totals: 1 measured 6 + 2 estimate 3+5 = 14
@@ -78,9 +78,9 @@ assert parsed["1.3.6.1.2.1.2.2.1.10.1"] == 123456, parsed
 
 # version pins
 v = json.load(open(os.path.join(ROOT, "version.json")))
-assert v["version"] == "1.5.12.15" and v["version_code"] == 277, v
+assert v["version"] == "1.5.12.16" and v["version_code"] == 278, v
 import app
-assert app.VERSION == "1.5.12.15" and app.VERSION_CODE == 277
+assert app.VERSION == "1.5.12.16" and app.VERSION_CODE == 278
 html = app.HTML.replace("/*netvora-extra-marker*/", app.EXTRA_JS)
 assert "NetvoraBandwidth" in html and "Bandwidth / Load" in html
 print("bandwidth_load tests ok")

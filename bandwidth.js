@@ -1,4 +1,4 @@
-/* Netvora Bandwidth / Load v1.5.12.15 (original code).
+/* Netvora Bandwidth / Load v1.5.12.16 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -32,10 +32,17 @@ function estimateMbps(d){
   keys.forEach(function(k){if(Math.abs(k-mp)<Math.abs(best-mp))best=k;});
   return per[best];
 }
+function estimateBasis(d){
+  var t=(s(d&&d.type)+' '+s(d&&d.model)+' '+s(d&&d.name)+' '+s(d&&d.hostname)).toLowerCase();
+  if(/nvr|dvr|xvr|recorder/.test(t))return 'NVR/DVR - camera nahi';
+  var mb=estimateMbps(d);
+  var cls=mb>=12?'4K/8MP class':(mb>=6?'5MP class':(mb>=5?'4MP class':(mb>=4?'3MP class':(mb>=3?'2MP/1080p class':'1MP/720p class'))));
+  return 'andaza: '+cls+' = '+mb+' Mbps (asal ke liye Measured dabayein)';
+}
 function deviceMbps(d){
-  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured'};
-  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual'};
-  return{mbps:estimateMbps(d),source:'estimate'};
+  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured',basis:'device se asal encoder bitrate'};
+  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual',basis:'aapka likha hua Mbps'};
+  return{mbps:estimateMbps(d),source:'estimate',basis:estimateBasis(d)};
 }
 function totalMbps(list){
   var t=0,measured=0,estimated=0;
@@ -46,9 +53,10 @@ function totalMbps(list){
 function capacityVerdict(loadMbps,capacityMbps){
   var cap=num(capacityMbps),load=num(loadMbps);
   if(cap<=0)return{percent:0,level:'unknown',text:'Capacity maloom nahi'};
-  var pct=Math.round(load/cap*100);
-  if(pct>=90)return{percent:pct,level:'overload',text:'OVERLOAD - camera ruk ruk kar chal sakte hain, load kam karein ya uplink tez karein'};
-  if(pct>=70)return{percent:pct,level:'warning',text:'Warning - uplink 70% se zyada bhara hai, headroom kam hai'};
+  var pctRaw=load/cap*100;
+  var pct=pctRaw<10?Math.round(pctRaw*10)/10:Math.round(pctRaw);
+  if(pctRaw>=90)return{percent:pct,level:'overload',text:'OVERLOAD - camera ruk ruk kar chal sakte hain, load kam karein ya uplink tez karein'};
+  if(pctRaw>=70)return{percent:pct,level:'warning',text:'Warning - uplink 70% se zyada bhara hai, headroom kam hai'};
   return{percent:pct,level:'ok',text:'OK - uplink par jagah hai'};
 }
 function camerasForUplink(capacityMbps,perCamMbps){
@@ -115,7 +123,7 @@ function switchCapacityText(e,perCam){
 }
 
 var api={estimateMbps:estimateMbps,deviceMbps:deviceMbps,totalMbps:totalMbps,
-  capacityVerdict:capacityVerdict,camerasForUplink:camerasForUplink,
+  capacityVerdict:capacityVerdict,estimateBasis:estimateBasis,camerasForUplink:camerasForUplink,
   lookupSwitch:lookupSwitch,switchCapacityText:switchCapacityText,SWITCH_DB:SWITCH_DB};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;}
 if(typeof document==='undefined')return;
@@ -129,7 +137,7 @@ function collectDevices(){
   var rows=[],seen={};
   function add(d,src){
     if(!d||!s(d.ip))return;
-    var key=s(d.ip);if(seen[key])return;seen[key]=1;
+    var key=s(d.ip);if(seen[key]){var ex=rows.filter(function(x){return x.ip===key;})[0];if(ex){if(!ex.brand||ex.brand==='Other')ex.brand=s(d.brand||d.vendor)||ex.brand;if(!ex.model)ex.model=s(d.model);if(!ex.name)ex.name=s(d.hostname||d.name);if(!ex.type)ex.type=s(d.type||d.category);}return;}seen[key]=1;
     rows.push({ip:s(d.ip),name:s(d.hostname||d.name),type:s(d.type||d.category),
       model:s(d.model),brand:s(d.brand||d.vendor),mac:s(d.mac),source:src,
       measuredMbps:num(d.measuredMbps),manualMbps:num(d.manualMbps)});
@@ -161,11 +169,11 @@ function renderDevices(){
       return '<label style="display:flex;gap:8px;align-items:center;padding:7px 8px;border-bottom:1px solid #e2eee7;cursor:pointer">'+
       '<input type="checkbox" class="bwPick" data-ip="'+esc(d.ip)+'" '+(state.selected[d.ip]?'checked':'')+'>'+
       '<span style="flex:1"><b>'+esc(d.ip)+'</b> '+esc(d.name||d.type||'')+' '+esc(d.model||'')+
-      '<br><small>'+esc(d.brand||'')+' '+esc(d.type||'')+' ('+esc(d.source)+')</small></span>'+
+      '<br><small>'+esc(d.brand||'')+' '+esc(d.type||'')+' ('+esc(d.source)+') - '+esc(r.basis||'')+'</small></span>'+
       '<b>'+r2(r.mbps)+' Mbps</b> '+badge(r.source)+'</label>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('.bwPick'),function(c){
-      c.onchange=function(){state.selected[c.getAttribute('data-ip')]=c.checked;renderTotals();};
+      c.onchange=function(){state.selected[c.getAttribute('data-ip')]=c.checked;var sel=selectedDevices();if(sel.length===1&&sel[0].brand){var bsel=el('bwBrand');var bb=/dahua|imou/i.test(sel[0].brand+' '+sel[0].model)?'Dahua':(/hikvision/i.test(sel[0].brand)?'Hikvision':(/unv|uniview/i.test(sel[0].brand)?'UNV':null));if(bsel&&bb)bsel.value=bb;}renderTotals();};
     });
   }
   renderTotals();
@@ -220,8 +228,9 @@ function fetchMeasured(){
   setStatus('Measured bitrate le raha hun... '+sel.length+' device');
   var done=0,okCount=0;
   sel.forEach(function(d){
-    nativeCall('bitrate:'+d.ip,'fetchBitrate',[d.ip,brand,user,pass],'/api/bitrate',
-      {ip:d.ip,brand:brand,username:user,password:pass}).then(function(r){
+    var devBrand=/dahua|imou/i.test((d.brand||'')+' '+(d.model||''))?'Dahua':(/hikvision/i.test(d.brand||'')?'Hikvision':(/unv|uniview/i.test(d.brand||'')?'UNV':brand));
+    nativeCall('bitrate:'+d.ip,'fetchBitrate',[d.ip,devBrand,user,pass],'/api/bitrate',
+      {ip:d.ip,brand:devBrand,username:user,password:pass}).then(function(r){
       done++;
       if(r&&num(r.mbps)>0){d.measuredMbps=num(r.mbps);okCount++;}
       if(done===sel.length){
