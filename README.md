@@ -4,6 +4,11 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
+## v1.5.12.11
+
+- Desktop scan HTTP 404 fixed (POST /api/scan), duplicate Device Management / Site Vault / Home removed, Home Device Management summary, Current Subnet / Specified Range scanner with Export CSV and Manually Add, clean Saved Devices table.
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.exe)
+
 ## v1.5.12.10
 - Added Wisenet / Hanwha (Hanwha Vision, formerly Samsung Techwin) and CP Plus (Aditya Infotech) camera brands: scanner brand tabs/filters beside Hikvision, Dahua, UNV and ZK; detection by MAC OUI, hostname/model keywords, ONVIF scopes/manufacturer and HTTP title/banner; Device Reset brand list with official reset guidance; NVR Camera Passwords brand options.
 

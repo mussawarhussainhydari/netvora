@@ -1208,8 +1208,8 @@ function previewSelectedCount() {
   return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;
 }
 function previewListHtml() {
-    var rows = state.preview.map(function(e, i) {
-      return '<tr><td><input type="checkbox" id="nvPrev' + i + '" checked></td>' +
+    var rows = previewVisibleIndexes().map(function(i) { var e = state.preview[i];
+      return '<tr><td><input type="checkbox" id="nvPrev' + i + '"' + (state.previewSelected[i] ? ' checked' : '') + ' onchange="NetvoraVaultUI.previewToggle(' + i + ',this.checked)"></td>' +
         '<td><input id="nvPrevSite' + i + '" value="' + esc(e.site || '') + '" style="min-width:130px"></td>' +
         '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +
         '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';
@@ -1571,12 +1571,12 @@ async function savePreview() {
     injectStyle();
     var sidebar = el('sidebar');
     if (sidebar) {
-      var nav = document.createElement('button');
+      var nav = sidebar.querySelector('[data-page="vault"]') || document.createElement('button');
       nav.className = 'nav';
       nav.setAttribute('data-page', 'vault');
       nav.innerHTML = '&#128272; Site Vault';
       nav.onclick = function () { if (window.go) window.go('vault'); };
-      sidebar.appendChild(nav);
+      if (!nav.parentNode) sidebar.appendChild(nav);
       if (window.titles) {
         window.titles.vault = 'Site Vault';
         if (!window.titles.reset) window.titles.reset = 'Device Reset';
@@ -1598,10 +1598,14 @@ async function savePreview() {
     } else {
       var navBar = document.querySelector('nav');
       if (!navBar) return;
-      var btn = document.createElement('button');
-      btn.textContent = 'Site Vault';
+      var btn = navBar.querySelector('[data-tab="vaultTab"]');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.textContent = 'Site Vault';
+        navBar.appendChild(btn);
+      }
+      btn.setAttribute('data-tab', 'vaultTab');
       btn.onclick = function () { if (window.tab) window.tab('vaultTab', btn); };
-      navBar.appendChild(btn);
       var tabSection = document.createElement('section');
       tabSection.id = 'vaultTab';
       tabSection.className = 'tab';

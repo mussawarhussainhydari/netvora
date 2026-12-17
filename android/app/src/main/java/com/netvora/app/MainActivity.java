@@ -42,11 +42,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.10";
+    private static final String CURRENT_VERSION = "1.5.12.11";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 272;
+    private static final long CURRENT_VERSION_CODE = 273;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/Netvora.apk";
 
@@ -582,9 +582,9 @@ public class MainActivity extends Activity {
             + "</style></head><body>"
             + "<header><button class='burger' onclick='openSidebar()'>&#9776;</button>"
             + "<div class='brand'>Netvora<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.9</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.11</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.9</span></div>"
+            + "<aside id='sidebar'><div class='sideTitle'>Netvora</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.11</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -597,7 +597,7 @@ public class MainActivity extends Activity {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.9</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.11</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -636,7 +636,7 @@ public class MainActivity extends Activity {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.9</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.11</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer Netvora version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()'>Download Update</button>"
@@ -1924,8 +1924,8 @@ public class MainActivity extends Activity {
             + "  return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;\n"
             + "}\n"
             + "function previewListHtml() {\n"
-            + "    var rows = state.preview.map(function(e, i) {\n"
-            + "      return '<tr><td><input type=\"checkbox\" id=\"nvPrev' + i + '\" checked></td>' +\n"
+            + "    var rows = previewVisibleIndexes().map(function(i) { var e = state.preview[i];\n"
+            + "      return '<tr><td><input type=\"checkbox\" id=\"nvPrev' + i + '\"' + (state.previewSelected[i] ? ' checked' : '') + ' onchange=\"NetvoraVaultUI.previewToggle(' + i + ',this.checked)\"></td>' +\n"
             + "        '<td><input id=\"nvPrevSite' + i + '\" value=\"' + esc(e.site || '') + '\" style=\"min-width:130px\"></td>' +\n"
             + "        '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +\n"
             + "        '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';\n"
@@ -2288,12 +2288,12 @@ public class MainActivity extends Activity {
             + "    injectStyle();\n"
             + "    var sidebar = el('sidebar');\n"
             + "    if (sidebar) {\n"
-            + "      var nav = document.createElement('button');\n"
+            + "      var nav = sidebar.querySelector('[data-page=\"vault\"]') || document.createElement('button');\n"
             + "      nav.className = 'nav';\n"
             + "      nav.setAttribute('data-page', 'vault');\n"
             + "      nav.innerHTML = '&#128272; Site Vault';\n"
             + "      nav.onclick = function () { if (window.go) window.go('vault'); };\n"
-            + "      sidebar.appendChild(nav);\n"
+            + "      if (!nav.parentNode) sidebar.appendChild(nav);\n"
             + "      if (window.titles) {\n"
             + "        window.titles.vault = 'Site Vault';\n"
             + "        if (!window.titles.reset) window.titles.reset = 'Device Reset';\n"
@@ -2316,10 +2316,14 @@ public class MainActivity extends Activity {
             + "      var navBar = document.querySelector('nav');\n"
             + "      if (!navBar) return;\n"
         + siteVaultSeparator()
-            + "      var btn = document.createElement('button');\n"
-            + "      btn.textContent = 'Site Vault';\n"
+            + "      var btn = navBar.querySelector('[data-tab=\"vaultTab\"]');\n"
+            + "      if (!btn) {\n"
+            + "        btn = document.createElement('button');\n"
+            + "        btn.textContent = 'Site Vault';\n"
+            + "        navBar.appendChild(btn);\n"
+            + "      }\n"
+            + "      btn.setAttribute('data-tab', 'vaultTab');\n"
             + "      btn.onclick = function () { if (window.tab) window.tab('vaultTab', btn); };\n"
-            + "      navBar.appendChild(btn);\n"
             + "      var tabSection = document.createElement('section');\n"
             + "      tabSection.id = 'vaultTab';\n"
             + "      tabSection.className = 'tab';\n"

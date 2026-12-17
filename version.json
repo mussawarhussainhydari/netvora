@@ -1,10 +1,10 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.10",
-  "version_code": 272,
-  "versionCode": 272,
+  "version": "1.5.12.11",
+  "version_code": 273,
+  "versionCode": 273,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.10/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.10/Netvora.exe",
-  "notes": "Wisenet/Hanwha (Samsung Techwin) and CP Plus brand support: scanner tabs/filters, MAC OUI + hostname/model + ONVIF/HTTP detection, Device Reset guidance and NVR Camera Passwords options."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.exe",
+  "notes": "Netvora v1.5.12.11: desktop scan HTTP 404 fixed (POST /api/scan), duplicate Device Management/Site Vault/Home removed, HiTools/EZTools-style Home summary + Current Subnet/Specified Range scanner, Export CSV, Manually Add, clean Saved Devices table. Permanent signing."
 }

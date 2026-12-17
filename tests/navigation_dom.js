@@ -27,6 +27,18 @@ async function testFile(path){
     for(const el of clickers){const m=el.getAttribute("onclick").match(/tab\(\x27([A-Za-z]+)\x27/);if(!m)continue;el.click();await sleep(20);const sec=d.getElementById(m[1]);assert(sec,"missing tab section "+m[1]);assert(sec.style.display!=="none","tab "+m[1]+" did not open in "+path);seen.add(m[1]);}
     assert(seen.size>=6,"too few desktop tabs opened: "+[...seen].join(","));
     console.log(path+": desktop tabs OK "+[...seen].sort().join(","));
+    const vaultNavs=[...d.querySelectorAll("nav button")].filter(b=>/Site Vault/.test(b.textContent));
+    assert(vaultNavs.length===1,"Site Vault must appear once in sidebar, got "+vaultNavs.length+" in "+path);
+    assert(d.querySelectorAll("#nvScanner").length===1,"exactly one scanner panel required in "+path);
+    assert(d.querySelectorAll("#nvHome").length===1,"exactly one Home required in "+path);
+    assert(d.getElementById("nvHomeTotal"),"home Device Management summary missing in "+path);
+    const scanSec=d.getElementById("scanTab");
+    const visibleScanText=[...scanSec.querySelectorAll("*")].filter(el=>el.children.length===0&&isVisible(w,el)).map(el=>el.textContent).join(" ");
+    assert(!/Ya poora network/.test(visibleScanText),"old duplicate Device Management block still visible in "+path);
+    assert(!/Home Dashboard/.test([...d.getElementById("home").querySelectorAll("*")].filter(el=>el.children.length===0&&isVisible(w,el)).map(el=>el.textContent).join(" ")),"old Home Dashboard duplicate still visible in "+path);
+    for(const brand of ["Hikvision","Dahua","UNV","ZK","Wisenet","CP Plus"])assert(scanSec.textContent.includes(brand),"scanner missing brand tab "+brand+" in "+path);
+    assert(d.getElementById("nvModeCurrent")&&d.getElementById("nvModeRange"),"Current Subnet/Specified Range toggle missing in "+path);
+    assert(d.getElementById("nvExportBtn")&&d.getElementById("nvManualBtn"),"Export/Manually Add missing in "+path);
     const fatal=errors.filter(m=>/SyntaxError|is not defined/.test(m));assert(fatal.length===0,"fatal JS errors: "+fatal.join(" | "));
     dom.window.close();return;
   }
@@ -88,6 +100,9 @@ async function testFile(path){
       const scanBtns=[...scanSec.querySelectorAll("button")].filter(b=>isVisible(w,b)&&/^\s*(scan|start scan|scan network)\s*$/i.test(b.textContent));
       assert(scanBtns.length===1,"scanner must have exactly one visible Scan button, got "+scanBtns.length+": "+[...scanSec.querySelectorAll("button")].map(b=>b.textContent.trim()).join("|")+" in "+path);
       assert(/hikvision/i.test(scanText)&&/dahua/i.test(scanText),"scanner missing brand tabs in "+path);
+      assert(d.querySelectorAll("#nvScanner").length===1,"exactly one scanner panel required in "+path);
+      assert([...d.querySelectorAll("#sidebar button,nav button")].filter(b=>/Site Vault/.test(b.textContent)).length===1,"Site Vault must appear once in sidebar in "+path);
+      for(const brand of ["Wisenet","CP Plus"])assert(scanText.includes(brand),"scanner missing brand tab "+brand+" in "+path);
       const tbl=scanSec.querySelector("table");assert(tbl,"scanner missing results table in "+path);assertVisible(w,tbl,"scanner table in "+path);
       assert(scanSec.querySelector("#scanBar")||scanSec.querySelector("progress"),"scanner missing progress bar in "+path);if(typeof w.updateScanProgress==="function"){w.updateScanProgress(128,254);}else if(typeof w.scanProgress==="function"){w.scanProgress(128,254,2);}
       const fake=[{ip:"192.168.1.1",mac:"AA:BB:CC:DD:EE:01",brand:"Gateway",model:"Router",type:"Gateway",name:"Gateway"},{ip:"192.168.1.64",mac:"AA:BB:CC:DD:EE:64",brand:"Hikvision",model:"DS-2CD",type:"Camera",name:"Camera"}];
