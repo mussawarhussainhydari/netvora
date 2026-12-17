@@ -98,3 +98,5 @@ run it after editing the vault, then run the tests:
 
     node --test tests/site_vault.test.js
     python3 tests/check_embedded_vault.py
+
+AinV Ai v1.5.12.20: smart vault lookup in chat with context follow-ups.
