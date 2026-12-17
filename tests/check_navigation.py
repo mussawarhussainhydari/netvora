@@ -50,6 +50,7 @@ def android_html():
                 else: buf.append(body[j]);j+=1
             out.append(java_unescape("".join(buf)));i=j+1
         elif body.startswith("ExtraFeatures.js()",i): out.append(extra_js());i+=18
+        elif body.startswith("LogoData.uri()",i): out.append("data:image/webp;base64,LOGO");i+=14
         elif body.startswith("CURRENT_VERSION_CODE",i): out.append(code);i+=20
         elif body.startswith("CURRENT_VERSION",i): out.append(version);i+=15
         else: i+=1

@@ -1,4 +1,4 @@
-"""Original Netvora network tools for the desktop app.
+"""Original AinView network tools for the desktop app.
 
 Provides Wake-on-LAN, ping timing and traceroute helpers plus the extra
 scanner JavaScript (CSV export, saved IP ranges, device-type confidence
@@ -341,7 +341,7 @@ function initExtraFeatures() {
 }
 initExtraFeatures();
 
-/* Netvora scanner table v1.5.12.7: unified online-device table.
+/* AinView scanner table v1.5.12.7: unified online-device table.
    Root-cause fix: scan() stored results in lexical let DEV, while the
    late render() override read window.DEV (never set) -> always 0/0.
    This module owns the table, syncs DEV/window.DEV/window.SCAN, merges
@@ -593,7 +593,8 @@ function buildHomeTiles(){try{document.querySelectorAll('section.page,section.ta
   });
   if(html.indexOf('nv-home-tile')<0)return;
   var scanAct=document.getElementById('page-scanner')?"go('scanner')":"tab('scanTab',document.querySelector('[data-tab=scanTab]'))";
-  var summary='<div class="nv-home-group"><h3>Device Management</h3><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:2px 4px 10px"><div>Total Devices<br><b id="nvHomeTotal" style="font-size:26px">0</b></div><div>Saved Devices<br><b id="nvHomeSaved" style="font-size:26px">0</b></div><button type="button" onclick="'+scanAct+'" style="padding:11px 26px;border-radius:9px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">Search / Scan</button></div></div>';
+  var _logo=document.querySelector('.brandLogo');var brandBlock='<div class="nv-home-group" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'+(_logo?'<img src="'+_logo.src+'" alt="AinView Solutions logo" style="width:104px;height:104px;border-radius:50%;object-fit:cover;border:3px solid rgba(212,175,55,.9)">':'')+'<div><div style="font-size:32px;font-weight:800;color:#fff">AinView</div><div style="letter-spacing:.22em;font-weight:700;color:#5eead4;font-size:12px">SCAN &bull; DIAGNOSE &bull; SOLVE</div><div style="color:#cbd5e1;margin-top:6px">CCTV, networking aur access ke masle scan, check aur hal karein.</div></div></div>';
+  var summary=brandBlock+'<div class="nv-home-group"><h3>Device Management</h3><div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:2px 4px 10px"><div>Total Devices<br><b id="nvHomeTotal" style="font-size:26px">0</b></div><div>Saved Devices<br><b id="nvHomeSaved" style="font-size:26px">0</b></div><button type="button" onclick="'+scanAct+'" style="padding:11px 26px;border-radius:9px;border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">Search / Scan</button></div></div>';
   var wrap=document.createElement('div');wrap.id='nvHome';wrap.innerHTML=summary+html;
   home.insertBefore(wrap,home.firstChild);
   Array.prototype.forEach.call(home.children,function(ch){if(ch!==wrap)ch.style.display='none';});
@@ -630,7 +631,7 @@ window.scanDone=function(){state.scanning=false;msg(state.devices.length+' devic
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){migrateSavedDevices();init();},50);});
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
-/* Netvora Bandwidth / Load v1.5.12.16 (original code).
+/* AinView Bandwidth / Load v1.5.12.17 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -883,13 +884,13 @@ function checkSwitch(){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'Netvora built-in database')+
+      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'AinView built-in database')+
       '. Final faislay se pehle switch datasheet se confirm kar lein.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> ki details Netvora ki built-in list mein nahi hain.</p>'+
+    '<p><b>'+esc(model)+'</b> ki details AinView ki built-in list mein nahi hain.</p>'+
     '<p>Online specs search karun? Sirf model ka naam internet par jayega, koi password ya site data nahi.</p>'+
     '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, online search karo</button> '+
     '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">Nahi, rehne do</button></div>';

@@ -10,8 +10,8 @@ android {
         applicationId "com.netvora.app"
         minSdk 24
         targetSdk 34
-        versionCode 278 // v1.5.12.16
-        versionName "1.5.12.16"
+        versionCode 279 // v1.5.12.17
+        versionName "1.5.12.17"
     }
 
     signingConfigs {
@@ -45,3 +45,17 @@ android {
 
 dependencies {
 }
+
+// AinView launcher logo: decode the base64 text asset into a drawable PNG
+// at build time (repository stays text-only for snapshot pushes).
+tasks.register('generateAinViewLogo') {
+    def b64 = file("$rootDir/../assets/ainview-logo.b64")
+    def out = file("$projectDir/src/main/res/drawable-nodpi/ainview_logo.png")
+    inputs.file(b64)
+    outputs.file(out)
+    doLast {
+        out.parentFile.mkdirs()
+        out.bytes = b64.text.replaceAll(/\s/, '').decodeBase64()
+    }
+}
+tasks.named('preBuild') { dependsOn 'generateAinViewLogo' }

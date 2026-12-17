@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Netvora - CCTV / network / ZK site assistant.
-Windows desktop: Netvora.exe opens its own Netvora window (pywebview /
+"""AinView - CCTV / network / ZK site assistant.
+Windows desktop: AinView.exe opens its own AinView window (pywebview /
 Edge WebView2) - no browser, no localhost page for the user. The HTTP
 backend below runs hidden on 127.0.0.1 on a random port and only the
-Netvora window talks to it. Dev fallback: python app.py --browser
+AinView window talks to it. Dev fallback: python app.py --browser
 serves http://127.0.0.1:8765 for testing.
 Data (site_ai.db + WebView profile with Site Vault localStorage) lives
-in %APPDATA%\\Netvora on Windows so it survives EXE updates.
+in %APPDATA%\\AinView on Windows so it survives EXE updates.
 Camera passwords are used only for the ONVIF request you start; never saved.
 """
 import base64, hashlib, ipaddress, json, os, platform, re, socket, sqlite3
@@ -18,22 +18,48 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.16"
+VERSION = "1.5.12.17"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 278
-EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
+VERSION_CODE = 279
+EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
 except Exception:
     pass
+def _migrate_legacy_data(new_dir, legacy_dir):
+    r"""AinView rename: copy %APPDATA%\Netvora data to %APPDATA%\AinView
+    once (db + WebView profile/Site Vault). Never deletes the old folder."""
+    try:
+        if os.path.abspath(new_dir) == os.path.abspath(legacy_dir):
+            return
+        if os.path.exists(os.path.join(new_dir, "site_ai.db")):
+            return
+        if not os.path.isdir(legacy_dir):
+            return
+        import shutil
+        os.makedirs(new_dir, exist_ok=True)
+        for name in os.listdir(legacy_dir):
+            src = os.path.join(legacy_dir, name); dst = os.path.join(new_dir, name)
+            if os.path.exists(dst):
+                continue
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+    except Exception:
+        pass
+
 def _data_dir():
-    env = os.environ.get("NETVORA_DATA_DIR")
+    env = os.environ.get("AINVIEW_DATA_DIR") or os.environ.get("NETVORA_DATA_DIR")
     if env:
         return env
     if getattr(sys, 'frozen', False) and platform.system() == "Windows":
-        return os.path.join(os.environ.get("APPDATA") or BASE, "Netvora")
+        appdata = os.environ.get("APPDATA") or BASE
+        new_dir = os.path.join(appdata, "AinView")
+        _migrate_legacy_data(new_dir, os.path.join(appdata, "Netvora"))
+        return new_dir
     return BASE
 
 DATA_DIR = _data_dir()
@@ -228,10 +254,383 @@ def apply_update():
     if os.path.exists(me):
         with open(me + ".backup", "wb") as f: f.write(open(me,"rb").read())
     with open(me, "wb") as f: f.write(code)
-    return {"ok":True,"note":"Update ho gaya. Netvora band kar ke dobara Netvora.bat chalain. Site data mehfooz hai."}
+    return {"ok":True,"note":"Update ho gaya. AinView band kar ke dobara AinView.bat chalain. Site data mehfooz hai."}
+
+LOGO_DATA_URI = "data:image/webp;base64," + (
+    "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"
+    "hz4twbGQfBXL3uUpVBbB/bH7cKAAAAA="
+)
 
 HTML = r"""<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
-<title>Netvora</title>
+<title>AinView</title>
 <style>
 body{font-family:Arial,sans-serif;margin:0;background:#eef2f7;color:#17202a}
 header{background:#123c69;color:#fff;padding:18px}header h1{margin:0}header p{margin:4px 0;opacity:.85}
@@ -246,7 +645,7 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .row b{color:#456}.free{display:flex;flex-wrap:wrap;gap:6px}.free span{background:#e7f6ec;border:1px solid #bfe3cc;padding:4px 8px;border-radius:8px;font-size:13px}
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
-header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}/* v1.5.12.16 professional design: subtle pattern, clear contrast */
+header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}/* v1.5.12.17 professional design: subtle pattern, clear contrast */
 body{background-color:#eef3f8;background-image:radial-gradient(rgba(18,60,105,.07) 1px,transparent 1.4px),linear-gradient(135deg,#eef3f8 0%,#e7f0ea 55%,#eef3f8 100%);background-size:22px 22px,100% 100%;font-size:15.5px;line-height:1.45}
 header{background:linear-gradient(160deg,#0b2e25,#0e4d38);box-shadow:2px 0 14px rgba(0,0,0,.18)}
 nav{background:linear-gradient(180deg,#0e3b2e,#0a2c22)}
@@ -264,21 +663,30 @@ table tbody tr:nth-child(even){background:#f2f7fc}
 table tbody tr:hover{background:#e8f1fb}
 a{color:#0b5ed7}
 .card{border-color:#d7e3ef;box-shadow:0 2px 8px rgba(18,60,105,.07)}
-</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.16</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
-<section id=home class="tab on"><h2>Home Dashboard</h2>
+/* AinView v1.5.12.17: networking circuit/nodes background + corner logo */
+body{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27260%27%20height%3D%27260%27%20viewBox%3D%270%200%20260%20260%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27rgba%2814%2C116%2C144%2C0.16%29%27%20stroke-width%3D%271.4%27%3E%3Cpath%20d%3D%27M0%2052%20H84%20L112%2080%20H196%20L224%2052%20H260%27%2F%3E%3Cpath%20d%3D%27M0%20188%20H64%20L96%20156%20H168%20L200%20188%20H260%27%2F%3E%3Cpath%20d%3D%27M52%200%20V72%20L84%20104%20V260%27%2F%3E%3Cpath%20d%3D%27M208%200%20V88%20L176%20120%20V260%27%2F%3E%3Cpath%20d%3D%27M112%2080%20L140%20108%20L196%2080%27%2F%3E%3Cpath%20d%3D%27M96%20156%20L128%20188%20L168%20156%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%27108%27%20r%3D%2726%27%2F%3E%3Ccircle%20cx%3D%27128%27%20cy%3D%27188%27%20r%3D%2718%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27rgba%2814%2C116%2C144%2C0.35%29%27%3E%3Ccircle%20cx%3D%2784%27%20cy%3D%2752%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27196%27%20cy%3D%2780%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%27108%27%20r%3D%275%27%2F%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%27188%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27168%27%20cy%3D%27156%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27128%27%20cy%3D%27188%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%2752%27%20cy%3D%27104%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27208%27%20cy%3D%2788%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27224%27%20cy%3D%2752%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27200%27%20cy%3D%27188%27%20r%3D%273.5%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),linear-gradient(135deg,#e8f0ec 0%,#eef3f8 55%,#e6efe9 100%);background-size:260px 260px,100% 100%}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;height:96px}nav{top:96px}
+.brandLogo{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(212,175,55,.85);background:#06231c}
+header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spacing:.07em;white-space:nowrap;color:#cfe8da;text-transform:uppercase}
+.homeBrand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.homeBrand img{width:118px;height:118px;border-radius:50%;object-fit:cover;border:3px solid rgba(212,175,55,.9);box-shadow:0 8px 24px rgba(6,35,28,.28)}
+.homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
+@media(max-width:820px){.homeBrand img{width:88px;height:88px}}
+</style>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.17</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+
+<section id=home class="tab on"><div class=homeBrand><img src="__AINVIEW_LOGO__" alt="AinView Solutions logo"><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
 <p>Pehle <b>Device Management</b> mein network scan karein, phir yahan total devices, cameras/NVR, ZK aur free IPs nazar aayengi.</p>
-<p>Ye Netvora desktop software hai - browser ki zaroorat nahi. Data is laptop par mehfooz rehta hai aur update ke baad bhi rehta hai. <b>Note:</b> purane browser version mein save Site Vault entries khud-ba-khud yahan nahi aati - Site Vault mein apni Excel/CSV file ek dafa import kar lein.</p></section>
+<p>Ye AinView desktop software hai - browser ki zaroorat nahi. Data is laptop par mehfooz rehta hai aur update ke baad bhi rehta hai. <b>Note:</b> purane browser version mein save Site Vault entries khud-ba-khud yahan nahi aati - Site Vault mein apni Excel/CSV file ek dafa import kar lein.</p></section>
 
 <section id=scanTab class=tab style=display:none><h2>Device Management</h2>
 Start IP <input id=sip value='192.168.1.1'> End IP <input id=eip value='192.168.1.254'><button onclick=doScanRange()>Scan Range</button><br>
 Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()>Scan Network</button> <span class=msg id=scanmsg>Ready</span><br>
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
-<div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
+<div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.16</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.17</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -295,7 +703,7 @@ Cameras <input id=cams type=number value=12> Mbps each <input id=mbps type=numbe
 Days <input id=days type=number value=15> Watts/camera <input id=watts type=number value=12>
 <button onclick=calc()>Calculate</button><p id=calcout></p><div class=card><h3>Bandwidth Calculator</h3>Device <select id=bwType><option>IPC</option><option>NVR</option><option>DVR</option></select> Channels <input id=bwCh type=number value=16> Resolution <select id=bwRes><option value=1>720p</option><option value=2 selected>1080p</option><option value=3>3MP</option><option value=4>4MP</option><option value=5>5MP</option><option value=8>4K</option></select> FPS <input id=bwFps type=number value=25> Encoding <select id=bwEnc><option value=1>H.265</option><option value=1.8>H.264</option></select><button onclick=calcBandwidth()>Calculate</button><p id=bwOut></p></div><div class=card><h3>Disk Calculator</h3>Mode <select id=diskMode><option value=space>Recording Space</option><option value=time>Recording Time</option></select> Resolution <select id=diskRes><option value=1>720p</option><option value=2 selected>1080p</option><option value=4>4MP</option><option value=8>4K</option></select> Encoding <select id=diskEnc><option value=1>H.265</option><option value=1.8>H.264</option></select> FPS <input id=diskFps type=number value=25> Cameras <input id=diskCams type=number value=16> Days <input id=diskDays type=number value=30> HDD GB <input id=diskHdd type=number value=4000> Bitrate Mbps (0=auto) <input id=diskBitrate type=number value=0><button onclick=calcDisk()>Calculate</button><p id=diskOut></p></div><div class=card><h3>Focal Length Calculator</h3>Sensor <select id=focalSensor><option value=3.6>1/4 inch</option><option value=4.8 selected>1/3 inch</option><option value=5.6>1/2.8 inch</option><option value=5.9>1/2.7 inch</option><option value=6.4>1/2 inch</option><option value=7.2>1/1.8 inch</option></select> Object distance (m) <input id=focalDist type=number value=10> Object/scene width (m) <input id=focalWidth type=number value=5><button onclick=calcFocal()>Calculate</button><p id=focalOut></p></div><div class=card><h3>NVR Channel Calculator</h3>NVR number <input id=nvrNum type=number value=1> IPC number <input id=nvrIpc type=number value=16> Main Mbps <input id=nvrMain type=number value=4> Sub Mbps <input id=nvrSub type=number value=1><button onclick=calcNvrChannels()>Calculate</button><p id=nvrChOut></p></div><div class=card><h3>PoE Calculator</h3>Cameras <input id=poeCams type=number value=16> Watts/camera <input id=poeWatts type=number value=12> Switch budget W <input id=poeBudget type=number value=250><button onclick=calcPoe()>Calculate</button><p id=poeOut></p></div></section>
 
-<section id=nvrTab class=tab style=display:none><h2>NVR Camera Passwords</h2><p>Enter NVR admin details here only. Credentials are not saved, logged or uploaded; password field is cleared after connecting. Password is shown only if the NVR official API returns it in plaintext (Hikvision may). Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed by this NVR. No brute-force, decrypt, exploit or bypass.</p>IP <input id=nvrIp placeholder='192.168.1.100'> Brand <select id=nvrBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Port <input id=nvrPort type=number value=80> Username <input id=nvrUser value=admin> Password <input id=nvrPass type=password><button onclick=loadNvrCameras()>Connect and List Cameras</button><button onclick=clearNvr()>Clear</button><p id=nvrStatus></p><div id=nvrResults></div><h3>IP change / re-add guidance</h3><p>Note channel, camera IP, username and known password. Change camera IP in manufacturer tool or camera web page, then in NVR delete offline channel and re-add with new IP, same username/password, protocol and port. Test login before saving.</p></section><section id=resetTab class=tab style=display:none><h2>Device Reset Assistant</h2><p>Official reset only. Netvora does not generate reset keys, crack passwords or bypass security.</p>Brand <select id=resetBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Device IP <input id=resetIp> Model <input id=resetModel> Serial <input id=resetSerial> MAC <input id=resetMac> Site/customer <input id=resetSite> Contact email <input id=resetEmail><button onclick=generateResetRequest()>Generate Reset Request</button><h3>XML request (.xml)</h3><textarea id=resetXml rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetXml')>Copy XML</button><h3>Text request (.txt)</h3><textarea id=resetTxt rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetTxt')>Copy Text</button><h3>Official steps</h3><p>Hikvision: SADP/HiTools select device, Forgot Password, export XML, email supplier/manufacturer with site proof, receive key/code, apply in SADP/HiTools, set new password.</p><p>Dahua IPC: ConfigTool/DMSS QR or Forgot Password, scan QR, email supplier/manufacturer with XML/details, receive code, apply in official tool. Dahua NVR: mainly local GUI Forgot Password flow / supplier support.</p><p>UNV: EZTools, QR/email or official form, or physical reset button if model supports it; apply received code in EZTools.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p>Other: supplier/manufacturer official support with serial/MAC/site proof.</p>Received reset key/code (reference only, not saved) <input id=resetKey style='width:60%'><button onclick=clearReset()>Clear Key and Request</button><p>If admin password is known, factory reset only via official device login/API with confirmation.</p></section><script>
+<section id=nvrTab class=tab style=display:none><h2>NVR Camera Passwords</h2><p>Enter NVR admin details here only. Credentials are not saved, logged or uploaded; password field is cleared after connecting. Password is shown only if the NVR official API returns it in plaintext (Hikvision may). Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed by this NVR. No brute-force, decrypt, exploit or bypass.</p>IP <input id=nvrIp placeholder='192.168.1.100'> Brand <select id=nvrBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Port <input id=nvrPort type=number value=80> Username <input id=nvrUser value=admin> Password <input id=nvrPass type=password><button onclick=loadNvrCameras()>Connect and List Cameras</button><button onclick=clearNvr()>Clear</button><p id=nvrStatus></p><div id=nvrResults></div><h3>IP change / re-add guidance</h3><p>Note channel, camera IP, username and known password. Change camera IP in manufacturer tool or camera web page, then in NVR delete offline channel and re-add with new IP, same username/password, protocol and port. Test login before saving.</p></section><section id=resetTab class=tab style=display:none><h2>Device Reset Assistant</h2><p>Official reset only. AinView does not generate reset keys, crack passwords or bypass security.</p>Brand <select id=resetBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Device IP <input id=resetIp> Model <input id=resetModel> Serial <input id=resetSerial> MAC <input id=resetMac> Site/customer <input id=resetSite> Contact email <input id=resetEmail><button onclick=generateResetRequest()>Generate Reset Request</button><h3>XML request (.xml)</h3><textarea id=resetXml rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetXml')>Copy XML</button><h3>Text request (.txt)</h3><textarea id=resetTxt rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetTxt')>Copy Text</button><h3>Official steps</h3><p>Hikvision: SADP/HiTools select device, Forgot Password, export XML, email supplier/manufacturer with site proof, receive key/code, apply in SADP/HiTools, set new password.</p><p>Dahua IPC: ConfigTool/DMSS QR or Forgot Password, scan QR, email supplier/manufacturer with XML/details, receive code, apply in official tool. Dahua NVR: mainly local GUI Forgot Password flow / supplier support.</p><p>UNV: EZTools, QR/email or official form, or physical reset button if model supports it; apply received code in EZTools.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p>Other: supplier/manufacturer official support with serial/MAC/site proof.</p>Received reset key/code (reference only, not saved) <input id=resetKey style='width:60%'><button onclick=clearReset()>Clear Key and Request</button><p>If admin password is known, factory reset only via official device login/API with confirmation.</p></section><script>
 let DEV=[],FREE=[];
 async function j(u,o){let r=await fetch(u,o);return r.json()}
 function esc(x){return String(x??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -307,9 +715,9 @@ if(d.error){updmsg.textContent=d.error;return}
 NV_UPDATE_EXE=d.setup_url||d.exe_url||'';
 updmsg.textContent=d.update_available?('Update available: v'+d.latest+' (current v'+d.current+') - Download button dabayein'):('Aap latest version v'+d.current+' par hain \u2713');
 let db=document.getElementById('updDownloadBtn');if(db){db.style.display=d.update_available?'inline-block':'none';db.textContent='Download & Install v'+d.latest;}}
-async function downloadUpdateExe(){let db=document.getElementById('updDownloadBtn');if(db)db.disabled=true;updmsg.textContent='Update download ho raha hai, phir install ho kar Netvora dobara khulega...';
+async function downloadUpdateExe(){let db=document.getElementById('updDownloadBtn');if(db)db.disabled=true;updmsg.textContent='Update download ho raha hai, phir install ho kar AinView dobara khulega...';
 try{let d=await j('/api/update/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:NV_UPDATE_EXE})});
-updmsg.textContent=d.ok?(d.installing?'Download complete, installer chal raha hai - Netvora band ho kar nayi version mein dobara khulega. Data mehfooz hai.':('Download complete: '+d.path+' ('+Math.round(d.bytes/1024)+' KB).')):('Download nahi hua: '+(d.error||'unknown'));}catch(e){updmsg.textContent='Download nahi hua: '+e.message}
+updmsg.textContent=d.ok?(d.installing?'Download complete, installer chal raha hai - AinView band ho kar nayi version mein dobara khulega. Data mehfooz hai.':('Download complete: '+d.path+' ('+Math.round(d.bytes/1024)+' KB).')):('Download nahi hua: '+(d.error||'unknown'));}catch(e){updmsg.textContent='Download nahi hua: '+e.message}
 if(db)db.disabled=false}
 async function applyUpdate(){if(!confirm('Update install karun? Site data mehfooz rahega.'))return;
 let d=await j('/api/update/apply',{method:'POST'});updmsg.textContent=d.note||d.error||'Done'}
@@ -372,14 +780,14 @@ async function loadAll(){let d=await j('/api/all');
 all.innerHTML='<h3>Sites</h3>'+d.sites.map(s=>`<p><b>${esc(s.name)}</b> - ${esc(s.location||'')}</p>`).join('')+
 '<h3>Saved Devices</h3>'+d.devices.map(x=>`<p>${esc(x.ip)} | ${esc(x.type||'')} | ${esc(x.model||'')} | ${esc(x.mac||'')}</p>`).join('')+
 '<h3>Faults</h3>'+d.faults.map(f=>`<p><b>${esc(f.title)}</b> - ${esc(f.solution||'')} (${esc(f.status)})</p>`).join('')}
-function $(i){return document.getElementById(i);}async function api(u,b){return j(u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined);}let nvrCams=[];let nvrBrand=''; async function discoverDevices(){$('discoveryOut').innerHTML='<p class=muted>Sending SADP and ONVIF discovery probes...</p>';try{let r=await api('/api/discover');discoveryDevices=r.devices||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';(r.devices||[]).forEach(d=>{h+=`<div class=item><b>${esc(d.source)} - ${esc(d.ip)}</b><div class=muted>Model: ${esc(d.model||'Unknown')}</div><div class=muted>Serial: ${esc(d.serial||'')}</div><div class=muted>MAC: ${esc(d.mac||'')}</div><div class=muted>Firmware: ${esc(d.firmware||'')}</div><div class=muted>Activation: ${esc(d.activation||'')}</div></div>`});$('discoveryOut').innerHTML=h;}catch(e){$('discoveryOut').innerHTML='<p class=muted>Discovery failed: '+esc(e.message)+'</p>';}} async function loadNvrCameras(){let ip=$('nvrIp').value.trim(),brand=$('nvrBrand').value,user=$('nvrUser').value.trim(),pass=$('nvrPass').value,port=+$('nvrPort').value||80;if(!ip||!user||!pass){$('nvrOut').innerHTML='<p class=muted>Enter NVR IP, username and admin password.</p>';return;}nvrBrand=brand;$('nvrOut').innerHTML='<p class=muted>Connecting to the NVR using its official API...</p>';try{let r=await api('/api/nvr/cameras',{brand,ip,port,user,password:pass});nvrCams=r.cameras||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';nvrCams.forEach((c,i)=>{h+=`<div class=item><b>Channel ${esc(c.channel||i+1)} - ${esc(c.ip||'')}</b><div class=muted>Username: ${esc(c.username||'')}</div><div class=muted>Password: ${c.exposed?esc(c.password||''):'Password not exposed by this NVR'}</div>${c.ip?`<button class='btn small' onclick='testCam(${i})'>Test Camera Login</button>`:''}<div class=muted id=nvrTest${i}></div></div>`});$('nvrOut').innerHTML=h;}catch(e){$('nvrOut').innerHTML='<p class=muted>Failed: '+esc(e.message)+'</p>';}$('nvrPass').value='';} function clearNvr(){$('nvrPass').value='';nvrCams=[];$('nvrOut').innerHTML='<p class=muted>Cleared. Credentials were not saved.</p>';} async function testCam(i){let c=nvrCams[i];if(!c)return;let el=$('nvrTest'+i);if(!c.exposed||!c.password){el.textContent='Password not exposed by this NVR, so a retrieved-password login test is not possible. Use the known camera password on the camera web page.';return;}el.textContent='Testing camera login...';try{let r=await api('/api/nvr/test',{brand:nvrBrand,ip:c.ip,port:c.port||80,user:c.username||'admin',password:c.password});el.textContent=(r.ok?'Login OK: ':'Login failed: ')+r.message;}catch(e){el.textContent='Login failed: '+e.message;}} function xesc(s){return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');} let resetDeviceOptions=[];let discoveryDevices=[];function setResetStatus(msg,ok){let s=$('resetStatus');if(s)s.innerHTML='<span style=color:'+(ok?'#4ade80':'#f87171')+'>'+esc(msg)+'</span>';}function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';if(t.indexOf('uniview')>=0||t.indexOf('unv')>=0)return 'UNV';return '';}function resetTextField(text,label){let t=String(text||'');let i=t.toLowerCase().indexOf(label);if(i<0)return '';let rest=t.slice(i+label.length);while(rest.length&&(rest.charAt(0)===':'||rest.charAt(0)==='='||rest.charAt(0)===' '))rest=rest.slice(1);let end=rest.length;[';',','].forEach(function(sep){let k=rest.indexOf(sep);if(k>=0&&k<end)end=k;});return rest.slice(0,end).trim();}function fillResetFromDevice(d,source){if(!d)return;$('resetIp').value=d.ip||'';$('resetModel').value=d.model||'';$('resetSerial').value=d.serial||'';if(d.mac)$('resetMac').value=d.mac;$('resetBrand').value=inferResetBrand(d.brandText||d.label||'');let missing=[];if(!$('resetBrand').value)missing.push('Brand');if(!$('resetIp').value.trim())missing.push('Device IP');if(!$('resetModel').value.trim())missing.push('Model');if(!$('resetSerial').value.trim())missing.push('Serial number');setResetStatus('Auto-filled from '+source+': '+d.label+(missing.length?'. Still required: '+missing.join(', ')+'.':'. All required fields are filled.'),!missing.length);}async function populateResetDevices(){let saved=[];try{let d=await j('/api/all');saved=d.devices||[];}catch(e){}resetDeviceOptions=[];(discoveryDevices||[]).forEach(function(d){resetDeviceOptions.push({label:'Discovered: '+(d.model||d.source||'Device')+' - '+(d.ip||''),ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.brand||'')+' '+(d.source||'')+' '+(d.model||'')});});(DEV||[]).forEach(function(d){resetDeviceOptions.push({label:'Scanned: '+(d.type||'Device')+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.hostname||'')+' '+(d.type||'')+' '+(d.model||'')});});saved.forEach(function(d){resetDeviceOptions.push({label:'Saved: '+(d.name||d.ip)+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:resetTextField(d.notes||'','serial'),mac:d.mac||'',brandText:(d.brand||'')+' '+(d.type||'')+' '+(d.name||'')+' '+(d.notes||'')});});let sel=$('resetDevicePick');if(!sel)return;let current=sel.value;let html='<option value=>Select saved / scanned device (optional)</option>';resetDeviceOptions.forEach(function(d,i){html+='<option value='+i+'>'+esc(d.label)+'</option>';});sel.innerHTML=html;if(current!==''&&resetDeviceOptions[Number(current)])sel.value=current;if(!$('resetIp').value.trim()&&resetDeviceOptions.length){sel.value='0';fillResetFromDevice(resetDeviceOptions[0],'your devices');}}function applyResetDevicePick(){let i=$('resetDevicePick').value;if(i==='')return;fillResetFromDevice(resetDeviceOptions[Number(i)],'selected device');}function validResetIp(ip){let p=String(ip||'').split('.');return p.length===4&&p.every(function(x){return x!==''&&Number(x)>=0&&Number(x)<=255;});}function validateResetRequest(brand,ip,model,serial){let missing=[];if(!brand)missing.push(['Brand','resetBrand']);if(!ip)missing.push(['Device IP','resetIp']);if(!model)missing.push(['Model','resetModel']);if(!serial)missing.push(['Serial number','resetSerial']);if(missing.length){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please fill required field(s) before generating: '+missing.map(function(m){return m[0];}).join(', ')+'.',false);$(missing[0][1]).focus();return false;}if(!validResetIp(ip)){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please enter a valid Device IP address (for example 192.168.1.64) before generating.',false);$('resetIp').focus();return false;}return true;}function generateResetRequest(){let brand=$('resetBrand').value,ip=$('resetIp').value.trim(),model=$('resetModel').value.trim(),serial=$('resetSerial').value.trim(),mac=$('resetMac').value.trim(),site=$('resetSite').value.trim(),email=$('resetEmail').value.trim(),date=new Date().toISOString(),nl=String.fromCharCode(10);$('resetXml').value='<?xml version="1.0" encoding="UTF-8"?>'+nl+'<ResetRequest>'+nl+'  <Brand>'+xesc(brand)+'</Brand>'+nl+'  <DeviceIP>'+xesc(ip)+'</DeviceIP>'+nl+'  <Model>'+xesc(model)+'</Model>'+nl+'  <SerialNumber>'+xesc(serial)+'</SerialNumber>'+nl+'  <MAC>'+xesc(mac)+'</MAC>'+nl+'  <SiteCustomer>'+xesc(site)+'</SiteCustomer>'+nl+'  <ContactEmail>'+xesc(email)+'</ContactEmail>'+nl+'  <Date>'+date+'</Date>'+nl+'  <Note>Official password reset request. Please provide the manufacturer reset key/code or official reset instructions.</Note>'+nl+'</ResetRequest>';$('resetTxt').value='Netvora Device Reset Request'+nl+'Date: '+date+nl+'Brand: '+brand+nl+'Device IP: '+ip+nl+'Model: '+model+nl+'Serial Number: '+serial+nl+'MAC: '+mac+nl+'Site/Customer: '+site+nl+'Contact Email: '+email+nl+nl+'Please provide the official manufacturer reset key/code or reset instructions for this device. This request was prepared for the supplier/manufacturer official reset process.';} function copyResetText(which){let t=$(which===0||which==='resetXml'?'resetXml':'resetTxt');if(!t||!t.value.trim()){setResetStatus('Generate the reset request first, then copy it.',false);return;}t.select();try{document.execCommand('copy');alert('Copied. Paste it into an email or save it as a '+(which==0?'.xml':'.txt')+' file.');}catch(e){alert('Select the text and copy it manually.');}} function clearReset(){$('resetKey').value='';$('resetXml').value='';$('resetTxt').value='';let s=$('resetStatus');if(s)s.innerHTML='';} function recBitrate(base,enc,fps){let v=(parseFloat(base)||2)*((parseFloat(fps)||25)/25);if(enc=='H.264')v*=1.8;return v;} function calcBandwidth(){let ch=parseFloat($('bwChannels').value)||0,per=recBitrate($('bwRes').value,$('bwEnc').value,$('bwFps').value),total=per*ch;$('bwOut').textContent=$('bwType').value+': recommended '+per.toFixed(2)+' Mbps per channel, total '+total.toFixed(2)+' Mbps, with 20% headroom '+(total*1.2).toFixed(2)+' Mbps incoming.';} function calcDisk(){let manual=parseFloat($('diskBitrate').value)||0,per=manual>0?manual:recBitrate($('diskRes').value,$('diskEnc').value,$('diskFps').value),cams=parseFloat($('diskCams').value)||0;if($('diskMode').value=='time'){let hdd=parseFloat($('diskHdd').value)||0,days=(per*cams)>0?(hdd*1000*8)/(per*cams*86400):0;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras, '+hdd+' GB records about '+days.toFixed(1)+' days ('+(days*24).toFixed(0)+' hours).';}else{let d=parseFloat($('diskDays').value)||0,gb=per*cams*d*86400/8/1000;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras for '+d+' days: about '+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB). Add 10-20% margin.';}} function calcFocal(){let sensor=parseFloat($('focalSensor').value)||5.6,dist=parseFloat($('focalDist').value)||0,width=parseFloat($('focalWidth').value)||0;if(!dist||!width){$('focalOut').textContent='Enter object distance and scene width.';return;}let f=sensor*dist/width,fov=2*Math.atan(sensor/(2*f))*180/Math.PI,lenses=[2.8,3.6,4,6,8,12,16,25],near=lenses[0];lenses.forEach(x=>{if(Math.abs(x-f)<Math.abs(near-f))near=x;});$('focalOut').textContent='Focal length about '+f.toFixed(1)+' mm (nearest common lens '+near+' mm), horizontal view about '+fov.toFixed(0)+' degrees.';} function calcNvrChannels(){let nvrs=parseFloat($('nvrCalcNvrs').value)||1,ipcs=parseFloat($('nvrCalcIpcs').value)||0,total=ipcs*((parseFloat($('nvrCalcMain').value)||0)+(parseFloat($('nvrCalcSub').value)||0));$('nvrCalcOut').textContent='Total incoming bandwidth about '+total.toFixed(2)+' Mbps for '+ipcs+' IPCs, about '+(total/nvrs).toFixed(2)+' Mbps and '+Math.ceil(ipcs/nvrs)+' channels per NVR. Add 20% headroom: '+(total*1.2).toFixed(2)+' Mbps.';} function calcPoe(){let total=(parseFloat($('poeCams').value)||0)*(parseFloat($('poeWatts').value)||0),budget=parseFloat($('poeBudget').value)||0;$('poeOut').textContent='Total PoE load '+total.toFixed(1)+' W, budget '+budget+' W, remaining '+(budget-total).toFixed(1)+' W - '+(total<=budget?'OK':'OVER BUDGET, use a larger PoE switch or split cameras')+'.';} function calc(){let c=+cams.value,m=+mbps.value,d=+days.value,w=+watts.value;
+function $(i){return document.getElementById(i);}async function api(u,b){return j(u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined);}let nvrCams=[];let nvrBrand=''; async function discoverDevices(){$('discoveryOut').innerHTML='<p class=muted>Sending SADP and ONVIF discovery probes...</p>';try{let r=await api('/api/discover');discoveryDevices=r.devices||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';(r.devices||[]).forEach(d=>{h+=`<div class=item><b>${esc(d.source)} - ${esc(d.ip)}</b><div class=muted>Model: ${esc(d.model||'Unknown')}</div><div class=muted>Serial: ${esc(d.serial||'')}</div><div class=muted>MAC: ${esc(d.mac||'')}</div><div class=muted>Firmware: ${esc(d.firmware||'')}</div><div class=muted>Activation: ${esc(d.activation||'')}</div></div>`});$('discoveryOut').innerHTML=h;}catch(e){$('discoveryOut').innerHTML='<p class=muted>Discovery failed: '+esc(e.message)+'</p>';}} async function loadNvrCameras(){let ip=$('nvrIp').value.trim(),brand=$('nvrBrand').value,user=$('nvrUser').value.trim(),pass=$('nvrPass').value,port=+$('nvrPort').value||80;if(!ip||!user||!pass){$('nvrOut').innerHTML='<p class=muted>Enter NVR IP, username and admin password.</p>';return;}nvrBrand=brand;$('nvrOut').innerHTML='<p class=muted>Connecting to the NVR using its official API...</p>';try{let r=await api('/api/nvr/cameras',{brand,ip,port,user,password:pass});nvrCams=r.cameras||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';nvrCams.forEach((c,i)=>{h+=`<div class=item><b>Channel ${esc(c.channel||i+1)} - ${esc(c.ip||'')}</b><div class=muted>Username: ${esc(c.username||'')}</div><div class=muted>Password: ${c.exposed?esc(c.password||''):'Password not exposed by this NVR'}</div>${c.ip?`<button class='btn small' onclick='testCam(${i})'>Test Camera Login</button>`:''}<div class=muted id=nvrTest${i}></div></div>`});$('nvrOut').innerHTML=h;}catch(e){$('nvrOut').innerHTML='<p class=muted>Failed: '+esc(e.message)+'</p>';}$('nvrPass').value='';} function clearNvr(){$('nvrPass').value='';nvrCams=[];$('nvrOut').innerHTML='<p class=muted>Cleared. Credentials were not saved.</p>';} async function testCam(i){let c=nvrCams[i];if(!c)return;let el=$('nvrTest'+i);if(!c.exposed||!c.password){el.textContent='Password not exposed by this NVR, so a retrieved-password login test is not possible. Use the known camera password on the camera web page.';return;}el.textContent='Testing camera login...';try{let r=await api('/api/nvr/test',{brand:nvrBrand,ip:c.ip,port:c.port||80,user:c.username||'admin',password:c.password});el.textContent=(r.ok?'Login OK: ':'Login failed: ')+r.message;}catch(e){el.textContent='Login failed: '+e.message;}} function xesc(s){return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');} let resetDeviceOptions=[];let discoveryDevices=[];function setResetStatus(msg,ok){let s=$('resetStatus');if(s)s.innerHTML='<span style=color:'+(ok?'#4ade80':'#f87171')+'>'+esc(msg)+'</span>';}function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';if(t.indexOf('uniview')>=0||t.indexOf('unv')>=0)return 'UNV';return '';}function resetTextField(text,label){let t=String(text||'');let i=t.toLowerCase().indexOf(label);if(i<0)return '';let rest=t.slice(i+label.length);while(rest.length&&(rest.charAt(0)===':'||rest.charAt(0)==='='||rest.charAt(0)===' '))rest=rest.slice(1);let end=rest.length;[';',','].forEach(function(sep){let k=rest.indexOf(sep);if(k>=0&&k<end)end=k;});return rest.slice(0,end).trim();}function fillResetFromDevice(d,source){if(!d)return;$('resetIp').value=d.ip||'';$('resetModel').value=d.model||'';$('resetSerial').value=d.serial||'';if(d.mac)$('resetMac').value=d.mac;$('resetBrand').value=inferResetBrand(d.brandText||d.label||'');let missing=[];if(!$('resetBrand').value)missing.push('Brand');if(!$('resetIp').value.trim())missing.push('Device IP');if(!$('resetModel').value.trim())missing.push('Model');if(!$('resetSerial').value.trim())missing.push('Serial number');setResetStatus('Auto-filled from '+source+': '+d.label+(missing.length?'. Still required: '+missing.join(', ')+'.':'. All required fields are filled.'),!missing.length);}async function populateResetDevices(){let saved=[];try{let d=await j('/api/all');saved=d.devices||[];}catch(e){}resetDeviceOptions=[];(discoveryDevices||[]).forEach(function(d){resetDeviceOptions.push({label:'Discovered: '+(d.model||d.source||'Device')+' - '+(d.ip||''),ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.brand||'')+' '+(d.source||'')+' '+(d.model||'')});});(DEV||[]).forEach(function(d){resetDeviceOptions.push({label:'Scanned: '+(d.type||'Device')+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.hostname||'')+' '+(d.type||'')+' '+(d.model||'')});});saved.forEach(function(d){resetDeviceOptions.push({label:'Saved: '+(d.name||d.ip)+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:resetTextField(d.notes||'','serial'),mac:d.mac||'',brandText:(d.brand||'')+' '+(d.type||'')+' '+(d.name||'')+' '+(d.notes||'')});});let sel=$('resetDevicePick');if(!sel)return;let current=sel.value;let html='<option value=>Select saved / scanned device (optional)</option>';resetDeviceOptions.forEach(function(d,i){html+='<option value='+i+'>'+esc(d.label)+'</option>';});sel.innerHTML=html;if(current!==''&&resetDeviceOptions[Number(current)])sel.value=current;if(!$('resetIp').value.trim()&&resetDeviceOptions.length){sel.value='0';fillResetFromDevice(resetDeviceOptions[0],'your devices');}}function applyResetDevicePick(){let i=$('resetDevicePick').value;if(i==='')return;fillResetFromDevice(resetDeviceOptions[Number(i)],'selected device');}function validResetIp(ip){let p=String(ip||'').split('.');return p.length===4&&p.every(function(x){return x!==''&&Number(x)>=0&&Number(x)<=255;});}function validateResetRequest(brand,ip,model,serial){let missing=[];if(!brand)missing.push(['Brand','resetBrand']);if(!ip)missing.push(['Device IP','resetIp']);if(!model)missing.push(['Model','resetModel']);if(!serial)missing.push(['Serial number','resetSerial']);if(missing.length){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please fill required field(s) before generating: '+missing.map(function(m){return m[0];}).join(', ')+'.',false);$(missing[0][1]).focus();return false;}if(!validResetIp(ip)){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please enter a valid Device IP address (for example 192.168.1.64) before generating.',false);$('resetIp').focus();return false;}return true;}function generateResetRequest(){let brand=$('resetBrand').value,ip=$('resetIp').value.trim(),model=$('resetModel').value.trim(),serial=$('resetSerial').value.trim(),mac=$('resetMac').value.trim(),site=$('resetSite').value.trim(),email=$('resetEmail').value.trim(),date=new Date().toISOString(),nl=String.fromCharCode(10);$('resetXml').value='<?xml version="1.0" encoding="UTF-8"?>'+nl+'<ResetRequest>'+nl+'  <Brand>'+xesc(brand)+'</Brand>'+nl+'  <DeviceIP>'+xesc(ip)+'</DeviceIP>'+nl+'  <Model>'+xesc(model)+'</Model>'+nl+'  <SerialNumber>'+xesc(serial)+'</SerialNumber>'+nl+'  <MAC>'+xesc(mac)+'</MAC>'+nl+'  <SiteCustomer>'+xesc(site)+'</SiteCustomer>'+nl+'  <ContactEmail>'+xesc(email)+'</ContactEmail>'+nl+'  <Date>'+date+'</Date>'+nl+'  <Note>Official password reset request. Please provide the manufacturer reset key/code or official reset instructions.</Note>'+nl+'</ResetRequest>';$('resetTxt').value='AinView Device Reset Request'+nl+'Date: '+date+nl+'Brand: '+brand+nl+'Device IP: '+ip+nl+'Model: '+model+nl+'Serial Number: '+serial+nl+'MAC: '+mac+nl+'Site/Customer: '+site+nl+'Contact Email: '+email+nl+nl+'Please provide the official manufacturer reset key/code or reset instructions for this device. This request was prepared for the supplier/manufacturer official reset process.';} function copyResetText(which){let t=$(which===0||which==='resetXml'?'resetXml':'resetTxt');if(!t||!t.value.trim()){setResetStatus('Generate the reset request first, then copy it.',false);return;}t.select();try{document.execCommand('copy');alert('Copied. Paste it into an email or save it as a '+(which==0?'.xml':'.txt')+' file.');}catch(e){alert('Select the text and copy it manually.');}} function clearReset(){$('resetKey').value='';$('resetXml').value='';$('resetTxt').value='';let s=$('resetStatus');if(s)s.innerHTML='';} function recBitrate(base,enc,fps){let v=(parseFloat(base)||2)*((parseFloat(fps)||25)/25);if(enc=='H.264')v*=1.8;return v;} function calcBandwidth(){let ch=parseFloat($('bwChannels').value)||0,per=recBitrate($('bwRes').value,$('bwEnc').value,$('bwFps').value),total=per*ch;$('bwOut').textContent=$('bwType').value+': recommended '+per.toFixed(2)+' Mbps per channel, total '+total.toFixed(2)+' Mbps, with 20% headroom '+(total*1.2).toFixed(2)+' Mbps incoming.';} function calcDisk(){let manual=parseFloat($('diskBitrate').value)||0,per=manual>0?manual:recBitrate($('diskRes').value,$('diskEnc').value,$('diskFps').value),cams=parseFloat($('diskCams').value)||0;if($('diskMode').value=='time'){let hdd=parseFloat($('diskHdd').value)||0,days=(per*cams)>0?(hdd*1000*8)/(per*cams*86400):0;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras, '+hdd+' GB records about '+days.toFixed(1)+' days ('+(days*24).toFixed(0)+' hours).';}else{let d=parseFloat($('diskDays').value)||0,gb=per*cams*d*86400/8/1000;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras for '+d+' days: about '+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB). Add 10-20% margin.';}} function calcFocal(){let sensor=parseFloat($('focalSensor').value)||5.6,dist=parseFloat($('focalDist').value)||0,width=parseFloat($('focalWidth').value)||0;if(!dist||!width){$('focalOut').textContent='Enter object distance and scene width.';return;}let f=sensor*dist/width,fov=2*Math.atan(sensor/(2*f))*180/Math.PI,lenses=[2.8,3.6,4,6,8,12,16,25],near=lenses[0];lenses.forEach(x=>{if(Math.abs(x-f)<Math.abs(near-f))near=x;});$('focalOut').textContent='Focal length about '+f.toFixed(1)+' mm (nearest common lens '+near+' mm), horizontal view about '+fov.toFixed(0)+' degrees.';} function calcNvrChannels(){let nvrs=parseFloat($('nvrCalcNvrs').value)||1,ipcs=parseFloat($('nvrCalcIpcs').value)||0,total=ipcs*((parseFloat($('nvrCalcMain').value)||0)+(parseFloat($('nvrCalcSub').value)||0));$('nvrCalcOut').textContent='Total incoming bandwidth about '+total.toFixed(2)+' Mbps for '+ipcs+' IPCs, about '+(total/nvrs).toFixed(2)+' Mbps and '+Math.ceil(ipcs/nvrs)+' channels per NVR. Add 20% headroom: '+(total*1.2).toFixed(2)+' Mbps.';} function calcPoe(){let total=(parseFloat($('poeCams').value)||0)*(parseFloat($('poeWatts').value)||0),budget=parseFloat($('poeBudget').value)||0;$('poeOut').textContent='Total PoE load '+total.toFixed(1)+' W, budget '+budget+' W, remaining '+(budget-total).toFixed(1)+' W - '+(total<=budget?'OK':'OVER BUDGET, use a larger PoE switch or split cameras')+'.';} function calc(){let c=+cams.value,m=+mbps.value,d=+days.value,w=+watts.value;
 let bw=c*m,spare=bw*1.2,gb=m*10.8*c*d,poe=c*w;
 calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (20% spare ke saath <b>${spare.toFixed(1)} Mbps</b>)<br>`+
 `Storage ${d} din: <b>${Math.round(gb).toLocaleString()} GB</b> (lagbhag ${(gb/1000).toFixed(1)} TB) - is se bara disk lein<br>`+
 `PoE total: <b>${poe} W</b> - switch is se zyada watts wala lein`}
 checkUpdate();</script><script>/*netvora-extra-marker*/
 </script><script>/*SITE_VAULT_START*/
-/* Netvora Site Vault v1.5.12.7
+/* AinView Site Vault v1.5.12.7
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -411,7 +819,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   }
   function subtle() {
     if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;
-    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the Netvora Android app.');
+    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the AinView Android app.');
   }
   function randomBytes(n) {
     var arr = new Uint8Array(n);
@@ -440,7 +848,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   }
   async function decryptJson(pin, envelope) {
     if (!envelope || !envelope.salt || !envelope.iv || !envelope.data) {
-      throw new Error('Ye Netvora vault/share file nahi lagti.');
+      throw new Error('Ye AinView vault/share file nahi lagti.');
     }
     var key = await deriveKey(pin, b64decode(envelope.salt), envelope.iterations || ITERATIONS);
     var plain;
@@ -1840,7 +2248,7 @@ async function savePreview() {
       el('nvSharePin').value = ''; el('nvSharePin2').value = '';
       var sitePart = entries.length && entries.every(function (e) { return e.site === entries[0].site; })
         ? entries[0].site.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'selected-sites';
-      downloadText('Netvora-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
+      downloadText('AinView-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
     } catch (e) { status(e.message, false); }
   }
   async function openShareFile(input) {
@@ -1855,7 +2263,7 @@ async function savePreview() {
     try {
       var text = await readFile(state.pendingShareFile);
       var env = JSON.parse(text);
-      if (env.format !== 'netvora-share') throw new Error('Ye Netvora share file nahi hai.');
+      if (env.format !== 'netvora-share') throw new Error('Ye AinView share file nahi hai.');
       var data = await decryptJson(pin, env);
       state.shared = (data.entries || []).map(normalizeEntry);
       el('nvOpenSharePin').value = '';
@@ -2067,11 +2475,11 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == "/api/network": return self.send_json(network_info())
         if u.path == "/":
-            b = (HTML.replace("/*netvora-extra-marker*/", EXTRA_JS)).encode(); self.send_response(200)
+            b = (HTML.replace("/*netvora-extra-marker*/", EXTRA_JS).replace("__AINVIEW_LOGO__", LOGO_DATA_URI)).encode(); self.send_response(200)
             self.send_header("Content-Type","text/html; charset=utf-8")
             self.send_header("Cache-Control","no-store")  # WebView must never serve a stale UI after update
             self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
-        if u.path == "/api/version": self.send_json({"name":"Netvora","version":VERSION,"version_code":VERSION_CODE}); return
+        if u.path == "/api/version": self.send_json({"name":"AinView","version":VERSION,"version_code":VERSION_CODE}); return
         if u.path in ("/api/discover","/api/update/check"): self.send_json(discover_sadp_onvif() if u.path=="/api/discover" else check_update()); return
         if u.path == "/api/scan":
             try:
@@ -2118,8 +2526,8 @@ class H(BaseHTTPRequestHandler):
                     self.send_json({"error":"Update link mehfooz nahi laga, roka gaya."},400); return
                 dest_dir = os.path.join(os.path.expanduser("~"), "Downloads")
                 os.makedirs(dest_dir, exist_ok=True)
-                is_setup = url.endswith("Netvora-Setup.exe")
-                dest = os.path.join(dest_dir, "Netvora-Setup-v%s.exe" % (info.get("latest") or "update") if is_setup else "Netvora-v%s.exe" % (info.get("latest") or "update"))
+                is_setup = url.endswith("AinView-Setup.exe")
+                dest = os.path.join(dest_dir, "AinView-Setup-v%s.exe" % (info.get("latest") or "update") if is_setup else "AinView-v%s.exe" % (info.get("latest") or "update"))
                 total = 0
                 with urllib.request.urlopen(url, timeout=60) as r, open(dest + ".part","wb") as f:
                     while True:
@@ -2129,7 +2537,7 @@ class H(BaseHTTPRequestHandler):
                 os.replace(dest + ".part", dest)
                 if is_setup and platform.system() == "Windows":
                     # Launch installer silently; it replaces the installed
-                    # app, keeps %APPDATA%\Netvora data, and relaunches.
+                    # app, keeps %APPDATA%\AinView data, and relaunches.
                     subprocess.Popen([dest, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
                                      creationflags=NO_WINDOW)
                     self.send_json({"ok":True,"path":dest,"bytes":total,"installing":True})
@@ -2172,7 +2580,7 @@ class H(BaseHTTPRequestHandler):
 _instance_lock = None
 
 def _single_instance():
-    """True if we are the first Netvora; else focus the open window."""
+    """True if we are the first AinView; else focus the open window."""
     global _instance_lock
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -2182,7 +2590,7 @@ def _single_instance():
         if platform.system() == "Windows":
             try:
                 import ctypes
-                hwnd = ctypes.windll.user32.FindWindowW(None, "Netvora")
+                hwnd = ctypes.windll.user32.FindWindowW(None, "AinView")
                 if hwnd:
                     ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
                     ctypes.windll.user32.SetForegroundWindow(hwnd)
@@ -2206,13 +2614,13 @@ def run_desktop():
     except Exception:
         # WebView2/pywebview unavailable: tell the user plainly instead of
         # silently opening a browser.
-        msg = ("Netvora desktop window nahi khul saki. Microsoft Edge "
+        msg = ("AinView desktop window nahi khul saki. Microsoft Edge "
                "WebView2 Runtime install kar ke dobara chalayein: "
                "https://developer.microsoft.com/microsoft-edge/webview2/")
         if platform.system() == "Windows":
             try:
                 import ctypes
-                ctypes.windll.user32.MessageBoxW(0, msg, "Netvora", 0x10)
+                ctypes.windll.user32.MessageBoxW(0, msg, "AinView", 0x10)
             except Exception:
                 print(msg)
         else:
@@ -2220,7 +2628,7 @@ def run_desktop():
         server.shutdown()
         return
     webview.create_window(
-        "Netvora", "http://127.0.0.1:%d/" % port,
+        "AinView", "http://127.0.0.1:%d/" % port,
         width=1280, height=840, min_size=(900, 600))
     try:
         webview.start(private_mode=False,
@@ -2231,7 +2639,7 @@ def run_desktop():
 if __name__ == "__main__":
     if "--browser" in sys.argv:
         db().close()
-        print("Netvora v%s (dev browser mode)" % VERSION)
+        print("AinView v%s (dev browser mode)" % VERSION)
         print("Laptop par:  http://127.0.0.1:8765")
         ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
     else:

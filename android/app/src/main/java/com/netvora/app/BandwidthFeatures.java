@@ -1,7 +1,7 @@
 package com.netvora.app;
 
 /**
- * Bandwidth / Load script (v1.5.12.16), kept in its own class so no single
+ * Bandwidth / Load script (v1.5.12.17), kept in its own class so no single
  * Java string constant exceeds the 64 KB class-file limit.
  * Same script as bandwidth.js / desktop net_tools.py. Java text block:
  * JS backslash escapes are doubled in this file.
@@ -12,7 +12,7 @@ public final class BandwidthFeatures {
 
     public static String js() {
         return """
-/* Netvora Bandwidth / Load v1.5.12.16 (original code).
+/* AinView Bandwidth / Load v1.5.12.17 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -265,13 +265,13 @@ function checkSwitch(){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'Netvora built-in database')+
+      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'AinView built-in database')+
       '. Final faislay se pehle switch datasheet se confirm kar lein.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> ki details Netvora ki built-in list mein nahi hain.</p>'+
+    '<p><b>'+esc(model)+'</b> ki details AinView ki built-in list mein nahi hain.</p>'+
     '<p>Online specs search karun? Sirf model ka naam internet par jayega, koi password ya site data nahi.</p>'+
     '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, online search karo</button> '+
     '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">Nahi, rehne do</button></div>';

@@ -1,8 +1,16 @@
-# Netvora
+# AinView
 
-Netvora is a CCTV, network and ZK attendance/access control assistant for site technicians.
+AinView (formerly Netvora) is a CCTV, networking and ZK attendance/access control assistant for site technicians. Tagline: SCAN - DIAGNOSE - SOLVE.
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
+
+## v1.5.12.17
+
+- Renamed from Netvora to **AinView** (app name only; the logo keeps AinView SOLUTIONS). Approved emerald/gold logo in the app corner (normal size), launcher/desktop/installer icon, and Home branding.
+- Networking circuit-lines/nodes pattern across the app background so it feels like networking work; text stays readable on light/dark cards.
+- Data preserved: Android package ID and permanent signing key unchanged (install-over update, Site Vault/saved devices kept); desktop data migrates from %APPDATA%\Netvora to %APPDATA%\AinView by copy, old folder never deleted.
+- All v1.5.12.16 fixes kept (saved-device dedupe, bandwidth decimal %, IP click opens browser, readable headers, Current/Specified range, Download & Install update, no scan popups, own-window desktop).
+- Downloads: [AinView.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView.apk) - [AinView.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView.exe) - [AinView-Setup.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView-Setup.exe)
 
 ## v1.5.12.16
 

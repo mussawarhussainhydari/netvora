@@ -1,4 +1,4 @@
-/* Netvora scanner table v1.5.12.7: unified online-device table.
+/* AinView scanner table v1.5.12.7: unified online-device table.
    Root-cause fix: scan() stored results in lexical let DEV, while the
    late render() override read window.DEV (never set) -> always 0/0.
    This module owns the table, syncs DEV/window.DEV/window.SCAN, merges

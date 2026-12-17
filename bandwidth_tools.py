@@ -1,4 +1,4 @@
-"""Netvora Bandwidth / Load backend (original code).
+"""AinView Bandwidth / Load backend (original code).
 
 Measured bitrate only from the device's own encoder config:
 - Hikvision ISAPI /ISAPI/Streaming/channels (videoMaxBitrate, kbps)
@@ -205,7 +205,7 @@ def online_switch_specs(model, confirm):
     q = urllib.parse.quote(model + " switch specifications switching capacity PoE budget uplink")
     url = "https://html.duckduckgo.com/html/?q=" + q
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 Netvora"})
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 AinView"})
         with urllib.request.urlopen(req, timeout=12) as r:
             page = r.read().decode("utf-8", "ignore")
     except Exception as e:

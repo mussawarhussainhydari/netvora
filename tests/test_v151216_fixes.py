@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.16: duplicates, bandwidth %, IP link, header contrast,
+"""v1.5.12.17: duplicates, bandwidth %, IP link, header contrast,
 range mode, design, update download button."""
 import json, pathlib, subprocess, sys
 ROOT=pathlib.Path(__file__).resolve().parent.parent
@@ -16,11 +16,11 @@ for f in bw_copies:
     s=read(f)
     assert "pctRaw" in s and "estimateBasis" in s and "devBrand" in s, f
 app=read("app.py")
-assert "updDownloadBtn" in app and "/api/update/download" in app and "Download Update v" in app
+assert "updDownloadBtn" in app and "/api/update/download" in app and "Download & Install v" in app
 assert '"/api/open-device"' in app and "duplicate_prevented" in app
-assert "radial-gradient" in app and "table thead th" in app
+assert "data:image/svg+xml" in app and "table thead th" in app
 java=read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert "downloadBtn" in java and "Download Update v" in java and "radial-gradient" in java
+assert "downloadBtn" in java and ("Download Update v" in java or "Download & Install v" in java) and "data:image/svg+xml" in java
 # bandwidth math via node
 out=subprocess.run(["node","-e","""
 const b=require('./bandwidth.js');
@@ -34,6 +34,6 @@ console.log('bw math ok');
 """],cwd=ROOT,capture_output=True,text=True)
 assert out.returncode==0, out.stdout+out.stderr
 vj=json.loads(read("version.json"))
-assert vj["version"]=="1.5.12.16" and vj["version_code"]==278
-assert "v1.5.12.16/Netvora.exe" in vj["exe_url"] and "v1.5.12.16/Netvora.apk" in vj["apk_url"]
-print("PASS v1.5.12.16 fixes static + bandwidth math")
+assert vj["version"]=="1.5.12.17" and vj["version_code"]==279
+assert "v1.5.12.17/AinView.exe" in vj["exe_url"] and "v1.5.12.17/AinView.apk" in vj["apk_url"]
+print("PASS v1.5.12.17 fixes static + bandwidth math")

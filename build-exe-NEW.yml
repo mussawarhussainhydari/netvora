@@ -1,4 +1,4 @@
-name: Build Netvora EXE
+name: Build AinView EXE
 
 on:
   workflow_dispatch:
@@ -10,7 +10,8 @@ on:
       - scanner_table.js
       - bandwidth.js
       - bandwidth_tools.py
-      - installer/Netvora.iss
+      - installer/AinView.iss
+      - assets/ainview-logo.b64
       - site_vault.js
       - version.json
       - tools/make_icon.py
@@ -37,14 +38,14 @@ jobs:
       - name: Check Python syntax and desktop shell
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py bandwidth_tools.py tools/make_icon.py
-          python -c "import app; assert app.VERSION=='1.5.12.16' and app.VERSION_CODE==278, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
+          python -c "import app; assert app.VERSION=='1.5.12.17' and app.VERSION_CODE==279, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
           python tests/test_desktop_shell.py
       - name: Install PyInstaller and desktop window libraries
         run: pip install pyinstaller pywebview pillow
-      - name: Generate Netvora icon
+      - name: Generate AinView icon
         run: python tools/make_icon.py
       - name: Build EXE (proper desktop app, own window, no browser)
-        run: pyinstaller --noconfirm --onefile --noupx --noconsole --name Netvora --icon netvora.ico --collect-all webview --collect-all clr_loader --add-data "site_vault.js;." --add-data "scanner_table.js;." --add-data "bandwidth.js;." --add-data "bandwidth_tools.py;." app.py
+        run: pyinstaller --noconfirm --onefile --noupx --noconsole --name AinView --icon AinView.ico --collect-all webview --collect-all clr_loader --add-data "site_vault.js;." --add-data "scanner_table.js;." --add-data "bandwidth.js;." --add-data "bandwidth_tools.py;." app.py
       - name: Read version
         id: ver
         shell: pwsh
@@ -53,24 +54,24 @@ jobs:
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
-      - name: Build installer (Netvora-Setup.exe)
+      - name: Build installer (AinView-Setup.exe)
         shell: pwsh
         run: |
           $v = (Get-Content version.json | ConvertFrom-Json).version
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" installer\Netvora.iss
-          if (-not (Test-Path dist-installer\Netvora-Setup.exe)) { throw "installer not built" }
-          Get-Item dist-installer\Netvora-Setup.exe | Select-Object Name,Length
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" installer\AinView.iss
+          if (-not (Test-Path dist-installer\AinView-Setup.exe)) { throw "installer not built" }
+          Get-Item dist-installer\AinView-Setup.exe | Select-Object Name,Length
       - name: Silent install test (data untouched)
         shell: pwsh
         run: |
-          $dataDir = Join-Path $env:APPDATA "Netvora"
+          $dataDir = Join-Path $env:APPDATA "AinView"
           New-Item -ItemType Directory -Force $dataDir | Out-Null
           "keepme" | Out-File (Join-Path $dataDir "marker.txt")
-          Start-Process dist-installer\Netvora-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          $installed = Join-Path $env:LOCALAPPDATA "Programs\Netvora\Netvora.exe"
+          Start-Process dist-installer\AinView-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          $installed = Join-Path $env:LOCALAPPDATA "Programs\AinView\AinView.exe"
           if (-not (Test-Path $installed)) { throw "installed exe missing" }
           if ((Get-Content (Join-Path $dataDir "marker.txt")) -ne "keepme") { throw "data dir touched" }
-          $unins = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\Netvora") -Filter "unins*.exe" | Select-Object -First 1
+          $unins = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\AinView") -Filter "unins*.exe" | Select-Object -First 1
           if (-not $unins) { throw "uninstaller missing" }
           Start-Process $unins.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           if ((Get-Content (Join-Path $dataDir "marker.txt")) -ne "keepme") { throw "data dir touched by uninstall" }
@@ -81,7 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
-          Copy-Item dist/Netvora.exe Netvora.exe -Force
+          Copy-Item dist/AinView.exe AinView.exe -Force
           gh release view "v$v" 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.16: Bandwidth / Load - camera Mbps measured/estimate, NVR total, switch uplink load and model capacity, online specs only with permission. Proper desktop own-window app. Permanent Android signing." }
-          gh release upload "v$v" Netvora.exe dist-installer/Netvora-Setup.exe --clobber
+          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "AinView v$v" --notes "AinView v1.5.12.17: Bandwidth / Load - camera Mbps measured/estimate, NVR total, switch uplink load and model capacity, online specs only with permission. Proper desktop own-window app. Permanent Android signing." }
+          gh release upload "v$v" AinView.exe dist-installer/AinView-Setup.exe --clobber

@@ -1,11 +1,11 @@
 {
-  "name": "Netvora",
-  "version": "1.5.12.16",
-  "version_code": 278,
-  "versionCode": 278,
+  "name": "AinView",
+  "version": "1.5.12.17",
+  "version_code": 279,
+  "versionCode": 279,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora.exe",
-  "notes": "Netvora v1.5.12.16: Saved Devices duplicates fixed (dedupe by IP, merged MAC/model/brand), Bandwidth calculation clearer (decimal %, estimate basis, brand auto from device), IP click opens device page in browser, table headers readable (white on dark), Current Subnet vs Specified Range clear difference, professional design with subtle pattern, Check Update now shows direct Download button (EXE/APK). Permanent signing.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.16/Netvora-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView.exe",
+  "notes": "AinView v1.5.12.17: Netvora renamed to AinView with approved emerald/gold logo (corner logo in app), networking circuit/nodes background pattern, same package/signing and data preserved (desktop data migrated from %APPDATA%\\Netvora). All v1.5.12.16 fixes kept. Permanent signing.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.17/AinView-Setup.exe"
 }
