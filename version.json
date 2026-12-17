@@ -1,10 +1,10 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.13",
-  "version_code": 275,
-  "versionCode": 275,
+  "version": "1.5.12.14",
+  "version_code": 276,
+  "versionCode": 276,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.13/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.13/Netvora.exe",
-  "notes": "Netvora v1.5.12.13: scan screen fix - Free IPs collapsed by default (Show/Hide), no 253-chip grid filling the screen, scan button shows Scanning and cannot be double-pressed, smoother window repaint during scan. Proper desktop own-window app, data in %APPDATA%\\Netvora. Permanent Android signing."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.14/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.14/Netvora.exe",
+  "notes": "Netvora v1.5.12.14: scan popups fix - ping/arp/tracert console windows no longer flash on Windows during scan (CREATE_NO_WINDOW), sidebar navigation hardened, Free IPs collapsed, proper desktop own-window app, data in %APPDATA%\\Netvora. Permanent Android signing."
 }

@@ -12,6 +12,8 @@ import socket
 import subprocess
 
 _HOST_RE = re.compile(r"^[A-Za-z0-9._-]{1,253}$")
+# No console-window popups on Windows for ping/tracert/ipconfig.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if platform.system().lower().startswith("win") else 0
 
 
 def ping_ms(host):
@@ -24,7 +26,7 @@ def ping_ms(host):
     else:
         cmd = ["ping", "-c", "1", "-W", "1", host]
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=4).stdout
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW).stdout
     except Exception:
         return -1
     match = re.search(r"time[=<]([0-9.]+)\s*ms", out or "")
@@ -45,7 +47,7 @@ def traceroute_lines(host):
     else:
         return ["Traceroute is not available on this system."]
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW)
         text = (result.stdout or "") + (result.stderr or "")
     except subprocess.TimeoutExpired as exc:
         text = (exc.stdout or b"").decode(errors="ignore") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
@@ -648,7 +650,7 @@ def network_info():
             pass
     try:
         if sys.platform.startswith('win'):
-            out = subprocess.check_output(['ipconfig', '/all'], text=True, timeout=8, errors='ignore')
+            out = subprocess.check_output(['ipconfig', '/all'], text=True, timeout=8, errors='ignore', creationflags=NO_WINDOW)
             name, ip, mask, gw = '', '', '', ''
             for line in out.splitlines():
                 t = line.strip()

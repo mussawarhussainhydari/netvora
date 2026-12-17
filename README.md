@@ -4,10 +4,10 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
-## v1.5.12.13
+## v1.5.12.14
 
-- Scan screen fix: Free IPs are collapsed by default with a Show/Hide button (no 253-chip grid filling the screen or making the window repaint/ghost during scan), Scan button shows "Scanning" and cannot be double-pressed, results render once without repeated heavy re-renders.
-- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.13/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.13/Netvora.exe)
+- Scan popups fix: ping/arp/traceroute console windows no longer flash on Windows during scan (CREATE_NO_WINDOW), sidebar navigation hardened (missing page falls back to Home, UI never served stale from WebView cache), Free IPs collapsed by default, Scan button cannot be double-pressed.
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.14/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.14/Netvora.exe)
 
 ## v1.5.12.12
 
