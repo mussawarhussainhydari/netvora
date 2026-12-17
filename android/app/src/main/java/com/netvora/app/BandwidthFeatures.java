@@ -1,7 +1,7 @@
 package com.netvora.app;
 
 /**
- * Bandwidth / Load script (v1.5.12.19), kept in its own class so no single
+ * Bandwidth / Load script (v1.5.12.20), kept in its own class so no single
  * Java string constant exceeds the 64 KB class-file limit.
  * Same script as bandwidth.js / desktop net_tools.py. Java text block:
  * JS backslash escapes are doubled in this file.
@@ -12,7 +12,7 @@ public final class BandwidthFeatures {
 
     public static String js() {
         return """
-/* AinView Bandwidth / Load v1.5.12.19 (original code).
+/* AinView Bandwidth / Load v1.5.12.20 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model

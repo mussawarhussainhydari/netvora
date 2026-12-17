@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.19",
-  "version_code": 281,
-  "versionCode": 281,
+  "version": "1.5.12.20",
+  "version_code": 282,
+  "versionCode": 282,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.exe",
-  "notes": "AinView v1.5.12.19: AinV Ai online with user's own free Gemini API key (stored only on device, sent only to Google), online search grounding, offline Roman Urdu alias search (site vault men ... dhondo), seekho: learning stored locally. No canned greeting answers. Site Vault passwords never sent to Gemini. Same package/signing and data preserved.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.19/Netvora.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.20/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.20/Netvora.exe",
+  "notes": "AinView v1.5.12.20: AinV Ai smart like Sana - vault password lookup answers in chat (masked, Show/Copy when unlocked), reset only when asked, conversation context and multi-match follow-ups, Roman Urdu intent understanding, Gemini settings collapse after key save. Vault secrets never sent to Gemini. Same package/signing and data preserved.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.20/Netvora.exe"
 }

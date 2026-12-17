@@ -3,11 +3,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def read(p): return (ROOT / p).read_text(errors="ignore")
 
-def test_version_19():
+def test_version_20():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.19" and d["version_code"] == 281
-    assert "1.5.12.19" in read("app.py")
+    assert d["version"] == "1.5.12.20" and d["version_code"] == 282
+    assert "1.5.12.20" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
@@ -39,6 +39,17 @@ def test_gemini_online_and_learning():
     assert "google_search" in a
     assert "passwords kabhi share nahi" in a
 
+
+
+def test_smart_vault_lookup_v20():
+    for f in ("assistant.js","net_tools.py","android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
+        a=read(f)
+        assert "vaultLookup" in a and "extractVaultQuery" in a, f
+        assert "Vault locked hai, PIN se kholo phir bataungi" in a, f
+        assert "pehla wala" in a and "ainvSettings" in a, f
+        assert "removeAttribute('open')" in a, f
+        assert "[/password|reset|bhool/," not in a, f
+
 if __name__ == "__main__":
-    test_version_19(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
-    print("ainv ai tests pass")
+    test_version_20(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
+    test_smart_vault_lookup_v20(); print("ainv ai tests pass")
