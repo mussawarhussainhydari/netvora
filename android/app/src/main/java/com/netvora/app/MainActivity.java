@@ -858,7 +858,7 @@ public class Bridge {
             + "function downloadUpdate(){el('updateStatus').textContent='Download started. Netvora.apk will save to your Downloads folder.';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
             + "(function(){if(window.Android&&Android.getVersion){var v=Android.getVersion();var nodes=document.querySelectorAll('.appVersion');for(var i=0;i<nodes.length;i++)nodes[i].textContent=v;}"
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
-            + "</script><script>" + ExtraFeatures.js() + "</script>"
+            + "</script><script>" + ExtraFeatures.js() + "</script><script>" + BandwidthFeatures.js() + "</script>"
             + "<script>" /*SITE_VAULT_START*/
             + "/* Netvora Site Vault v1.5.12.7\n"
             + "   Local-only encrypted site credentials.\n"

@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 for rel in ["bandwidth.js", "net_tools.py",
-            "android/app/src/main/java/com/netvora/app/ExtraFeatures.java"]:
+            "android/app/src/main/java/com/netvora/app/BandwidthFeatures.java"]:
     text = open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
     assert "NetvoraBandwidth" in text, rel
     assert "ESTIMATE (andaza)" in text, rel
