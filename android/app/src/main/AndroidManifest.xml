@@ -22,3 +22,5 @@
         <service android:name=".ScanService" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
+
+<!-- AinView v1.5.12.20 in-app update -->
