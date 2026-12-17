@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Update detection must use version_code, not the display version.
 
-Display line is 1.5.12.x (this release 1.5.12.11, code 273) while the
+Display line is 1.5.12.x (this release 1.5.12.12, code 274) while the
 previously installed releases were v2.6.1 (code 261) and v2.6.2 (code 262). String comparison
-would wrongly say 1.5.12.11 is older, so both laptop and Android compare
+would wrongly say 1.5.12.12 is older, so both laptop and Android compare
 version_code. Run: python3 tests/test_update_version.py
 """
 import io
@@ -15,8 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import app  # noqa: E402
 
-assert app.VERSION == "1.5.12.11", app.VERSION
-assert app.VERSION_CODE == 273, app.VERSION_CODE
+assert app.VERSION == "1.5.12.12", app.VERSION
+assert app.VERSION_CODE == 274, app.VERSION_CODE
 assert app.VERSION_CODE > 262, "must install over v2.6.2 (code 262) and v2.6.1 (261)"
 
 
@@ -33,11 +33,11 @@ def fake_remote(payload):
 
 cases = [
     # (remote version, remote code, update_available, why)
-        ("1.5.12.11", 273, False, "same release"),
-        ("1.5.12.12", 274, True, "next update offered by code"),
+        ("1.5.12.12", 274, False, "same release"),
+        ("1.5.12.13", 275, True, "next update offered by code"),
         ("1.5.12.4", 266, False, "older code never offered"),
         ("2.6.2", 262, False, "older code never offered"),
-        ("1.5.12.11", 273, False, "display string alone does not trigger"),
+        ("1.5.12.12", 274, False, "display string alone does not trigger"),
 ]
 for version, code, expected, why in cases:
     app.urllib.request.urlopen = fake_remote(
@@ -47,17 +47,17 @@ for version, code, expected, why in cases:
     print(f"PASS {why}: remote {version} code {code} -> update={expected}")
 
 # Simulated Android logic: installed v2.6.2 code 262 / v2.6.1 code 261,
-# remote 1.5.12.11 code 273 installs over both.
-assert 273 > 272 > 271 > 266
-print("PASS Android install-over: versionCode 273 > 272 > 271 > 266, same signing key required")
+# remote 1.5.12.12 code 274 installs over both.
+assert 274 > 272 > 271 > 266
+print("PASS Android install-over: versionCode 274 > 272 > 271 > 266, same signing key required")
 
 java = (ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 assert "latestCode > installedVersionCode()" in java
-assert "CURRENT_VERSION_CODE = 273" in java
+assert "CURRENT_VERSION_CODE = 274" in java
 gradle = (ROOT / "android/app/build.gradle").read_text()
-assert "versionCode 273" in gradle and 'versionName "1.5.12.11"' in gradle
+assert "versionCode 274" in gradle and 'versionName "1.5.12.12"' in gradle
 version = json.loads((ROOT / "version.json").read_text())
-assert version["version"] == "1.5.12.11" and version["version_code"] == 273
-assert "releases/download/v1.5.12.11/Netvora.apk" in version["apk_url"]
-assert "releases/download/v1.5.12.11/Netvora.exe" in version["exe_url"]
-print("PASS version.json / gradle / Android constants consistent at v1.5.12.11 code 273")
+assert version["version"] == "1.5.12.12" and version["version_code"] == 274
+assert "releases/download/v1.5.12.12/Netvora.apk" in version["apk_url"]
+assert "releases/download/v1.5.12.12/Netvora.exe" in version["exe_url"]
+print("PASS version.json / gradle / Android constants consistent at v1.5.12.12 code 274")

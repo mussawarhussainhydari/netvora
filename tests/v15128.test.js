@@ -11,7 +11,7 @@ test('home dark and old grid removed',()=>{
 for(const src of [scanner,extra]){
 assert.match(src,/nv-home-group\{background:#0d2138/);
 assert.doesNotMatch(src,/nv-home-group\{background:#fff/);
-assert.match(src,/Array\.prototype\.forEach\.call\(home\.children/); // v1.5.12.11: old Home children hidden, single nvHome
+assert.match(src,/Array\.prototype\.forEach\.call\(home\.children/); // v1.5.12.12: old Home children hidden, single nvHome
 assert.match(src,/ch\.style\.display='none'/); // old sections hidden, not duplicated
 }
 assert.doesNotMatch(main,/class='grid'/);
@@ -41,11 +41,11 @@ assert.equal(entryMatches(e,'Bcg sharjah'),true);
 assert.equal(entryMatches(e,'admin 192.168'),true);
 assert.equal(entryMatches(e,'dubai'),false);
 });
-test('version 1.5.12.11 code 273',()=>{
+test('version 1.5.12.12 code 274',()=>{
 const v=JSON.parse(read('version.json'));
-assert.equal(v.version,'1.5.12.11');
-assert.equal(v.versionCode,273);
-assert.equal(v.version_code,273);
-assert.match(read('android/app/build.gradle'),/versionCode 273/);
-assert.match(read('android/app/build.gradle'),/versionName "1.5.12.11"/);
+assert.equal(v.version,'1.5.12.12');
+assert.equal(v.versionCode,274);
+assert.equal(v.version_code,274);
+assert.match(read('android/app/build.gradle'),/versionCode 274/);
+assert.match(read('android/app/build.gradle'),/versionName "1.5.12.12"/);
 });

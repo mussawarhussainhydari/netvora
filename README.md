@@ -4,6 +4,11 @@ Netvora is a CCTV, network and ZK attendance/access control assistant for site t
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
+## v1.5.12.12
+
+- Proper Windows desktop software: double-click Netvora.exe opens its own Netvora window (own taskbar icon, minimize/maximize/close) - no browser, no localhost page, no Python install needed. Works offline on the site LAN. Data is kept in %APPDATA%\Netvora so Site Vault/saved devices survive updates. Note: Site Vault entries saved in the old browser version do not move automatically - import your Excel/CSV once in Site Vault in the desktop app.
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.12/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.12/Netvora.exe)
+
 ## v1.5.12.11
 
 - Desktop scan HTTP 404 fixed (POST /api/scan), duplicate Device Management / Site Vault / Home removed, Home Device Management summary, Current Subnet / Specified Range scanner with Export CSV and Manually Add, clean Saved Devices table.

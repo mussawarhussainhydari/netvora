@@ -1,10 +1,10 @@
 {
   "name": "Netvora",
-  "version": "1.5.12.11",
-  "version_code": 273,
-  "versionCode": 273,
+  "version": "1.5.12.12",
+  "version_code": 274,
+  "versionCode": 274,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.11/Netvora.exe",
-  "notes": "Netvora v1.5.12.11: desktop scan HTTP 404 fixed (POST /api/scan), duplicate Device Management/Site Vault/Home removed, HiTools/EZTools-style Home summary + Current Subnet/Specified Range scanner, Export CSV, Manually Add, clean Saved Devices table. Permanent signing."
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.12/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.12/Netvora.exe",
+  "notes": "Netvora v1.5.12.12: proper Windows desktop software - own Netvora window and taskbar icon, no browser. Data (Site Vault, saved devices, site memory) stored in %APPDATA%\\Netvora and survives updates. All v1.5.12.11 scanner/Home fixes included. Permanent Android signing."
 }

@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Netvora v2 - CCTV / network / ZK site assistant (laptop + mobile browser).
-Run: python app.py  ->  laptop: http://127.0.0.1:8765
-Mobile on same Wi-Fi: http://<laptop-IP>:8765
-No external packages. Site data stays in site_ai.db next to this file.
+"""Netvora - CCTV / network / ZK site assistant.
+Windows desktop: Netvora.exe opens its own Netvora window (pywebview /
+Edge WebView2) - no browser, no localhost page for the user. The HTTP
+backend below runs hidden on 127.0.0.1 on a random port and only the
+Netvora window talks to it. Dev fallback: python app.py --browser
+serves http://127.0.0.1:8765 for testing.
+Data (site_ai.db + WebView profile with Site Vault localStorage) lives
+in %APPDATA%\\Netvora on Windows so it survives EXE updates.
 Camera passwords are used only for the ONVIF request you start; never saved.
 """
 import base64, hashlib, ipaddress, json, os, platform, re, socket, sqlite3
@@ -13,17 +17,37 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.11"
+VERSION = "1.5.12.12"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 273
+VERSION_CODE = 274
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest Netvora.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
 except Exception:
     pass
-DB = os.path.join(BASE, "site_ai.db")
+def _data_dir():
+    env = os.environ.get("NETVORA_DATA_DIR")
+    if env:
+        return env
+    if getattr(sys, 'frozen', False) and platform.system() == "Windows":
+        return os.path.join(os.environ.get("APPDATA") or BASE, "Netvora")
+    return BASE
+
+DATA_DIR = _data_dir()
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:
+    DATA_DIR = BASE
+DB = os.path.join(DATA_DIR, "site_ai.db")
+# One-time migration: copy the old site_ai.db that sat next to the EXE.
+try:
+    _old_db = os.path.join(BASE, "site_ai.db")
+    if DATA_DIR != BASE and os.path.exists(_old_db) and not os.path.exists(DB):
+        import shutil; shutil.copy2(_old_db, DB)
+except Exception:
+    pass
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
 
 def db():
@@ -198,12 +222,12 @@ button{padding:10px 16px;border:0;border-radius:8px;background:#1677ff;color:#ff
 .stat{display:inline-block;background:#123c69;color:#fff;border-radius:12px;padding:14px 18px;margin:6px;text-align:center}
 .stat b{font-size:26px;display:block}.msg{font-weight:bold}
 header{position:fixed;left:0;top:0;width:238px;height:70px;box-sizing:border-box;padding:14px 16px;background:#0b2e25;color:#fff;z-index:20}header h1{font-size:24px;margin:0}nav{position:fixed;left:0;top:70px;bottom:0;width:238px;box-sizing:border-box;padding:10px;background:#0e3b2e;display:flex;flex-direction:column;gap:6px;overflow-y:auto;z-index:20}nav button{background:transparent;color:#d7f0e5;border:0;border-radius:10px;padding:11px 12px;text-align:left;cursor:pointer;font-size:15px}nav button:hover{background:#155843}nav button.on{background:#18a058;color:#fff;font-weight:700}section{max-width:1180px;margin:16px 16px 16px 254px}.tab{display:none}.tab.on{display:block}.device-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.device-card{background:#fff;border:1px solid #cfe3d8;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}.device-card h4{margin:0 0 6px;font-size:18px}.device-card p{margin:3px 0;color:#334}.savebtn{background:#18a058;color:#fff;border:0;border-radius:9px;padding:9px 14px;cursor:pointer;margin-top:8px}.savebtn.saved{background:#64748b;cursor:default}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.toolbar input{flex:1;min-width:220px;padding:10px;border:1px solid #b9d2c4;border-radius:10px}@media(max-width:820px){header{position:static;width:auto;height:auto}nav{position:static;width:auto;flex-direction:row;flex-wrap:wrap}nav button{flex:1 1 42%}section{margin:10px}}</style>
-<header><h1>Netvora</h1><div>Version 1.5.12.11</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><h1>Netvora</h1><div>Version 1.5.12.12</div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
 <p>Pehle <b>Device Management</b> mein network scan karein, phir yahan total devices, cameras/NVR, ZK aur free IPs nazar aayengi.</p>
-<p>Mobile se link: mobile ko same Wi-Fi par rakhein aur browser mein laptop ka IP <b>:8765</b> ke saath kholein, maslan <b>http://192.168.1.50:8765</b></p></section>
+<p>Ye Netvora desktop software hai - browser ki zaroorat nahi. Data is laptop par mehfooz rehta hai aur update ke baad bhi rehta hai. <b>Note:</b> purane browser version mein save Site Vault entries khud-ba-khud yahan nahi aati - Site Vault mein apni Excel/CSV file ek dafa import kar lein.</p></section>
 
 <section id=scanTab class=tab style=display:none><h2>Device Management</h2>
 Start IP <input id=sip value='192.168.1.1'> End IP <input id=eip value='192.168.1.254'><button onclick=doScanRange()>Scan Range</button><br>
@@ -211,7 +235,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow Netvora through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.11</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.12</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -2048,9 +2072,70 @@ class H(BaseHTTPRequestHandler):
         finally: c.close()
     def log_message(self,*a): pass
 
-if __name__ == "__main__":
+_instance_lock = None
+
+def _single_instance():
+    """True if we are the first Netvora; else focus the open window."""
+    global _instance_lock
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", 47821)); s.listen(1)
+    except OSError:
+        s.close()
+        if platform.system() == "Windows":
+            try:
+                import ctypes
+                hwnd = ctypes.windll.user32.FindWindowW(None, "Netvora")
+                if hwnd:
+                    ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+        return False
+    _instance_lock = s
+    return True
+
+def run_desktop():
+    """Proper desktop app: own window, own taskbar icon, no browser."""
+    import threading
+    if not _single_instance():
+        return
     db().close()
-    print("Netvora v%s" % VERSION)
-    print("Laptop par:  http://127.0.0.1:8765")
-    print("Mobile par (same Wi-Fi): laptop ke IP ke saath :8765 kholein")
-    ThreadingHTTPServer(("0.0.0.0",8765), H).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), H)  # random free port
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        import webview
+    except Exception:
+        # WebView2/pywebview unavailable: tell the user plainly instead of
+        # silently opening a browser.
+        msg = ("Netvora desktop window nahi khul saki. Microsoft Edge "
+               "WebView2 Runtime install kar ke dobara chalayein: "
+               "https://developer.microsoft.com/microsoft-edge/webview2/")
+        if platform.system() == "Windows":
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, msg, "Netvora", 0x10)
+            except Exception:
+                print(msg)
+        else:
+            print(msg)
+        server.shutdown()
+        return
+    webview.create_window(
+        "Netvora", "http://127.0.0.1:%d/" % port,
+        width=1280, height=840, min_size=(900, 600))
+    try:
+        webview.start(private_mode=False,
+                      storage_path=os.path.join(DATA_DIR, "webview"))
+    finally:
+        server.shutdown()  # clean shutdown kills the hidden backend
+
+if __name__ == "__main__":
+    if "--browser" in sys.argv:
+        db().close()
+        print("Netvora v%s (dev browser mode)" % VERSION)
+        print("Laptop par:  http://127.0.0.1:8765")
+        ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+    else:
+        run_desktop()

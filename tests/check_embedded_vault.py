@@ -43,11 +43,11 @@ for token in ["Device Management", "Site Memory", "NVR Camera Passwords", "Devic
 check("Android cache clearing preserved", "LOAD_NO_CACHE" in java and "clearCache(true)" in java)
 check("Android back button preserved", "handleBack" in java and "onBackPressed" in java)
 check("Android direct APK update preserved", "downloadApk" in java and "DownloadManager" in java)
-check("version 1.5.12.11 in app.py", 'VERSION = "1.5.12.11"' in app)
-check("version 1.5.12.11 in MainActivity", 'CURRENT_VERSION = "1.5.12.11"' in java)
-check("versionCode 273 / versionName 1.5.12.11", "versionCode 273" in gradle and 'versionName "1.5.12.11"' in gradle)
-check("version.json 1.5.12.11 + v1.5.12.11 urls", '"version": "1.5.12.11"' in version and "releases/download/v1.5.12.11/Netvora.apk" in version
-      and "releases/download/v1.5.12.11/Netvora.exe" in version)
+check("version 1.5.12.12 in app.py", 'VERSION = "1.5.12.12"' in app)
+check("version 1.5.12.12 in MainActivity", 'CURRENT_VERSION = "1.5.12.12"' in java)
+check("versionCode 274 / versionName 1.5.12.12", "versionCode 274" in gradle and 'versionName "1.5.12.12"' in gradle)
+check("version.json 1.5.12.12 + v1.5.12.12 urls", '"version": "1.5.12.12"' in version and "releases/download/v1.5.12.12/Netvora.apk" in version
+      and "releases/download/v1.5.12.12/Netvora.exe" in version)
 check("no plaintext export offered", "Plain password file kabhi export nahi hoti" in vault)
 
 sys.exit(1 if failures else 0)
