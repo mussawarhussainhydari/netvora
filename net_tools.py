@@ -428,7 +428,7 @@ var api = {modelFromSerial:modelFromSerial,brandOf:brandOf,mergeDevices:mergeDev
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
 if(typeof document==='undefined')return;
 var BRANDS=['All','Hikvision','Dahua','UNV','ZK','Wisenet / Hanwha','CP Plus','Other'];
-var state={devices:[],brand:'All',query:'',sortKey:'ip',sortDir:1,free:[],nets:[],scanning:false};
+var state={devices:[],brand:'All',query:'',sortKey:'ip',sortDir:1,free:[],freeOpen:false,nets:[],scanning:false};
 window.__netvoraScanner=state;window.__netvoraScannerApi=api;
 function $(id){return document.getElementById(id);}
 function syncGlobals(){window.DEV=state.devices;window.SCAN=state.devices;window.FREE=state.free;try{DEV=state.devices;}catch(e){}try{FREE=state.free;}catch(e){}}
@@ -444,6 +444,17 @@ function writeSavedDevice(dev){var d=asSavedDevice(dev);if(!d)return readSavedDe
 window.NetvoraSaved={key:SAVED_KEY,read:readSavedDevices,write:writeSavedDevice,migrate:migrateSavedDevices};
 function savedSet(){var set={};readSavedDevices().forEach(function(d){if(d.ip)set[d.ip]=true;});if(Array.isArray(window.SAVED))window.SAVED.forEach(function(d){if(d&&d.ip)set[d.ip]=true;});return set;}
 function counts(){var c={All:state.devices.length};BRANDS.slice(1).forEach(function(b){c[b]=0;});state.devices.forEach(function(d){c[d.brand]=(c[d.brand]||0)+1;});return c;}
+var freeCacheKey='';
+function renderFree(){
+var freeEl=$('nvFreeIps');if(!freeEl)return;
+var key=state.free.length+'|'+(state.freeOpen?1:0)+'|'+(state.free[0]||'')+'|'+(state.free[state.free.length-1]||'');
+if(key===freeCacheKey&&freeEl.innerHTML)return;freeCacheKey=key;
+if(!state.free.length){freeEl.innerHTML='';return;}
+var head='<button type="button" id="nvFreeToggle" style="padding:8px 14px;border-radius:8px;border:1px solid #1f5c36;background:#12351f;color:#d1fae5;cursor:pointer;font-weight:700">Free IPs ('+state.free.length+') '+(state.freeOpen?'\u25B2 Hide':'\u25BC Show')+'</button>';
+var body=state.freeOpen?('<div style="margin-top:8px;line-height:1.7;max-height:40vh;overflow:auto">'+state.free.slice(0,254).map(function(ip){return '<span style="background:#12351f;border:1px solid #1f5c36;border-radius:6px;padding:1px 6px;margin:1px;display:inline-block;font-size:12px">'+esc(ip)+'</span>';}).join('')+'</div>'):'';
+freeEl.innerHTML=head+body;
+var tg=$('nvFreeToggle');if(tg)tg.onclick=function(){state.freeOpen=!state.freeOpen;renderFree();};
+}
 function renderTable(){
 var host=$('nvScanTable');if(!host)return;
 var c=counts(),tabs=$('nvBrandTabs');
@@ -456,7 +467,7 @@ var body=rows.map(function(d){var idx=state.devices.indexOf(d);return '<tr style
 host.innerHTML='<div style="margin:10px 0"><b>Online devices ('+rows.length+' / '+state.devices.length+')</b>'+(state.free.length?' &nbsp; '+state.free.length+' IPs free':'')+'</div><div style="overflow:auto;max-height:65vh;border:1px solid #22385c;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#12233f">'+head+'</tr></thead><tbody>'+(body||'<tr><td colspan="10" style="padding:14px">No devices'+(state.query?' match this search in '+esc(state.brand):' yet - press Scan')+'</td></tr>')+'</tbody></table></div>';
 host.querySelectorAll('[data-save]').forEach(function(btn){btn.onclick=function(){saveRow(parseInt(btn.getAttribute('data-save'),10),btn);};});
 host.querySelectorAll('[data-sort]').forEach(function(th){th.onclick=function(){var k=th.getAttribute('data-sort');if(state.sortKey===k)state.sortDir*=-1;else{state.sortKey=k;state.sortDir=1;}renderTable();};});
-var freeEl=$('nvFreeIps');if(freeEl)freeEl.innerHTML=state.free.length?('<b>Free IPs ('+state.free.length+')</b><div style="margin-top:6px;line-height:1.9">'+state.free.slice(0,254).map(function(ip){return '<span style="background:#12351f;border:1px solid #1f5c36;border-radius:7px;padding:2px 7px;margin:2px;display:inline-block">'+esc(ip)+'</span>';}).join('')+'</div>'):'';
+renderFree();
 updateHomeCounts();
 if(tabs)tabs.querySelectorAll('[data-brand]').forEach(function(btn){btn.onclick=function(){state.brand=btn.getAttribute('data-brand');renderTable();};});
 }
@@ -484,17 +495,18 @@ try{if(window.Bridge&&typeof Bridge.networkInfo==='function'){done(JSON.parse(Br
 fetch('/api/network').then(function(r){return r.json();}).then(done).catch(function(){var v=($('sip')&&$('sip').value)||($('scanStart')&&$('scanStart').value)||'';if(v)applyNet({ip:v,prefix:24});});
 }
 function runScan(){
+  if(state.scanning)return;
   var mode=state.mode||'current';
   if(mode==='current'&&state.nets&&state.nets[0]){var cn=state.nets[0];if($('nvStart'))$('nvStart').value=cn.start||$('nvStart').value;if($('nvEnd'))$('nvEnd').value=cn.end||$('nvEnd').value;}
   var start=($('nvStart')||{}).value||'',end=($('nvEnd')||{}).value||'';
   if(!start||!end){msg('Set Start and End IP first (tap Auto-detect).');return;}
   if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;if($('scanStart'))$('scanStart').value=start;if($('scanEnd'))$('scanEnd').value=end;
-  state.scanning=true;state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
+  state.scanning=true;state.freeOpen=false;freeCacheKey='';var sb=$('nvScanBtn');if(sb){sb.disabled=true;sb.textContent='Scanning\u2026';}state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
   state.free=[];renderTable();
   msg('Scanning '+start+' - '+end+' …');
   var settled=false;
   function finish(found,note){
-    if(settled)return;settled=true;
+    if(settled)return;settled=true;state.scanning=false;var b2=$('nvScanBtn');if(b2){b2.disabled=false;b2.textContent='Scan';}
     var online=state.devices.filter(function(d){return d.online!==false;}).length;
     msg(note||('Scan complete: '+online+' device(s) online.'));
     renderTable();syncGlobals();
