@@ -61,19 +61,19 @@ function plainText(html){var d=document.createElement('div');d.innerHTML=html;re
 /* Roman Urdu spelling aliases: user ki boli samjho, har spelling. */
 function norm(t){
  t=' '+String(t||'').toLowerCase()+' ';
- t=t.replace(/\b(dhondo|dhoondo|dhoondho|dhondho)\b/g,'dhundo');
- t=t.replace(/\b(dikha do|dikha dein|dikha den)\b/g,'dikhao');
- t=t.replace(/\b(kar do|kar dein|kar den|kardo)\b/g,'karo');
- t=t.replace(/\b(khol do|khol dein|kholdo)\b/g,'kholo');
- t=t.replace(/\b(men|me|mai)\b/g,'mein');
- t=t.replace(/\b(bata do|bata dein|btao|btado)\b/g,'batao');
- t=t.replace(/\b(kia|kyaa)\b/g,'kya');
- t=t.replace(/\b(check kar k|check karke|check kar ke)\b/g,'check karke');
- t=t.replace(/\b(app k andar|app ke andar|andar check)\b/g,'');
- t=t.replace(/\b(mujhe|mujhy|zara|please|plz)\b/g,'');
- t=t.replace(/\b(chahye|chahiye|chaiye)\b/g,'chahiye');
- t=t.replace(/\b(sikho|seekho|yaad rakho|yad rakho)\b/g,'seekho');
- t=t.replace(/\s+/g,' ');
+ t=t.replace(/\\b(dhondo|dhoondo|dhoondho|dhondho)\\b/g,'dhundo');
+ t=t.replace(/\\b(dikha do|dikha dein|dikha den)\\b/g,'dikhao');
+ t=t.replace(/\\b(kar do|kar dein|kar den|kardo)\\b/g,'karo');
+ t=t.replace(/\\b(khol do|khol dein|kholdo)\\b/g,'kholo');
+ t=t.replace(/\\b(men|me|mai)\\b/g,'mein');
+ t=t.replace(/\\b(bata do|bata dein|btao|btado)\\b/g,'batao');
+ t=t.replace(/\\b(kia|kyaa)\\b/g,'kya');
+ t=t.replace(/\\b(check kar k|check karke|check kar ke)\\b/g,'check karke');
+ t=t.replace(/\\b(app k andar|app ke andar|andar check)\\b/g,'');
+ t=t.replace(/\\b(mujhe|mujhy|zara|please|plz)\\b/g,'');
+ t=t.replace(/\\b(chahye|chahiye|chaiye)\\b/g,'chahiye');
+ t=t.replace(/\\b(sikho|seekho|yaad rakho|yad rakho)\\b/g,'seekho');
+ t=t.replace(/\\s+/g,' ');
  return t.trim();
 }
 /* Seekhna: user ke sikhaye jawab, sirf is device par. */
@@ -145,7 +145,7 @@ function askGemini(text){
      var c=res.json&&res.json.candidates&&res.json.candidates[0];
      var parts=c&&c.content&&c.content.parts||[];
      var out=parts.map(function(x){return x.text||'';}).join('').trim();
-     if(out)return esc(out).replace(/\n/g,'<br>');
+     if(out)return esc(out).replace(/\\n/g,'<br>');
      return 'Gemini se khaali jawab aaya. Dobara try karein.';
    }
    if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings mein key dobara check karke dalen.';
@@ -158,17 +158,17 @@ function askGemini(text){
 }
 function numAfter(t,re,dflt){var m=t.match(re);return m?parseFloat(m[1]):dflt;}
 function calcAnswer(t){
- var cams=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:camera|cam|ipc)/,0);
- var mp=numAfter(t,/(\d+(?:\.\d+)?)\s*mp/,0);
- var days=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:din|day|days)/,0);
- var watts=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:watt|w\b)/,0);
+ var cams=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:camera|cam|ipc)/,0);
+ var mp=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*mp/,0);
+ var days=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:din|day|days)/,0);
+ var watts=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:watt|w\\b)/,0);
  if(/poe/.test(t)&&cams){
    var w=watts||8,total=cams*w;
    return 'PoE hisaab: '+cams+' camera x '+w+'W = <b>'+total.toFixed(0)+'W</b> total load. Switch ka PoE budget is se zyada hona chahiye (maslan '+(Math.ceil(total*1.25/10)*10)+'W ya bara), warna kuch camera band ho sakte hain.';
  }
  if(!cams)return null;
  var per=mp>=8?12:mp>=4?5:mp>=2?3:4;
- if(/h\.?264/.test(t))per=Math.round(per*1.8*10)/10;
+ if(/h\\.?264/.test(t))per=Math.round(per*1.8*10)/10;
  var totalMbps=cams*per;
  var out=cams+' camera'+(mp?' ('+mp+'MP)':'')+' ka andaza bitrate <b>'+per+' Mbps</b> per camera, total <b>'+totalMbps+' Mbps</b> NVR incoming. 20% headroom ke saath uplink kam az kam <b>'+Math.ceil(totalMbps*1.2)+' Mbps</b> free hona chahiye.';
  if(days||/disk|recording|storage|hdd|tb/.test(t)){
@@ -216,15 +216,15 @@ function prefillVaultSearch(q){
 }
 var VAULT_STOP={site:1,vault:1,mein:1,check:1,karke:1,karo:1,batao:1,password:1,username:1,user:1,kya:1,hai:1,ka:1,ki:1,ke:1,dhundo:1,search:1,find:1,dikhao:1,kholo:1,open:1,app:1,andar:1,nvr:1,dvr:1,camera:1,cam:1,device:1,ip:1,address:1,aur:1,bhi:1,ye:1,wo:1,is:1,us:1,wala:1,wali:1,please:1};
 function extractVaultQuery(t){
- return t.split(/\s+/).filter(function(w){return w&&!VAULT_STOP[w];}).join(' ').trim();
+ return t.split(/\\s+/).filter(function(w){return w&&!VAULT_STOP[w];}).join(' ').trim();
 }
 function entryHay(e){
  return [e.site,e.location,e.deviceType,e.deviceName,e.username,e.ip,e.notes].filter(Boolean).join(' ').toLowerCase();
 }
 function vaultMatches(q,t){
  var st=vaultState();if(!st||!st.pin)return null;
- var tokens=q.split(/\s+/).filter(Boolean);
- var dev=/\bnvr\b/.test(t)?'nvr':/\bdvr\b/.test(t)?'dvr':/\b(camera|cam)\b/.test(t)?'camera':'';
+ var tokens=q.split(/\\s+/).filter(Boolean);
+ var dev=/\\bnvr\\b/.test(t)?'nvr':/\\bdvr\\b/.test(t)?'dvr':/\\b(camera|cam)\\b/.test(t)?'camera':'';
  var scored=[];
  (st.entries||[]).forEach(function(e){
    var hay=entryHay(e),site=String(e.site||'').toLowerCase(),score=0;
@@ -312,7 +312,7 @@ function handle(raw){
  var text=String(raw||'').trim();if(!text)return;
  userSay(text);
  var t=norm(text);
- var ip=(t.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/)||[])[0];
+ var ip=(t.match(/\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b/)||[])[0];
  function done(html){say(html);wireEntryButtons();
    if(html.indexOf('Password:')<0&&html.indexOf('vault')<0){
      CTX.history.push({role:'user',parts:[{text:text}]});
@@ -320,8 +320,8 @@ function handle(raw){
      CTX.history=CTX.history.slice(-8);
    }
  }
- if(/^(help|madad|kya kar sakti|commands?)\b/.test(t)||t==='?'){done(helpText());return;}
- var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\s*:?\s*(.+?)\s*=\s*(.+)$/i);
+ if(/^(help|madad|kya kar sakti|commands?)\\b/.test(t)||t==='?'){done(helpText());return;}
+ var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\\s*:?\\s*(.+?)\\s*=\\s*(.+)$/i);
  if(teach){
    var list=learnedList();
    var qk=norm(teach[1]);
@@ -337,17 +337,17 @@ function handle(raw){
    return;
  }
  var learnedFirst=learnedAnswer(t);
- if(learnedFirst){done(esc(learnedFirst).replace(/\n/g,'<br>'));return;}
- var pick=t.match(/\b(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\b.*\b(wala|wali|number)?\b/);
- if(CTX.lastMatches.length>1&&/^(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\b/.test(t)){
+ if(learnedFirst){done(esc(learnedFirst).replace(/\\n/g,'<br>'));return;}
+ var pick=t.match(/\\b(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\\b.*\\b(wala|wali|number)?\\b/);
+ if(CTX.lastMatches.length>1&&/^(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\\b/.test(t)){
    var idxMap={pehla:0,pehli:0,dusra:1,dusri:1,teesra:2,teesri:2,chautha:3,'1':0,'2':1,'3':2,'4':3};
-   var pi=idxMap[t.split(/\s+/)[0]];
+   var pi=idxMap[t.split(/\\s+/)[0]];
    if(pi!=null&&CTX.lastMatches[pi]){done(entryAnswer(CTX.lastMatches[pi]));return;}
  }
- if(CTX.lastEntry&&!/reset|bhool|forgot/.test(t)&&/^(aur\s+)?(username|user|ip|password|location|device)\b/.test(t)){
+ if(CTX.lastEntry&&!/reset|bhool|forgot/.test(t)&&/^(aur\\s+)?(username|user|ip|password|location|device)\\b/.test(t)){
    var le=CTX.lastEntry;
    if(/username|user/.test(t)&&le.username){done('<b>'+esc(le.site)+'</b> ka username: <b>'+esc(le.username)+'</b>');return;}
-   if(/\bip\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> ka IP: <b>'+esc(le.ip)+'</b>');return;}
+   if(/\\bip\\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> ka IP: <b>'+esc(le.ip)+'</b>');return;}
    if(/password/.test(t)){done(entryAnswer(le));return;}
  }
  if(/dusra password|doosra password|aur password|baqi entries/.test(t)&&CTX.lastMatches.length>1){
@@ -373,13 +373,13 @@ function handle(raw){
  }
  if(ip&&/(search|dhundo|find|saved|dikhao)/.test(t)){searchSaved(ip).then(done);return;}
  if(/saved/.test(t)){
-   var q2=t.replace(/.*saved(?:\s+devices?)?\s*/,'').replace(/\b(dikhao|search karo|search|dhundo|kholo|open)\b/g,'').trim();
+   var q2=t.replace(/.*saved(?:\\s+devices?)?\\s*/,'').replace(/\\b(dikhao|search karo|search|dhundo|kholo|open)\\b/g,'').trim();
    if(q2&&q2.length>1){searchSaved(q2).then(done);}
    else{openPage('saved');done('Saved Devices khol diye hain.');}
    return;
  }
- if(/(dhundo|search karo)$/.test(t)||/\bdhundo\b/.test(t)){
-   var gq=t.replace(/\b(dhundo|search karo|search|find)\b/g,'').trim();
+ if(/(dhundo|search karo)$/.test(t)||/\\bdhundo\\b/.test(t)){
+   var gq=t.replace(/\\b(dhundo|search karo|search|find)\\b/g,'').trim();
    if(gq&&gq.length>1){
      searchSaved(gq).then(function(r){done(r+'<br>'+vaultLookup('site vault mein '+gq+' dhundo'));});
      return;
@@ -395,7 +395,7 @@ function handle(raw){
    }
  }
  var learned=learnedAnswer(t);
- if(learned){done(esc(learned).replace(/\n/g,'<br>'));return;}
+ if(learned){done(esc(learned).replace(/\\n/g,'<br>'));return;}
  for(var j=0;j<KB.length;j++){if(KB[j][0].test(t)){done(KB[j][1]);return;}}
  say('Online soch rahi hun...');
  askGemini(text).then(done);
