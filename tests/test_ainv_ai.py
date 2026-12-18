@@ -3,11 +3,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def read(p): return (ROOT / p).read_text(errors="ignore")
 
-def test_version_20():
+def test_version_21():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.20" and d["version_code"] == 282
-    assert "1.5.12.20" in read("app.py")
+    assert d["version"] == "1.5.12.21" and d["version_code"] == 283
+    assert "1.5.12.21" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
@@ -46,8 +46,8 @@ def test_smart_vault_lookup_v20():
         a=read(f)
         assert "vaultLookup" in a and "extractVaultQuery" in a, f
         assert "Vault locked hai, PIN se kholo phir bataungi" in a, f
-        assert "pehla wala" in a and "ainvSettings" in a, f
-        assert "removeAttribute('open')" in a, f
+        assert "pehla wala" in a and "Ai Settings" in a, f
+        assert "page-aisettings" in a and "aisettingsTab" in a, f
         assert "[/password|reset|bhool/," not in a, f
 
 
@@ -60,6 +60,22 @@ def test_inapp_update_v20():
     man=read("android/app/src/main/AndroidManifest.xml")
     assert "REQUEST_INSTALL_PACKAGES" in man and "ApkFileProvider" in man
 
+
+def test_clean_chat_page_v21():
+    for f in ("assistant.js","net_tools.py","android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
+        a=read(f)
+        assert 'placeholder="Message"' in a, f
+        assert "Online Gemini AI + offline app data" not in a, f
+        assert "data-ainv=" not in a, f
+        assert "Sikhaye hue jawab</summary>" not in a, f
+
+def test_floating_chat_v21():
+    for f in ("assistant.js","net_tools.py","android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
+        a=read(f)
+        assert "Type or speak" in a and "Bolen ya likhein" not in a, f
+        assert "ainvFloat" in a and "ainvMin" in a and "ainvClose" in a, f
+        assert "Voice input" in a and "&#127908;" not in a, f
+
 if __name__ == "__main__":
-    test_version_20(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
-    test_smart_vault_lookup_v20(); test_inapp_update_v20(); print("ainv ai tests pass")
+    test_version_21(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
+    test_smart_vault_lookup_v20(); test_inapp_update_v20(); test_clean_chat_page_v21(); test_floating_chat_v21(); print("ainv ai tests pass")

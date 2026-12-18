@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.20 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.21 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -22,7 +22,8 @@ var PAGES={
  nvrpass:{a:'nvrpass',d:'nvrTab',label:'NVR Camera Passwords'},
  memory:{a:'memory',d:'siteTab',label:'Site Memory'},
  update:{a:'update',d:'updateTab',label:'Check Update'},
- assistant:{a:'assistant',d:'assistantTab',label:'AinV Ai'}
+ assistant:{a:'assistant',d:'assistantTab',label:'AinV Ai'},
+ aisettings:{a:'aisettings',d:'aisettingsTab',label:'Ai Settings'}
 };
 function openPage(key){
  var p=PAGES[key];if(!p)return false;
@@ -31,6 +32,7 @@ function openPage(key){
    if(typeof window.go==='function'&&$('page-'+p.a)){window.go(p.a);return true;}
    if(typeof window.tab==='function'&&$(p.d)){window.tab(p.d,document.querySelector('[data-tab='+p.d+']'));return true;}
  }else{
+   if(key==='assistant'){var fp=$('assistantTab');if(fp){fp.style.display='block';var inp=$('ainvInput');if(inp)inp.focus();return true;}}
    if(typeof window.tab==='function'&&$(p.d)){window.tab(p.d,document.querySelector('[data-tab='+p.d+']'));return true;}
  }
  return false;
@@ -38,7 +40,7 @@ function openPage(key){
 function say(html){
  var log=$('ainvLog');if(!log)return;
  var d=document.createElement('div');
- d.style.cssText='background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);border-radius:14px;padding:11px 13px;margin:8px 0;line-height:1.55';
+ d.style.cssText='background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);border-radius:14px;padding:11px 13px;margin:8px 48px 8px 0;line-height:1.55';
  d.innerHTML='<b style="color:#5eead4">AinV Ai</b><br>'+html;
  log.appendChild(d);log.scrollTop=log.scrollHeight;
 }
@@ -95,10 +97,9 @@ function renderLearned(){
 function geminiKey(){try{return localStorage.getItem('ainv_gemini_key')||'';}catch(e){return '';}}
 function geminiModel(){try{return localStorage.getItem('ainv_gemini_model')||'gemini-3.5-flash-lite';}catch(e){return 'gemini-3.5-flash-lite';}}
 function keyStatus(){
- var msg=geminiKey()?('Online AI on hai (model: '+geminiModel()+'). Key is device par save hai.'):'Online AI off hai: settings khol kar apni free Gemini API key dalen.';
+ var msg=geminiKey()?('Online AI on hai (model: '+geminiModel()+'). Key is device par save hai.'):'Online AI off hai: Ai Settings page par apni free Gemini API key dalen.';
  var el=$('ainvKeyStatus');if(el)el.textContent=msg;
- var st=$('ainvOnlineStatus');if(st)st.textContent=geminiKey()?'● Online AI on hai':'○ Online AI off hai';
- var det=$('ainvSettings');if(det&&geminiKey())det.removeAttribute('open');
+ var st=$('ainvOnlineStatus');if(st){st.textContent=geminiKey()?'● Online':'○ Offline';st.style.color=geminiKey()?'#5eead4':'#facc15';}
 }
 function offlineContext(){
  return savedDevices().then(function(list){
@@ -121,7 +122,7 @@ function geminiCall(model,text,useSearch,ctx){
 }
 function askGemini(text){
  if(!geminiKey()){
-   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Neeche settings mein apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
+   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Sidebar mein Ai Settings page par apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
  }
  if(typeof navigator!=='undefined'&&navigator.onLine===false){
    return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakta. Offline commands try karein, ya internet on karke dobara poochhein.');
@@ -141,7 +142,7 @@ function askGemini(text){
      if(out)return esc(out).replace(/\n/g,'<br>');
      return 'Gemini se khaali jawab aaya. Dobara try karein.';
    }
-   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings mein key dobara check karke dalen.';
+   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Ai Settings page mein key dobara check karke dalen.';
    if(res.status===429)return 'Aaj ki free limit khatam ho gayi hai. Kal dobara try karein, ya AI Studio mein quota check karein.';
    return 'Online AI se jawab nahi aaya (error '+res.status+'). Internet check karke dobara try karein.';
   });
@@ -400,34 +401,32 @@ function buildUI(){
  document.head.appendChild(style);
  var section=document.createElement('section');
  section.id=isAndroid?'page-assistant':'assistantTab';
- section.className=isAndroid?'page':'tab';
- if(!isAndroid)section.style.display='none';
- section.innerHTML='<div class="card" id="ainvAssistant" style="padding:16px">'
-  +'<h2 style="margin:4px 0">AinV Ai</h2>'
-  +'<p style="opacity:.85;margin:4px 0 10px">Online Gemini AI + offline app data. Bol kar ya likh kar kaam karwayen: scan, search, calculation, CCTV/network sawal.</p>'
-  +'<div id="ainvLog" style="max-height:46vh;overflow-y:auto;padding-right:4px"></div>'
-  +'<div style="margin:8px 0">'
-  +['Scan karo','Saved devices dikhao','10 camera 4MP bandwidth','Camera offline hai kya check karun','Update check karo'].map(function(c){
-     return '<button type="button" class="ainvChip" data-ainv="'+esc(c)+'">'+esc(c)+'</button>';}).join('')
-  +'</div>'
-  +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-  +'<input id="ainvInput" placeholder="Maslan: scan karo / 16 camera 7 din disk" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
-  +'<button type="button" id="ainvMic" class="btn" title="Bol kar likhein">&#127908;</button>'
-  +'<button type="button" id="ainvSend" class="btn">Bhejein</button></div>'
-  +'<div id="ainvOnlineStatus" style="margin-top:12px;font-weight:700"></div>'
-  +'<details id="ainvSettings" style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">Online AI settings (Gemini API key)</summary>'
+ section.className=isAndroid?'page':'ainvFloat';
+ if(!isAndroid)section.style.cssText='display:none;position:fixed;right:18px;bottom:18px;width:min(390px,calc(100vw - 24px));height:min(580px,calc(100vh - 36px));z-index:9999;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);border:1px solid rgba(45,212,191,.45);background:#0b1f2a;color:#e6f4f1;overflow:hidden';
+ section.innerHTML='<div id="ainvAssistant" style="display:flex;flex-direction:column;height:'+(isAndroid?'calc(100vh - 150px);min-height:420px':'100%')+';padding:6px 10px;box-sizing:border-box">'
+  +'<div id="ainvHead" style="display:flex;align-items:center;gap:10px;padding:6px 4px 10px;cursor:'+(isAndroid?'default':'move')+'"><b style="font-size:21px">AinV Ai</b><span id="ainvOnlineStatus" style="font-size:13px"></span><span style="flex:1"></span>'+(isAndroid?'':'<button type="button" id="ainvMin" aria-label="Minimize" title="Minimize" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:18px;line-height:1">&#8722;</button><button type="button" id="ainvClose" aria-label="Close" title="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:16px;line-height:1">&#10005;</button>')+'</div>'
+  +'<div id="ainvLog" style="flex:1;overflow-y:auto;padding:4px 2px"></div>'
+  +'<div style="display:flex;gap:8px;align-items:center;padding-top:10px">'
+  +'<input id="ainvInput" placeholder="Message" autocomplete="off" style="flex:1;min-width:0;padding:14px 16px;border-radius:999px;font-size:16px">'
+  +'<button type="button" id="ainvMic" aria-label="Voice input" title="Voice input" style="width:50px;height:50px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#5eead4;background:rgba(14,116,144,.35);border:1px solid rgba(45,212,191,.55);cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" stroke="none"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><path d="M12 19v3"></path><path d="M8 22h8"></path></svg></button>'
+  +'<button type="button" id="ainvSend" aria-label="Send" title="Send" style="width:50px;height:50px;border-radius:50%;font-size:20px;flex:none">&#10148;</button></div>'
+  +'</div>';
+ var settings=document.createElement('section');
+ settings.id=isAndroid?'page-aisettings':'aisettingsTab';
+ settings.className=isAndroid?'page':'tab';
+ if(!isAndroid)settings.style.display='none';
+ settings.innerHTML='<div class="card" style="padding:16px"><h2 style="margin:4px 0">Ai Settings</h2>'
+  +'<h3>Online AI (Gemini API key)</h3>'
   +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
   +'<p style="opacity:.75;margin:4px 0">Free key: aistudio.google.com/apikey par Google account se Create API key. Key sirf is device par save hoti hai, chat ya GitHub mein nahi jati.</p>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
   +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Gemini API key yahan paste karein" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
   +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
   +'<button type="button" id="ainvKeySave" class="btn">Key save karo</button>'
-  +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div></details>'
-  +'<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Sikhaye hue jawab</summary>'
-  +'<div id="ainvLearned" style="margin:8px 0"></div></details>'
-  +'</div>';
+  +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div>'
+  +'<h3 style="margin-top:18px">Sikhaye hue jawab</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
  var main=document.querySelector('main')||document.body;
- main.appendChild(section);
+ main.appendChild(section);main.appendChild(settings);
  /* nav entry */
  if(isAndroid){
    var side=$('sidebar');
@@ -435,6 +434,9 @@ function buildUI(){
      var b=document.createElement('button');b.className='nav';b.setAttribute('data-page','assistant');
      b.innerHTML='&#129302; AinV Ai';b.onclick=function(){openPage('assistant');};
      side.appendChild(b);
+     var sb=document.createElement('button');sb.className='nav';sb.setAttribute('data-page','aisettings');
+     sb.innerHTML='&#9881; Ai Settings';sb.onclick=function(){openPage('aisettings');};
+     side.appendChild(sb);
    }
  }else{
    var nav=$('mainNav');
@@ -442,6 +444,9 @@ function buildUI(){
      var nb=document.createElement('button');nb.setAttribute('data-tab','assistantTab');
      nb.textContent='AinV Ai';nb.onclick=function(){openPage('assistant');};
      nav.appendChild(nb);
+     var snb=document.createElement('button');snb.setAttribute('data-tab','aisettingsTab');
+     snb.textContent='Ai Settings';snb.onclick=function(){openPage('aisettings');};
+     nav.appendChild(snb);
    }
  }
  /* home entry chip */
@@ -474,15 +479,24 @@ function buildUI(){
    var v=$('ainvKey').value.trim();
    if(!v){say('Pehle key paste karein, phir save dabayen.');return;}
    try{localStorage.setItem('ainv_gemini_key',v);localStorage.setItem('ainv_gemini_model',$('ainvModel').value);}catch(e){}
-   $('ainvKey').value='';var det=$('ainvSettings');if(det)det.removeAttribute('open');keyStatus();
+   $('ainvKey').value='';keyStatus();
    say('Key save ho gayi, sirf is device par. Ab koi bhi sawal poochhein, online jawab dungi.');
  };
  $('ainvKeyDel').onclick=function(){
    try{localStorage.removeItem('ainv_gemini_key');}catch(e){}
    $('ainvKey').value='';keyStatus();say('Key delete ho gayi. Online AI band hai, offline commands chalte rahenge.');
  };
+ if(!isAndroid){
+   var minimized=false;
+   $('ainvMin').onclick=function(){minimized=!minimized;$('ainvLog').style.display=minimized?'none':'';section.style.height=minimized?'auto':'min(580px,calc(100vh - 36px))';};
+   $('ainvClose').onclick=function(){section.style.display='none';};
+   var drag=null;
+   $('ainvHead').addEventListener('mousedown',function(e){if(e.target.tagName==='BUTTON')return;var r=section.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};});
+   document.addEventListener('mousemove',function(e){if(!drag)return;section.style.left=Math.max(0,e.clientX-drag.x)+'px';section.style.top=Math.max(0,e.clientY-drag.y)+'px';section.style.right='auto';section.style.bottom='auto';});
+   document.addEventListener('mouseup',function(){drag=null;});
+ }
  keyStatus();renderLearned();
- say('Main <b>AinV Ai</b> hun. Online sawal, scan, search, calculation - bolen ya likhein. Help ke liye "help" likhein.');
+ say('I am <b>AinV Ai</b>. Type or speak, I will get it done.');
 }
 function wireLogoMenu(){
  var logo=document.querySelector('header .brandLogo')||document.querySelector('.brandLogo');
