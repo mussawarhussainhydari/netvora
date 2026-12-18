@@ -1,4 +1,4 @@
-name: Build Netvora EXE
+name: Build AinView EXE
 
 on:
   workflow_dispatch:
@@ -15,6 +15,7 @@ on:
       - tests/navigation_dom.js
       - tests/test_desktop_shell.py
       - .github/workflows/build-exe.yml
+      - installer/AinView.iss
 
 permissions:
   contents: write
@@ -25,36 +26,70 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Navigation regression test
         run: python tests/check_navigation.py
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Check Python syntax and desktop shell
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py tools/make_icon.py
-          python -c "import app; assert app.VERSION=='1.5.12.12' and app.VERSION_CODE==274, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
           python tests/test_desktop_shell.py
-      - name: Install PyInstaller and desktop window libraries
-        run: pip install pyinstaller pywebview pillow
-      - name: Generate Netvora icon
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pillow pywebview openpyxl
+
+      - name: Generate app icon
         run: python tools/make_icon.py
-      - name: Build EXE (proper desktop app, own window, no browser)
-        run: pyinstaller --noconfirm --onefile --noconsole --name Netvora --icon netvora.ico --collect-all webview --collect-all clr_loader --add-data "site_vault.js;." --add-data "scanner_table.js;." app.py
-      - name: Read version
-        id: ver
+
+      - name: Build EXE with PyInstaller
         shell: pwsh
         run: |
-          $v = (Get-Content version.json | ConvertFrom-Json).version
-          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          pyinstaller --noconfirm --clean --windowed --name AinView `
+            --icon assets/ainview.ico `
+            --add-data "site_vault.js;." `
+            --add-data "scanner_table.js;." `
+            --add-data "assets/ainview-logo.b64;assets" `
+            --add-data "assets/ainview.ico;assets" `
+            --hidden-import webview.platforms.winforms `
+            --hidden-import webview.platforms.edgechromium `
+            --hidden-import clr_loader `
+            --collect-all webview `
+            app.py
+          if (-not (Test-Path dist/AinView/AinView.exe)) { throw "AinView.exe was not built" }
+          Compress-Archive -Path dist\AinView\* -DestinationPath AinView-Windows.zip -Force
+          Copy-Item dist/AinView/AinView.exe AinView.exe -Force
+
+      - name: Build installer with Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AinView.iss
+          if (-not (Test-Path installer/Output/AinView-Setup.exe)) { throw "AinView-Setup.exe was not built" }
+          Copy-Item installer\Output\AinView-Setup.exe AinView-Setup.exe -Force
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AinView-EXE
+          path: |
+            dist/AinView.exe
+            AinView-Windows.zip
+            AinView-Setup.exe
+
       - name: Publish EXE to GitHub Release
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
-          Copy-Item dist/Netvora.exe Netvora.exe -Force
-          gh release view "v$v" 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "Netvora v$v" --notes "Netvora v1.5.12.12: proper Windows desktop software - own Netvora window and taskbar icon, no browser. Permanent Android signing." }
-          gh release upload "v$v" Netvora.exe --clobber
+          $version = (Get-Content version.json | ConvertFrom-Json).version
+          $tag = "v$version"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --title "AinView $tag" --notes "AinView $tag" }
+          gh release upload $tag AinView.exe AinView-Setup.exe --clobber
