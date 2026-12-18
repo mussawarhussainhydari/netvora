@@ -10,7 +10,7 @@ for src in (a,nt,j):
     assert "geminiTranscribe" in src and "inlineData" in src
     assert "spokenText" in src and "Password chat mein likha hai" in src
     assert "speakText" in src and "speechSynthesis" in src
-    assert "Sun rahi hun" not in src
+    assert "Sun rahi hun... bolen." not in src  # purana chat bubble; Live status label theek hai
 assert a.strip() in nt and a.strip() in j, "assistant copies out of sync"
 # Android native: record + transcript + TTS
 assert "android.media.MediaRecorder" in m and "ainv_voice_note.m4a" in m

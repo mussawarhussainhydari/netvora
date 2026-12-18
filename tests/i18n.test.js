@@ -1,6 +1,6 @@
 // i18n: English default, Language setting Roman Urdu / Urdu (RTL), persisted.
 const fs=require('fs');let JSDOM;
-try{({JSDOM}=require('jsdom'))}catch(e){try{({JSDOM}=require('/tmp/nvtest/node_modules/jsdom'))}catch(e2){console.log('SKIP jsdom');process.exit(0)}}
+try{({JSDOM}=require('jsdom'))}catch(e){try{({JSDOM}=require('/tmp/nvtest24/node_modules/jsdom'))}catch(e2){console.log('SKIP jsdom');process.exit(0)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function assert(c,m){if(!c)throw new Error(m);}
 (async()=>{

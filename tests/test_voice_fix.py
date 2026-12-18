@@ -5,7 +5,7 @@ j=(R/"android/app/src/main/java/com/netvora/app/AssistantFeatures.java").read_te
 m=(R/"android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 mf=(R/"android/app/src/main/AndroidManifest.xml").read_text()
 for src in (a,nt,j):
-    assert "Sun rahi hun" not in src
+    assert "Sun rahi hun... bolen." not in src  # purana chat bubble; Live status label theek hai
     assert "AinVVoice" in src and "ainvVoiceStatus" in src and "Recording " in src
     assert "Android.startVoice" in src and "interimResults=true" in src
     assert "Assalam-o-Alaikum ka jawab Walaikum Assalam" in src

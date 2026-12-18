@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.23",
-  "version_code": 285,
-  "versionCode": 285,
+  "version": "1.5.12.24",
+  "version_code": 286,
+  "versionCode": 286,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.23/Netvora.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.23/Netvora.exe",
-  "notes": "AinView v1.5.12.23: Thinking status no longer appears in chat or voice; small typing dots only, voice speaks final answer only. Same package/signing and data preserved.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.23/Netvora.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.24/Netvora.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.24/Netvora.exe",
+  "notes": "AinView v1.5.12.24: Voice fix - one voice at a time, no overlap on repeated speaker taps, Settings voice selection (only the selected voice plays; plain message if it fails, never a different voice silently). Same package/signing and data preserved.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.24/Netvora.exe"
 }

@@ -1,6 +1,6 @@
 // Voice note in/out: record -> voice bubble -> transcript routing -> voice reply.
 const fs=require('fs');let JSDOM;
-try{({JSDOM}=require('jsdom'))}catch(e){try{({JSDOM}=require('/tmp/nvtest/node_modules/jsdom'))}catch(e2){console.log('SKIP jsdom');process.exit(0)}}
+try{({JSDOM}=require('jsdom'))}catch(e){try{({JSDOM}=require('/tmp/nvtest24/node_modules/jsdom'))}catch(e2){console.log('SKIP jsdom');process.exit(0)}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function assert(c,m){if(!c)throw new Error(m);}
 (async()=>{
@@ -20,6 +20,7 @@ function assert(c,m){if(!c)throw new Error(m);}
     w.Audio=function(){this.play=()=>Promise.resolve();this.pause=()=>{};};
   }});
  const w=dom.window,d=w.document;
+ w.localStorage.setItem('ainv_voice_name','phone-ur');
  w.eval(fs.readFileSync(__dirname+'/../assistant.js','utf8'));
  await sleep(250);
  assert(d.getElementById('ainvMic'),'mic missing');

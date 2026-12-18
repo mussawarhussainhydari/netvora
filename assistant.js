@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.23 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.24 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -66,7 +66,21 @@ function spokenText(html){
  return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
 }
 function voiceOn(){try{return localStorage.getItem('ainv_voice_on')!=='0';}catch(e){return true;}}
-function voiceName(){try{return localStorage.getItem('ainv_voice_name')||'Aoede';}catch(e){return 'Aoede';}}
+var VOICE_CHOICES=['Aoede','Kore','Puck','Charon','Fenrir','Leda','Zephyr','phone-ur'];
+function voiceName(){try{var v=localStorage.getItem('ainv_voice_name')||'Aoede';return VOICE_CHOICES.indexOf(v)>=0?v:'Aoede';}catch(e){return 'Aoede';}}
+/* Ek waqt mein sirf EK awaz: har nayi playback pehle wali ko rokti hai,
+   aur generation token purani (stale) TTS replies ko phenk deta hai taake
+   jaldi jaldi tap karne se awazein overlap na hon. */
+var PLAY_GEN=0,CURRENT_AUDIO=null,CURRENT_ONSTOP=null,SPEAKING_KEY=null;
+function playbackState(){return {gen:PLAY_GEN,speakingKey:SPEAKING_KEY,hasAudio:!!CURRENT_AUDIO};}
+function stopAllAudio(){
+ PLAY_GEN++;
+ if(CURRENT_AUDIO){try{CURRENT_AUDIO.pause();CURRENT_AUDIO.currentTime=0;}catch(e){}CURRENT_AUDIO=null;}
+ try{if(isAndroid&&window.Android&&Android.stopSpeak)Android.stopSpeak();}catch(e){}
+ try{if(window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
+ SPEAKING_KEY=null;
+ if(CURRENT_ONSTOP){var cb=CURRENT_ONSTOP;CURRENT_ONSTOP=null;try{cb(false);}catch(e){}}
+}
 function audioUrl(b64,mime){
  var bin=atob(b64),len=bin.length;
  /* Gemini 3.8 TTS tayyar WAV bhejta hai; us par dusra header lagane se shor aata hai.
@@ -83,19 +97,26 @@ function audioUrl(b64,mime){
  for(var i=0;i<len;i++)v.setUint8(44+i,bin.charCodeAt(i));
  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
-function geminiSpeak(text){
+function geminiSpeak(text,gen,voice){
  if(!geminiKey()||(typeof navigator!=='undefined'&&navigator.onLine===false))return Promise.resolve(false);
  /* Purana 2.5 preview TTS model 18 Dec 2026 ko band ho raha hai; naya
     gemini-3.8-flash-lite-tts sirf asal alfaaz bolta hai, is liye hidayat
-    text mein nahi bhejni warna wo bhi bol di jayegi. */
+    text mein nahi bhejni warna wo bhi bol di jayegi.
+    Voice wohi jo Settings mein select hai, har tap par wohi. */
  return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent',{
   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},
-  body:JSON.stringify({contents:[{parts:[{text:text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voiceName()}}}}})
+  body:JSON.stringify({contents:[{parts:[{text:text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}})
  }).then(function(r){return r.json();}).then(function(j){
+  if(gen!==PLAY_GEN)return true; /* stale reply: user ne rok diya ya naya tap aa gaya */
   var c=j&&j.candidates&&j.candidates[0];var parts=c&&c.content&&c.content.parts||[];
   for(var i=0;i<parts.length;i++){
    var d=parts[i].inlineData||parts[i].inline_data;
-   if(d&&d.data){var a=new Audio(audioUrl(d.data,d.mimeType||d.mime_type));return a.play().then(function(){return true;});}
+   if(d&&d.data){
+    var a=new Audio(audioUrl(d.data,d.mimeType||d.mime_type));
+    CURRENT_AUDIO=a;
+    a.onended=function(){if(CURRENT_AUDIO===a){CURRENT_AUDIO=null;SPEAKING_KEY=null;if(CURRENT_ONSTOP){var cb=CURRENT_ONSTOP;CURRENT_ONSTOP=null;cb(false);}}};
+    return a.play().then(function(){return true;}).catch(function(){if(CURRENT_AUDIO===a)CURRENT_AUDIO=null;return false;});
+   }
   }
   return false;
  }).catch(function(){return false;});
@@ -110,34 +131,218 @@ function voiceUnavailableNote(){
  log.appendChild(d);log.scrollTop=log.scrollHeight;
 }
 window.AinVAiVoiceUnavailable=voiceUnavailableNote;
-function speakNow(text){
+function voiceFailNote(voice){
+ var log=$('ainvLog');if(!log)return;
+ var d=$('ainvVoiceFailNote');
+ if(!d){d=document.createElement('div');d.id='ainvVoiceFailNote';d.style.cssText='font-size:13px;opacity:.85;margin:6px 48px 6px 0;line-height:1.5';log.appendChild(d);}
+ d.textContent='Select ki hui awaz ('+voice+') is waqt nahi chal saki, is liye koi dusri awaz nahi sunai. Internet aur API key check karein, ya Settings mein dusri awaz select karein.';
+ log.scrollTop=log.scrollHeight;
+}
+function speakNow(text,key,onState){
+ if(typeof LIVE!=='undefined'&&LIVE.active)stopLive(true);
  text=cleanFinalText(text);
  if(!text||!voiceOn())return;
- geminiSpeak(text).then(function(ok){if(!ok)speakFallback(text);});
+ key=key||('speak-'+text.slice(0,40));
+ /* Wohi button dobara dabao to awaz band (toggle). Dusra button dabao
+    to pehli awaz pehle band, phir nayi. Overlap kabhi nahi. */
+ if(SPEAKING_KEY===key){stopAllAudio();return;}
+ stopAllAudio();
+ var gen=PLAY_GEN,voice=voiceName();
+ SPEAKING_KEY=key;CURRENT_ONSTOP=onState||null;
+ if(onState)onState(true);
+ function done(ok){
+  if(gen!==PLAY_GEN)return;
+  if(!ok){SPEAKING_KEY=null;if(CURRENT_ONSTOP){var cb=CURRENT_ONSTOP;CURRENT_ONSTOP=null;cb(false);}voiceFailNote(voice==='phone-ur'?'Phone Urdu':voice);}
+ }
+ if(voice==='phone-ur'){done(phoneSpeak(text));return;}
+ /* Sirf select ki hui Gemini awaz. Fail ho to saaf message, phone ki
+    dusri awaz chup chaap kabhi nahi chalegi. */
+ geminiSpeak(text,gen,voice).then(done);
 }
-function speakFallback(text){
- if(!text)return;
+function phoneSpeak(text){
+ /* Sirf tab jab user ne Settings mein Phone Urdu select kiya ho. */
+ if(!text)return false;
  var lang=detectLang(text);
  try{
-  if(isAndroid&&window.Android&&Android.speakText){Android.speakText(text,lang);return;}
+  if(isAndroid&&window.Android&&Android.speakText){Android.speakText(text,lang);return true;}
   if(window.speechSynthesis){
     var vs=window.speechSynthesis.getVoices()||[],chosen=null;
     for(var i=0;i<vs.length;i++){if(vs[i].lang&&vs[i].lang.toLowerCase().replace('_','-').indexOf(lang.toLowerCase())===0){chosen=vs[i];break;}}
     if(!chosen)for(var j=0;j<vs.length;j++){if(vs[j].lang&&vs[j].lang.toLowerCase().indexOf(lang.slice(0,2))===0){chosen=vs[j];break;}}
     /* Urdu ke liye sirf ur voice; Hindi (hi-IN) kabhi Urdu keh kar nahi. */
-    if(lang==='ur-PK'&&!chosen){voiceUnavailableNote();return;}
+    if(lang==='ur-PK'&&!chosen)return false;
     window.speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=0.98;
     if(chosen)u.voice=chosen;
+    u.onend=function(){if(SPEAKING_KEY){SPEAKING_KEY=null;if(CURRENT_ONSTOP){var cb=CURRENT_ONSTOP;CURRENT_ONSTOP=null;cb(false);}}};
     window.speechSynthesis.speak(u);
+    return true;
   }
  }catch(e){}
+ return false;
 }
-function stopSpeak(){
+function stopSpeak(){stopAllAudio();}
+
+/* Live Voice: Gemini Live API (gemini-4-live, stable, koi shutdown date
+   nahi; purane gemini-3.8-live ka replacement, 2026-12-18 check kiya).
+   Mic audio live stream, jawab live awaz mein, beech mein bolne par
+   jawab ruk jata hai (barge-in). Kaam wali command sun kar app khud
+   woh kaam sath sath kar deti hai, live connection band nahi hota.
+   Site Vault password kabhi Gemini ko nahi bheja jata, kabhi bola nahi jata. */
+var LIVE_MODEL='gemini-4-live',LIVE_FALLBACK_MODEL='gemini-3.8-live';
+var LIVE={active:false,ws:null,stream:null,ctxIn:null,ctxOut:null,proc:null,src:null,
+ sources:[],nextTime:0,setupDone:false,triedFallback:false,voice:'',lastCmd:'',lastCmdAt:0,
+ inLine:null,outLine:null,inText:'',outText:''};
+function liveStatus(msg,color){
+ var el=$('ainvLiveStatus');if(el){el.textContent=msg;el.style.color=color||'#5eead4';}
+ var orb=$('ainvLiveOrb');
+ if(orb){var speaking=/bol rahi|Speaking/.test(msg);
+  orb.style.background=speaking?'#facc15':'#2dd4bf';
+  orb.style.boxShadow=speaking?'0 0 0 12px rgba(250,204,21,.25)':'0 0 0 12px rgba(45,212,191,.25)';}
+}
+function updateLiveBtn(){
+ var b=$('ainvLiveBtn');if(!b)return;
+ var online=!!geminiKey()&&(typeof navigator==='undefined'||navigator.onLine!==false);
+ var state=LIVE.active?'active':(online?'online':'offline');
+ b.setAttribute('data-state',state);
+ b.classList.toggle('ainvLiveOnline',state==='online');
+ b.classList.toggle('ainvLiveActive',state==='active');
+ b.classList.toggle('ainvLiveOffline',state==='offline');
+ b.setAttribute('aria-label',state==='active'?'Live Voice band karein':'Live Voice');
+ b.setAttribute('title',state==='active'?'Live chal raha hai - band karne ke liye dabayen':(state==='online'?'Live Voice (online)':'Live Voice (offline - Settings mein Gemini key dalen)'));
+}
+function liveLine(who,text){
+ var box=$('ainvLiveTranscript');if(!box)return null;
+ var d=document.createElement('div');
+ d.style.cssText='margin:6px 0;line-height:1.5;font-size:14px';
+ d.innerHTML='<b style="color:'+(who==='Aap'?'#facc15':'#5eead4')+'">'+who+':</b> <span></span>';
+ d.querySelector('span').textContent=text;
+ box.appendChild(d);box.scrollTop=box.scrollHeight;
+ return d.querySelector('span');
+}
+function liveFail(msg){
+ stopLive(true);
+ var log=$('ainvLog');
+ if(log){var d=document.createElement('div');
+  d.style.cssText='font-size:13px;opacity:.9;margin:6px 48px 6px 0;line-height:1.5';
+  d.textContent=msg;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+}
+function liveFlushPlayback(){
+ LIVE.sources.forEach(function(src){try{src.stop();}catch(e){}});
+ LIVE.sources=[];LIVE.nextTime=0;
+}
+function livePlayChunk(b64){
  try{
-  if(isAndroid&&window.Android&&Android.stopSpeak)Android.stopSpeak();
-  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  if(!LIVE.ctxOut)LIVE.ctxOut=new (window.AudioContext||window.webkitAudioContext)({sampleRate:24000});
+  var bin=atob(b64),n=Math.floor(bin.length/2),buf=LIVE.ctxOut.createBuffer(1,n,24000),ch=buf.getChannelData(0);
+  for(var i=0;i<n;i++){var v=bin.charCodeAt(i*2)|(bin.charCodeAt(i*2+1)<<8);if(v>=32768)v-=65536;ch[i]=v/32768;}
+  var src=LIVE.ctxOut.createBufferSource();src.buffer=buf;src.connect(LIVE.ctxOut.destination);
+  var t=Math.max(LIVE.ctxOut.currentTime,LIVE.nextTime||0);
+  src.start(t);LIVE.nextTime=t+buf.duration;LIVE.sources.push(src);
+  liveStatus('AinV Ai bol rahi hai... (beech mein bol sakte hain)','#facc15');
+  src.onended=function(){LIVE.sources=LIVE.sources.filter(function(x){return x!==src;});
+   if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');};
  }catch(e){}
+}
+function liveMaybeCommand(text){
+ var t=norm(text);
+ if(!t||t===LIVE.lastCmd&&Date.now()-LIVE.lastCmdAt<4000)return;
+ var isCmd=/\b(scan|kholo|open|saved|vault|dhundo|search|laptop|slow|check karo|bandwidth|calculator|reset|password)\b/.test(t);
+ if(!isCmd)return;
+ LIVE.lastCmd=t;LIVE.lastCmdAt=Date.now();
+ liveLine('Kaam','Command mili: "'+text+'" — app sath sath kar rahi hai, live connection chalta rahega.');
+ try{handle(text,{live:true});}catch(e){}
+}
+function liveOnMessage(ev){
+ var msg;try{msg=JSON.parse(typeof ev.data==='string'?ev.data:'');}catch(e){return;}
+ if(msg.setupComplete){LIVE.setupDone=true;liveStatus('Live connected — sun rahi hun, bolen...');
+  liveLine('AinV Ai','Live connect ho gaya hai. Bolen, main sun rahi hun aur kaam bhi sath sath kar dungi.');return;}
+ var sc=msg.serverContent;if(!sc)return;
+ if(sc.interrupted){liveFlushPlayback();liveStatus('Sun rahi hun, bolen...');}
+ if(sc.inputTranscription&&sc.inputTranscription.text){
+  LIVE.inText+=sc.inputTranscription.text;
+  if(!LIVE.inLine)LIVE.inLine=liveLine('Aap','');
+  if(LIVE.inLine)LIVE.inLine.textContent=LIVE.inText;
+  if(sc.inputTranscription.finished){var said=LIVE.inText.trim();LIVE.inText='';LIVE.inLine=null;if(said)liveMaybeCommand(said);}
+ }
+ if(sc.outputTranscription&&sc.outputTranscription.text){
+  LIVE.outText+=sc.outputTranscription.text;
+  if(!LIVE.outLine)LIVE.outLine=liveLine('AinV Ai','');
+  if(LIVE.outLine)LIVE.outLine.textContent=LIVE.outText;
+ }
+ var parts=sc.modelTurn&&sc.modelTurn.parts||[];
+ for(var i=0;i<parts.length;i++){
+  var d=parts[i].inlineData||parts[i].inline_data;
+  if(d&&d.data)livePlayChunk(d.data);
+ }
+ if(sc.turnComplete){LIVE.outText='';LIVE.outLine=null;
+  if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');}
+}
+function liveConnect(model){
+ var url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(geminiKey());
+ var ws=new WebSocket(url);LIVE.ws=ws;LIVE.setupDone=false;
+ ws.onopen=function(){
+  ws.send(JSON.stringify({setup:{model:'models/'+model,
+   generationConfig:{responseModalities:['AUDIO'],
+    speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
+   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo.'}]},
+   inputAudioTranscription:{},outputAudioTranscription:{}}}));
+ };
+ ws.onmessage=liveOnMessage;
+ ws.onerror=function(){};
+ ws.onclose=function(){
+  if(!LIVE.active)return;
+  if(!LIVE.setupDone&&!LIVE.triedFallback){LIVE.triedFallback=true;
+   liveStatus('Dobara connect kar rahi hun...','#facc15');liveConnect(LIVE_FALLBACK_MODEL);return;}
+  liveFail('Live Voice connect nahi ho saka. Internet, Gemini API key aur Live API access check karein. Koi nakli live mode nahi chalaya gaya.');
+ };
+}
+function liveStartMic(){
+ return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(stream){
+  LIVE.stream=stream;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  LIVE.ctxIn=new AC();
+  LIVE.src=LIVE.ctxIn.createMediaStreamSource(stream);
+  LIVE.proc=LIVE.ctxIn.createScriptProcessor(4096,1,1);
+  LIVE.src.connect(LIVE.proc);LIVE.proc.connect(LIVE.ctxIn.destination);
+  LIVE.proc.onaudioprocess=function(e){
+   if(!LIVE.active||!LIVE.setupDone||!LIVE.ws||LIVE.ws.readyState!==1)return;
+   var input=e.inputBuffer.getChannelData(0),rate=LIVE.ctxIn.sampleRate;
+   var ratio=rate/16000,outLen=Math.floor(input.length/ratio),pcm=new Int16Array(outLen);
+   for(var i=0;i<outLen;i++){var v=input[Math.floor(i*ratio)];v=Math.max(-1,Math.min(1,v));pcm[i]=v<0?v*32768:v*32767;}
+   var bytes=new Uint8Array(pcm.buffer),bin='';
+   for(var j=0;j<bytes.length;j+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(j,j+8192));
+   try{LIVE.ws.send(JSON.stringify({realtimeInput:{audio:{data:btoa(bin),mimeType:'audio/pcm;rate=16000'}}}));}catch(err){}
+  };
+ });
+}
+function startLive(){
+ if(LIVE.active)return;
+ stopAllAudio();
+ var panel=$('ainvLivePanel');if(panel)panel.style.display='block';
+ var box=$('ainvLiveTranscript');if(box)box.innerHTML='';
+ LIVE.inLine=null;LIVE.outLine=null;LIVE.inText='';LIVE.outText='';LIVE.triedFallback=false;
+ if(voiceName()==='phone-ur'){liveFail('Live Voice ke liye Settings mein Gemini awaz select karein (maslan Aoede). Phone Urdu awaz live nahi chal sakti, aur select ki hui awaz ke ilawa koi dusri awaz nahi chalegi.');return;}
+ if(!geminiKey()){liveFail('Live Voice ke liye Settings mein apni free Gemini API key dalen. Key ke baghair live connect nahi ho sakta.');return;}
+ if(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof WebSocket==='undefined'){
+  liveFail('Is device par Live Voice ke liye mic/stream available nahi hai. Voice note wala option istemal karein.');return;}
+ LIVE.voice=voiceName();LIVE.active=true;updateLiveBtn();
+ liveStatus('Live connect kar rahi hun...','#facc15');
+ liveStartMic().then(function(){if(LIVE.active)liveConnect(LIVE_MODEL);})
+ .catch(function(){liveFail('Mic permission nahi mili, is liye Live Voice band hai. Phone Settings mein AinView ko mic allow karke dobara try karein.');});
+}
+function stopLive(silent){
+ var was=LIVE.active;LIVE.active=false;LIVE.setupDone=false;
+ liveFlushPlayback();
+ try{if(LIVE.ws){LIVE.ws.onclose=null;LIVE.ws.close();}}catch(e){}LIVE.ws=null;
+ try{if(LIVE.proc){LIVE.proc.onaudioprocess=null;LIVE.proc.disconnect();}}catch(e){}LIVE.proc=null;
+ try{if(LIVE.src)LIVE.src.disconnect();}catch(e){}LIVE.src=null;
+ try{if(LIVE.stream)LIVE.stream.getTracks().forEach(function(t){t.stop();});}catch(e){}LIVE.stream=null;
+ try{if(LIVE.ctxIn)LIVE.ctxIn.close();}catch(e){}LIVE.ctxIn=null;
+ try{if(LIVE.ctxOut)LIVE.ctxOut.close();}catch(e){}LIVE.ctxOut=null;
+ var panel=$('ainvLivePanel');if(panel)panel.style.display='none';
+ updateLiveBtn();
+ if(was&&!silent)liveLine('AinV Ai','Live band kar diya hai. Mic aur connection dono band hain.');
 }
 function waveBars(seed){
  var out='',x=seed||7;
@@ -161,17 +366,21 @@ function voiceBubble(opts){
   +'<span style="font-size:13px;opacity:.85">'+fmtDur(secs)+'</span></div>'
   +(opts.transcript?'<div style="font-size:13px;opacity:.8;margin-top:6px">'+esc(opts.transcript)+'</div>':'');
  log.appendChild(d);log.scrollTop=log.scrollHeight;
- var btn=d.querySelector('.ainvVnPlay'),audio=null,playing=false,timer=null;
- function setPlay(on){playing=on;btn.innerHTML=on?PAUSE_SVG:PLAY_SVG;btn.setAttribute('aria-label',on?'Voice note roken':'Voice note play karein');}
+ var btn=d.querySelector('.ainvVnPlay'),playing=false,timer=null;
+ var bubbleKey='vn-'+(++SPEAK_SEQ);
+ function setPlay(on){playing=on;btn.innerHTML=on?PAUSE_SVG:PLAY_SVG;btn.setAttribute('aria-label',on?'Voice note roken':'Voice note play karein');if(!on&&timer){clearTimeout(timer);timer=null;}}
  btn.onclick=function(){
-  if(playing){if(audio)audio.pause();stopSpeak();if(timer)clearTimeout(timer);setPlay(false);return;}
-  setPlay(true);
+  if(playing){stopAllAudio();return;}
   if(opts.audioUrl){
-    if(!audio){audio=new Audio(opts.audioUrl);audio.onended=function(){setPlay(false);};}
-    audio.currentTime=0;audio.play().catch(function(){setPlay(false);});
+    /* Apni recording bhi usi ek playback se: pehle sab band. */
+    stopAllAudio();
+    var gen=PLAY_GEN,a=new Audio(opts.audioUrl);
+    CURRENT_AUDIO=a;SPEAKING_KEY=bubbleKey;CURRENT_ONSTOP=setPlay;setPlay(true);
+    a.onended=function(){if(CURRENT_AUDIO===a&&gen===PLAY_GEN)stopAllAudio();};
+    a.play().catch(function(){if(gen===PLAY_GEN)stopAllAudio();});
   }else{
-    speakNow(opts.text||'');
-    timer=setTimeout(function(){setPlay(false);},Math.max(1500,secs*1000));
+    speakNow(opts.text||'',bubbleKey,setPlay);
+    timer=setTimeout(function(){if(playing&&SPEAKING_KEY===bubbleKey)stopAllAudio();},Math.max(4000,secs*1000+8000));
   }
  };
  return {el:d,play:function(){if(!playing)btn.onclick();}};
@@ -204,7 +413,7 @@ function say(html){
   +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#ffffff;background:#047857;border:1px solid #065f46;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff" style="display:block;flex:none" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>';
  log.appendChild(d);
  var sb=d.querySelector('[data-ainv-speak]');
- if(sb)sb.onclick=function(){speakNow(SPEAK_TEXTS[sb.getAttribute('data-ainv-speak')]);};
+ if(sb)sb.onclick=function(){var k=sb.getAttribute('data-ainv-speak');speakNow(SPEAK_TEXTS[k],'speak-'+k,function(on){sb.style.background=on?'#b45309':'#047857';sb.setAttribute('aria-label',on?'Awaz roken':'Awaz sunen');});};
  log.scrollTop=log.scrollHeight;
  if(VOICE_REPLY&&voiceOn()){
    var pv=voiceBubble({mine:false,text:SPEAK_TEXTS[sid],seed:13});
@@ -267,6 +476,7 @@ function keyStatus(){
  var msg=geminiKey()?(translateText('Online AI on hai')+' (model: '+geminiModel()+'). '+translateText('Key is device par save hai.')):(translateText('Online AI off hai')+': '+translateText('Settings page par apni free Gemini API key dalen.'));
  var el=$('ainvKeyStatus');if(el)el.textContent=msg;
  var st=$('ainvOnlineStatus');if(st){st.textContent=geminiKey()?'● Online':'○ Offline';st.style.color=geminiKey()?'#5eead4':'#facc15';}
+ updateLiveBtn();
 }
 function offlineContext(){
  return savedDevices().then(function(list){
@@ -1020,7 +1230,7 @@ function setDisplay(key,val){try{localStorage.setItem(key,val);}catch(e){}applyD
 function buildUI(){
  if($('ainvAssistant'))return;
  var style=document.createElement('style');
- style.textContent='@keyframes ainvPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}70%{box-shadow:0 0 0 14px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}#ainvMic.listening{background:rgba(185,28,28,.85)!important;color:#fff!important;animation:ainvPulse 1.2s infinite}.ainvChip{border:1px solid rgba(14,116,144,.55);background:rgba(14,116,144,.14);color:#0b3b2e;font-weight:600;border-radius:999px;padding:8px 13px;margin:4px;cursor:pointer;font-size:14px}.brandLogo{cursor:pointer}.brandLogo:active{transform:scale(.94)}';
+ style.textContent='@keyframes ainvLiveBlink{0%,100%{box-shadow:-7px 0 16px rgba(66,133,244,.65),7px 0 16px rgba(234,67,53,.55),0 7px 16px rgba(52,168,83,.55),0 -7px 16px rgba(251,188,5,.55)}50%{box-shadow:-4px 0 8px rgba(66,133,244,.25),4px 0 8px rgba(234,67,53,.20),0 4px 8px rgba(52,168,83,.20),0 -4px 8px rgba(251,188,5,.20)}}@keyframes ainvLiveActivePulse{0%,100%{box-shadow:-9px 0 22px rgba(66,133,244,.90),9px 0 22px rgba(234,67,53,.80),0 9px 22px rgba(52,168,83,.80),0 -9px 22px rgba(251,188,5,.80)}50%{box-shadow:-5px 0 12px rgba(66,133,244,.45),5px 0 12px rgba(234,67,53,.40),0 5px 12px rgba(52,168,83,.40),0 -5px 12px rgba(251,188,5,.40)}}#ainvLiveBtn.ainvLiveOnline{animation:ainvLiveBlink 1.8s ease-in-out infinite}#ainvLiveBtn.ainvLiveActive{animation:ainvLiveActivePulse 1.1s ease-in-out infinite;background:#ffffff!important}#ainvLiveBtn.ainvLiveOffline{opacity:.45;filter:grayscale(.9);box-shadow:none!important}@keyframes ainvPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}70%{box-shadow:0 0 0 14px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}#ainvMic.listening{background:rgba(185,28,28,.85)!important;color:#fff!important;animation:ainvPulse 1.2s infinite}.ainvChip{border:1px solid rgba(14,116,144,.55);background:rgba(14,116,144,.14);color:#0b3b2e;font-weight:600;border-radius:999px;padding:8px 13px;margin:4px;cursor:pointer;font-size:14px}.brandLogo{cursor:pointer}.brandLogo:active{transform:scale(.94)}';
  document.head.appendChild(style);
  var section=document.createElement('section');
  section.id=isAndroid?'page-assistant':'assistantTab';
@@ -1028,10 +1238,14 @@ function buildUI(){
  if(!isAndroid)section.style.cssText='display:none;position:fixed;right:18px;bottom:18px;width:min(390px,calc(100vw - 24px));height:min(580px,calc(100vh - 36px));z-index:9999;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);border:1px solid rgba(45,212,191,.45);background:#0b1f2a;color:#e6f4f1;overflow:hidden';
  section.innerHTML='<div id="ainvAssistant" style="display:flex;flex-direction:column;height:'+(isAndroid?'calc(100vh - 150px);min-height:420px':'100%')+';padding:6px 10px;box-sizing:border-box">'
   +'<div id="ainvHead" style="display:flex;align-items:center;gap:10px;padding:6px 4px 10px;cursor:'+(isAndroid?'default':'move')+'"><b style="font-size:21px">AinV Ai</b><span id="ainvOnlineStatus" style="font-size:13px"></span><span style="flex:1"></span>'+(isAndroid?'':'<button type="button" id="ainvMin" aria-label="Minimize" title="Minimize" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:18px;line-height:1">&#8722;</button><button type="button" id="ainvClose" aria-label="Close" title="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:16px;line-height:1">&#10005;</button>')+'</div>'
+  +'<div id="ainvLivePanel" style="display:none;border:1px solid rgba(248,113,113,.5);border-radius:14px;padding:12px;margin:0 2px 8px;background:rgba(185,28,28,.10)">'
+  +'<div style="display:flex;align-items:center;gap:12px"><span id="ainvLiveOrb" style="width:22px;height:22px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 0 12px rgba(45,212,191,.25);flex:none"></span><b>Live Voice</b><span id="ainvLiveStatus" style="font-size:13px;color:#5eead4">Band hai</span><span style="flex:1"></span><button type="button" id="ainvLiveEnd" style="padding:9px 16px;border-radius:999px;border:none;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer">End</button></div>'
+  +'<div id="ainvLiveTranscript" style="max-height:180px;overflow-y:auto;margin-top:10px"></div></div>'
   +'<div id="ainvLog" style="flex:1;overflow-y:auto;padding:4px 2px"></div>'
   +'<div id="ainvTyping" aria-label="Typing" style="display:none;align-items:center;gap:5px;padding:8px 6px 2px"><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.45"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.7"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4"></span></div>'
   +'<div id="ainvVoiceStatus" style="display:none;font-size:13px;color:#5eead4;padding:6px 4px 0"></div>'
-  +'<div style="display:flex;gap:8px;align-items:center;padding-top:10px">'
+  +'<div style="display:flex;gap:6px;align-items:center;padding-top:10px">'
+  +'<button type="button" id="ainvLiveBtn" aria-label="Live Voice" title="Live Voice" style="width:56px;height:50px;border-radius:999px;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(0,0,0,.06);background:#ffffff;box-shadow:-7px 0 16px rgba(66,133,244,.65),7px 0 16px rgba(234,67,53,.55),0 7px 16px rgba(52,168,83,.55),0 -7px 16px rgba(251,188,5,.55)"><svg width="38" height="38" viewBox="0 0 32 32" fill="none" aria-hidden="true"><g fill="#111111"><rect x="7.5" y="13" width="3.4" height="9" rx="1.7"/><rect x="13.8" y="9.5" width="3.4" height="15.5" rx="1.7"/><rect x="20.1" y="15.5" width="3.4" height="6.5" rx="1.7"/></g><path d="M26 2.2l1.25 3.55L30.8 7l-3.55 1.25L26 11.8l-1.25-3.55L21.2 7l3.55-1.25z" fill="#111111"/></svg></button>'
   +'<input id="ainvInput" placeholder="Message" autocomplete="off" style="flex:1;min-width:0;padding:14px 16px;border-radius:999px;font-size:16px">'
   +'<button type="button" id="ainvMic" aria-label="Voice input" title="Voice input" style="width:50px;height:50px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#5eead4;background:rgba(14,116,144,.35);border:1px solid rgba(45,212,191,.55);cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" stroke="none"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><path d="M12 19v3"></path><path d="M8 22h8"></path></svg></button>'
   +'<button type="button" id="ainvSend" aria-label="Send" title="Send" style="width:50px;height:50px;border-radius:50%;font-size:20px;flex:none">&#10148;</button></div>'
@@ -1094,8 +1308,10 @@ function buildUI(){
   +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div>'
   +'<h3 style="margin-top:18px">Voice</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
   +'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ainvVoiceOn" checked> Voice replies</label>'
-  +'<select id="ainvVoiceName" style="padding:12px;border-radius:12px"><option value="Aoede">Aoede (smooth Urdu)</option><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option></select></div>'
-  +'<p style="opacity:.75;margin:4px 0">Voice note ka jawab hamesha voice mein aayega. Online ho to smooth Gemini Urdu voice, warna phone ki Urdu voice.</p>'
+  +'<label style="font-weight:700">Awaz select karein</label>'
+  +'<select id="ainvVoiceName" style="padding:12px;border-radius:12px"><option value="Aoede">Aoede (smooth Urdu, default)</option><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Leda">Leda</option><option value="Zephyr">Zephyr</option><option value="phone-ur">Phone Urdu voice (offline)</option></select>'
+  +'<button type="button" id="ainvVoicePreview" class="ainvChip">Awaz test karein</button></div>'
+  +'<p style="opacity:.75;margin:4px 0">Sirf select ki hui awaz chalegi, har dafa wohi. Agar wo awaz na chal sake to message aayega, koi dusri awaz chup chaap nahi chalegi. Speaker button dobara dabane se awaz band ho jayegi.</p>'
   +'<h3 style="margin-top:18px">Update</h3><div style="margin:8px 0"><button type="button" id="ainvCheckUpdate" class="btn">Check Update</button></div>'
   +'<h3 style="margin-top:18px">Sikhaye hue jawab</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
  var main=document.querySelector('main')||document.body;
@@ -1136,6 +1352,10 @@ function buildUI(){
  });
  function send(){var v=$('ainvInput').value;$('ainvInput').value='';handle(v);}
  $('ainvSend').onclick=send;
+ var lvb=$('ainvLiveBtn');if(lvb)lvb.onclick=function(){if(LIVE.active)stopLive(false);else startLive();};
+ updateLiveBtn();
+ if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',updateLiveBtn);window.addEventListener('offline',updateLiveBtn);}
+ var lve=$('ainvLiveEnd');if(lve)lve.onclick=function(){stopLive(false);};
  $('ainvInput').addEventListener('keydown',function(e){if(e.key==='Enter')send();});
  /* Voice note: mic dabao -> record -> voice bubble bhejo -> AinV Ai
     samajh kar voice mein jawab de. Listening/recording state sirf chhota
@@ -1291,7 +1511,9 @@ function buildUI(){
  }
  var von=$('ainvVoiceOn'),vnm=$('ainvVoiceName');
  if(von){von.checked=voiceOn();von.onchange=function(){try{localStorage.setItem('ainv_voice_on',von.checked?'1':'0');}catch(e){}};}
- if(vnm){vnm.value=voiceName();vnm.onchange=function(){try{localStorage.setItem('ainv_voice_name',vnm.value);}catch(e){}};}
+ if(vnm){vnm.value=voiceName();vnm.onchange=function(){stopAllAudio();try{localStorage.setItem('ainv_voice_name',vnm.value);}catch(e){}};}
+ var vpv=$('ainvVoicePreview');
+ if(vpv)vpv.onclick=function(){speakNow('Assalam-o-Alaikum Mussawar, main AinV Ai hun. Ye select ki hui awaz hai.','voice-preview',function(on){vpv.textContent=on?'Awaz roken':'Awaz test karein';});};
  say('I am <b>AinV Ai</b>. Type or speak, I will get it done.');
 }
 function wireLogoMenu(){
@@ -1311,5 +1533,5 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();

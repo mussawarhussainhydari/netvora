@@ -19,7 +19,7 @@ for src in srcs:
     assert "audioUrl(d.data,d.mimeType||d.mime_type)" in src
     # Aoede tested best for Urdu/Roman Urdu/mixed lines; Kore stays selectable.
     assert "||'Aoede'" in src
-    assert '<option value="Aoede">Aoede (smooth Urdu)</option><option value="Kore">Kore</option>' in src
+    assert '<option value="Aoede">Aoede (smooth Urdu, default)</option><option value="Kore">Kore</option>' in src
     # Emojis are stripped before speaking so they are not read as syllables.
     assert "1F000" in src
 print("tts model migration ok")
