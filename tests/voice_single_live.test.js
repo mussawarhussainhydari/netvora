@@ -1,4 +1,4 @@
-// v1.5.12.24: single playback, selected voice only, Live Voice session.
+// v1.5.12.25: single playback, selected voice only, Live Voice session.
 const fs=require('fs');let JSDOM;
 try{({JSDOM}=require('jsdom'))}catch(e){try{({JSDOM}=require('/tmp/nvtest24/node_modules/jsdom'))}catch(e2){try{({JSDOM}=require('/tmp/nvtest24/node_modules/jsdom'))}catch(e3){console.log('SKIP jsdom');process.exit(0)}}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

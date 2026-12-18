@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.24: rename, corner logo, networking background, data migration."""
+"""AinView v1.5.12.25: rename, corner logo, networking background, data migration."""
 import base64, json, os, pathlib, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["AINVIEW_DATA_DIR"] = tempfile.mkdtemp(prefix="ainview-test-")
 import app
-assert app.VERSION == "1.5.12.24" and app.VERSION_CODE == 286
+assert app.VERSION == "1.5.12.25" and app.VERSION_CODE == 287
 html = app.HTML.replace("__AINVIEW_LOGO__", app.LOGO_DATA_URI)
 assert "<title>AinView</title>" in html
 assert "brandLogo" in html and "width:44px;height:44px" in html, "normal-size corner logo"
@@ -31,17 +31,17 @@ with tempfile.TemporaryDirectory() as td:
 # android branding + package preserved
 main = (ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 assert "brandLogo" in main and "LogoData.uri()" in main and "data:image/svg+xml" in main
-assert 'CURRENT_VERSION = "1.5.12.24"' in main and "CURRENT_VERSION_CODE = 286" in main
+assert 'CURRENT_VERSION = "1.5.12.25"' in main and "CURRENT_VERSION_CODE = 287" in main
 manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 assert 'android:label="AinView"' in manifest
 gradle = (ROOT / "android/app/build.gradle").read_text()
 assert 'applicationId "com.netvora.app"' in gradle, "package ID must stay for install-over"
-assert "versionCode 286" in gradle and "generateAinViewLogo" in gradle
+assert "versionCode 287" in gradle and "generateAinViewLogo" in gradle
 logo_b64 = (ROOT / "assets/ainview-logo.b64").read_text()
 assert base64.b64decode(logo_b64)[:8] == b"\x89PNG\r\n\x1a\n", "icon asset is a PNG"
 vj = json.loads((ROOT / "version.json").read_text())
-assert vj["name"] == "AinView" and vj["version"] == "1.5.12.24" and vj["version_code"] == 286
-assert vj["apk_url"].endswith("/v1.5.12.24/Netvora.apk") and vj["exe_url"].endswith("/v1.5.12.24/Netvora.exe")
+assert vj["name"] == "AinView" and vj["version"] == "1.5.12.25" and vj["version_code"] == 287
+assert vj["apk_url"].endswith("/v1.5.12.25/Netvora.apk") and vj["exe_url"].endswith("/v1.5.12.25/Netvora.exe")
 iss = (ROOT / "installer/AinView.iss").read_text()
 assert 'MyAppName "AinView"' in iss and "AinView-Setup" in iss
 print("PASS AinView branding: name, corner logo, networking background, migration, package preserved")

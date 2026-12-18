@@ -55,16 +55,24 @@ public class MainActivity extends Activity {
     private String pendingSpeakText;
     private String pendingSpeakLang;
     private android.webkit.PermissionRequest pendingMicRequest;
+    // Live Voice native mic: WebView getUserMedia kuch phones par mic
+    // permission ALLOWED hone ke bawajood fail ho jata hai (manifest mein
+    // MODIFY_AUDIO_SETTINGS bhi missing tha), is liye phone par asal mic
+    // AudioRecord 16kHz PCM se JS ko stream hota hai.
+    private android.media.AudioRecord liveMicRecord;
+    private Thread liveMicThread;
+    private volatile boolean liveMicRunning;
+    private boolean pendingLiveMic;
     private final android.os.Handler voiceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable voiceTimeout;
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.24";
+    private static final String CURRENT_VERSION = "1.5.12.25";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 286;
+    private static final long CURRENT_VERSION_CODE = 287;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -150,7 +158,7 @@ public class MainActivity extends Activity {
     }
 
 
-    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); stopLiveMicNative(); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_RECORD_AUDIO) {
             boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             if (pendingMicRequest != null) {
@@ -158,8 +166,8 @@ public class MainActivity extends Activity {
                 if (granted) pr.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else pr.deny();
                 return;
             }
-            if (granted) { if (pendingVoiceNote) { pendingVoiceNote = false; startVoiceNoteNative(); } else startVoiceNative("ur-PK"); }
-            else callJs("window.AinVVoice&&AinVVoice.onError('Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.')");
+            if (granted) { if (pendingLiveMic) { pendingLiveMic = false; startLiveMicNative(); } else if (pendingVoiceNote) { pendingVoiceNote = false; startVoiceNoteNative(); } else startVoiceNative("ur-PK"); }
+            else if (pendingLiveMic) { pendingLiveMic = false; liveMicJsError("PERMISSION_DENIED", "RECORD_AUDIO denied"); } else callJs("window.AinVVoice&&AinVVoice.onError('Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.')");
             return;
         } if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } } 
     private void voiceJs(String fn, String arg) {
@@ -253,6 +261,70 @@ public class MainActivity extends Activity {
                 voiceJs("onError", "Mic shuru nahi hua. Likha kar command dein.");
             }
         });
+    }
+    private void liveMicJsError(String code, String detail) {
+        callJs("window.AinVLiveMic&&AinVLiveMic.onError(" + jsQuote(code) + "," + jsQuote(detail == null ? "" : detail) + ")");
+    }
+    private void requestLiveMic() {
+        if (checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingLiveMic = true;
+            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQUEST_RECORD_AUDIO);
+        } else startLiveMicNative();
+    }
+    private void startLiveMicNative() {
+        stopLiveMicNative();
+        final int sampleRate = 16000;
+        int minBuf = android.media.AudioRecord.getMinBufferSize(sampleRate,
+            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        if (minBuf <= 0) { liveMicJsError("NO_MIC", "AudioRecord buffer nahi mila"); return; }
+        final int bufSize = Math.max(minBuf, 6400);
+        android.media.AudioRecord rec;
+        try {
+            rec = new android.media.AudioRecord(
+                android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO,
+                android.media.AudioFormat.ENCODING_PCM_16BIT, bufSize);
+        } catch (Exception e) { liveMicJsError("MIC_BUSY", String.valueOf(e.getMessage())); return; }
+        if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) {
+            try { rec.release(); } catch (Exception ignored) {}
+            liveMicJsError("MIC_BUSY", "mic initialize nahi hua, koi aur app istemal kar rahi hogi");
+            return;
+        }
+        liveMicRecord = rec;
+        liveMicRunning = true;
+        liveMicThread = new Thread(() -> {
+            byte[] chunk = new byte[3200]; // 100ms of 16kHz mono PCM16
+            try {
+                rec.startRecording();
+                if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) {
+                    liveMicJsError("MIC_BUSY", "mic recording start nahi hui");
+                    return;
+                }
+                callJs("window.AinVLiveMic&&AinVLiveMic.onStarted()");
+                while (liveMicRunning) {
+                    int n = rec.read(chunk, 0, chunk.length);
+                    if (n > 0) {
+                        String b64 = android.util.Base64.encodeToString(chunk, 0, n, android.util.Base64.NO_WRAP);
+                        callJs("window.AinVLiveMic&&AinVLiveMic.onChunk('" + b64 + "')");
+                    } else if (n < 0) {
+                        if (liveMicRunning) liveMicJsError("MIC_ERROR", "AudioRecord read error " + n);
+                        break;
+                    }
+                }
+            } catch (Exception e) {
+                if (liveMicRunning) liveMicJsError("MIC_ERROR", String.valueOf(e.getMessage()));
+            } finally {
+                try { rec.stop(); } catch (Exception ignored) {}
+                try { rec.release(); } catch (Exception ignored) {}
+                if (liveMicRecord == rec) liveMicRecord = null;
+            }
+        }, "ainv-live-mic");
+        liveMicThread.start();
+    }
+    private void stopLiveMicNative() {
+        liveMicRunning = false;
+        android.media.AudioRecord rec = liveMicRecord;
+        if (rec != null) { try { rec.stop(); } catch (Exception ignored) {} }
     }
     private void requestVoice() {
         voiceTriedEnglish = false;
@@ -907,6 +979,8 @@ public class MainActivity extends Activity {
     }
 public class Bridge {
         @JavascriptInterface public void startVoice() { MainActivity.this.requestVoice(); }
+        @JavascriptInterface public void startLiveMic() { MainActivity.this.requestLiveMic(); }
+        @JavascriptInterface public void stopLiveMic() { MainActivity.this.stopLiveMicNative(); }
         @JavascriptInterface public void stopVoice() { MainActivity.this.stopVoiceNative(); }
         @JavascriptInterface public void startVoiceNote() { MainActivity.this.requestVoiceNote(); }
         @JavascriptInterface public void stopVoiceNote() { MainActivity.this.stopVoiceNoteNative(); }
@@ -1032,9 +1106,9 @@ public class Bridge {
             + "<header>"
             + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Menu kholen' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
             + "<div class='brand'>AinView<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.24</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.25</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.24</span></div>"
+            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.25</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -1047,7 +1121,7 @@ public class Bridge {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.24</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.25</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -1086,7 +1160,7 @@ public class Bridge {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.24</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.25</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"

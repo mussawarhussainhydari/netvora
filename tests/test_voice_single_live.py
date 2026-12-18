@@ -32,3 +32,18 @@ for src in (a, nt, j):
 assert "onPermissionRequest" in m and "RESOURCE_AUDIO_CAPTURE" in m
 assert "pendingSpeakText = null; pendingSpeakLang = null" in m  # stop drops queued TTS
 print("voice single playback + live static ok")
+
+# v1.5.12.25 Live mic fix: native Android mic + honest errors + dedupe
+man = (R/"android/app/src/main/AndroidManifest.xml").read_text()
+assert "MODIFY_AUDIO_SETTINGS" in man  # WebView capture ke liye lazmi, missing tha
+for src in (a, nt, j):
+    assert "liveMicErrorMsg" in src and "NotReadableError" in src and "NotFoundError" in src
+    assert "Mic permission nahi mili" not in src  # har error ko permission nahi kehna
+    assert "ainvLiveError" in src and "lastFail" in src  # ek saaf bubble, dedupe
+    assert "LIVE.starting" in src  # rapid taps guard
+    assert "AinVLiveMic" in src and "Android.startLiveMic" in src and "audio/pcm;rate=16000" in src
+assert "AudioRecord" in m and "VOICE_COMMUNICATION" in m and "16000" in m
+assert "startLiveMic" in m and "stopLiveMic" in m and "pendingLiveMic" in m
+assert "byte[3200]" in m  # 100ms PCM16 chunk
+assert "PERMISSION_DENIED" in m and "MIC_BUSY" in m and "NO_MIC" in m
+print("live mic fix static ok")

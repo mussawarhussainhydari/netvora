@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.24 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.25 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -192,7 +192,7 @@ function stopSpeak(){stopAllAudio();}
 var LIVE_MODEL='gemini-4-live',LIVE_FALLBACK_MODEL='gemini-3.8-live';
 var LIVE={active:false,ws:null,stream:null,ctxIn:null,ctxOut:null,proc:null,src:null,
  sources:[],nextTime:0,setupDone:false,triedFallback:false,voice:'',lastCmd:'',lastCmdAt:0,
- inLine:null,outLine:null,inText:'',outText:''};
+ inLine:null,outLine:null,inText:'',outText:'',starting:false,nativeMic:false,lastFail:'',lastFailAt:0,micResolve:null,micReject:null};
 function liveStatus(msg,color){
  var el=$('ainvLiveStatus');if(el){el.textContent=msg;el.style.color=color||'#5eead4';}
  var orb=$('ainvLiveOrb');
@@ -222,10 +222,58 @@ function liveLine(who,text){
 }
 function liveFail(msg){
  stopLive(true);
+ /* Ek hi error bar bar nahi: rapid taps par wohi message dobara nahi
+    ayega, aur error saaf bubble mein ayega, plain text mein nahi. */
+ var now=Date.now();
+ if(msg===LIVE.lastFail&&now-LIVE.lastFailAt<15000)return;
+ LIVE.lastFail=msg;LIVE.lastFailAt=now;
  var log=$('ainvLog');
  if(log){var d=document.createElement('div');
-  d.style.cssText='font-size:13px;opacity:.9;margin:6px 48px 6px 0;line-height:1.5';
-  d.textContent=msg;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+  d.className='ainvLiveError';
+  d.style.cssText='background:rgba(127,29,29,.28);border:1px solid rgba(248,113,113,.45);border-radius:14px;padding:11px 13px;margin:8px 48px 8px 0;line-height:1.55';
+  d.innerHTML='<b style="color:#fca5a5">AinV Ai</b><br><span></span>';
+  d.querySelector('span').textContent=msg;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;}
+}
+/* Asal wajah batao, har error ko permission mat kaho. Mussawar ke phone
+   par mic ALLOWED tha phir bhi purana code permission ka message deta
+   tha kyunke catch har error ko ek hi naam deta tha. */
+function liveMicErrorMsg(err){
+ var name=(err&&(err.name||err.code))||'';
+ var detail=(err&&err.message)?(' ('+err.message+')'):'';
+ if(name==='NotAllowedError'||name==='SecurityError'||name==='PERMISSION_DENIED')
+  return 'Mic permission band hai. Phone Settings mein AinView ko Microphone allow karke dobara try karein.';
+ if(name==='NotFoundError'||name==='DevicesNotFoundError'||name==='NO_MIC')
+  return 'Is device par microphone nahi mila. Headset/mic check karke dobara try karein.';
+ if(name==='NotReadableError'||name==='TrackStartError'||name==='MIC_BUSY')
+  return 'Mic is waqt kisi aur app ke paas busy hai. Dusri call/recording band karke dobara try karein.'+detail;
+ if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')
+  return 'Mic ki settings is device par support nahi huin. Dobara try karein.'+detail;
+ if(name==='INSECURE_CONTEXT')
+  return 'Live Voice ke liye secure page chahiye. App update karke dobara try karein.';
+ if(name==='MIC_TIMEOUT')
+  return 'Mic start hone mein dair ho gayi. Dobara Live button dabayen.';
+ return 'Live Voice mic start nahi ho saka'+detail+'. Dobara try karein, masla rahe to ye message Sana ko bhej dein.';
+}
+function liveSendPcmB64(b64){
+ if(!LIVE.active||!LIVE.setupDone||!LIVE.ws||LIVE.ws.readyState!==1)return;
+ try{LIVE.ws.send(JSON.stringify({realtimeInput:{audio:{data:b64,mimeType:'audio/pcm;rate=16000'}}}));}catch(err){}
+}
+/* Android par native mic bridge: WebView getUserMedia kuch phones par
+   permission allowed hone ke bawajood fail ho jata hai, is liye phone
+   par AudioRecord (16kHz PCM) se asal mic audio aata hai. Laptop par
+   browser getUserMedia hi chalta hai. */
+window.AinVLiveMic={
+ onStarted:function(){if(LIVE.micResolve){var r=LIVE.micResolve;LIVE.micResolve=null;LIVE.micReject=null;r();}},
+ onChunk:function(b64){liveSendPcmB64(b64);},
+ onError:function(code,detail){
+  var err={name:code||'MIC_ERROR',message:detail||''};
+  if(LIVE.micReject){var r=LIVE.micReject;LIVE.micResolve=null;LIVE.micReject=null;r(err);}
+  else if(LIVE.active)liveFail(liveMicErrorMsg(err));
+ }
+};
+function liveNativeMicAvailable(){
+ return !!(window.Android&&typeof Android.startLiveMic==='function');
 }
 function liveFlushPlayback(){
  LIVE.sources.forEach(function(src){try{src.stop();}catch(e){}});
@@ -298,6 +346,22 @@ function liveConnect(model){
  };
 }
 function liveStartMic(){
+ if(liveNativeMicAvailable()){
+  LIVE.nativeMic=true;
+  return new Promise(function(resolve,reject){
+   LIVE.micResolve=resolve;LIVE.micReject=reject;
+   setTimeout(function(){
+    if(LIVE.micReject){LIVE.micResolve=null;var r=LIVE.micReject;LIVE.micReject=null;
+     try{Android.stopLiveMic();}catch(e){}
+     r({name:'MIC_TIMEOUT',message:'native mic start timeout'});}
+   },10000);
+   try{Android.startLiveMic();}
+   catch(e){LIVE.micResolve=null;LIVE.micReject=null;reject({name:'MIC_ERROR',message:String(e&&e.message||e)});}
+  });
+ }
+ LIVE.nativeMic=false;
+ if(typeof window!=='undefined'&&window.isSecureContext===false)
+  return Promise.reject({name:'INSECURE_CONTEXT',message:'page secure nahi hai'});
  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(stream){
   LIVE.stream=stream;
   var AC=window.AudioContext||window.webkitAudioContext;
@@ -317,22 +381,29 @@ function liveStartMic(){
  });
 }
 function startLive(){
- if(LIVE.active)return;
+ if(LIVE.active||LIVE.starting)return;
+ LIVE.starting=true;
+ var lb=$('ainvLiveBtn');if(lb)lb.disabled=true;
  stopAllAudio();
  var panel=$('ainvLivePanel');if(panel)panel.style.display='block';
  var box=$('ainvLiveTranscript');if(box)box.innerHTML='';
  LIVE.inLine=null;LIVE.outLine=null;LIVE.inText='';LIVE.outText='';LIVE.triedFallback=false;
  if(voiceName()==='phone-ur'){liveFail('Live Voice ke liye Settings mein Gemini awaz select karein (maslan Aoede). Phone Urdu awaz live nahi chal sakti, aur select ki hui awaz ke ilawa koi dusri awaz nahi chalegi.');return;}
  if(!geminiKey()){liveFail('Live Voice ke liye Settings mein apni free Gemini API key dalen. Key ke baghair live connect nahi ho sakta.');return;}
- if(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof WebSocket==='undefined'){
+ if(typeof WebSocket==='undefined'||(!liveNativeMicAvailable()&&(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia))){
   liveFail('Is device par Live Voice ke liye mic/stream available nahi hai. Voice note wala option istemal karein.');return;}
  LIVE.voice=voiceName();LIVE.active=true;updateLiveBtn();
  liveStatus('Live connect kar rahi hun...','#facc15');
- liveStartMic().then(function(){if(LIVE.active)liveConnect(LIVE_MODEL);})
- .catch(function(){liveFail('Mic permission nahi mili, is liye Live Voice band hai. Phone Settings mein AinView ko mic allow karke dobara try karein.');});
+ liveStartMic().then(function(){
+   LIVE.starting=false;var b=$('ainvLiveBtn');if(b)b.disabled=false;
+   if(LIVE.active)liveConnect(LIVE_MODEL);})
+ .catch(function(err){liveFail(liveMicErrorMsg(err));});
 }
 function stopLive(silent){
- var was=LIVE.active;LIVE.active=false;LIVE.setupDone=false;
+ var was=LIVE.active;LIVE.active=false;LIVE.setupDone=false;LIVE.starting=false;
+ LIVE.micResolve=null;LIVE.micReject=null;
+ var lb=$('ainvLiveBtn');if(lb)lb.disabled=false;
+ if(LIVE.nativeMic){try{Android.stopLiveMic();}catch(e){}LIVE.nativeMic=false;}
  liveFlushPlayback();
  try{if(LIVE.ws){LIVE.ws.onclose=null;LIVE.ws.close();}}catch(e){}LIVE.ws=null;
  try{if(LIVE.proc){LIVE.proc.onaudioprocess=null;LIVE.proc.disconnect();}}catch(e){}LIVE.proc=null;
@@ -1533,5 +1604,5 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();
