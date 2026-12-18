@@ -12,17 +12,21 @@ Camera passwords are used only for the ONVIF request you start; never saved.
 import base64, hashlib, ipaddress, json, os, platform, re, socket, sqlite3
 import subprocess, sys, urllib.request, uuid; from nvr_tools import discover_sadp_onvif, nvr_cameras, test_camera_login
 from bandwidth_tools import measured_bitrate, snmp_uplink, online_switch_specs
+try:
+    import laptop_tools
+except Exception:
+    laptop_tools = None
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.21"
+VERSION = "1.5.12.22"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 283
+VERSION_CODE = 284
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -673,7 +677,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.21</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.22</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -686,7 +690,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.21</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.22</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -2545,6 +2549,15 @@ class H(BaseHTTPRequestHandler):
                     _t.Timer(2.0, lambda: os._exit(0)).start()
                     return
                 self.send_json({"ok":True,"path":dest,"bytes":total}); return
+            if u.path.startswith("/api/laptop/"):
+                if laptop_tools is None:
+                    self.send_json({"ok":False,"message":"Laptop control is install mein available nahi, latest AinView.exe download karein."}); return
+                if u.path == "/api/laptop/diagnose": self.send_json(laptop_tools.diagnose()); return
+                if u.path == "/api/laptop/app-check": self.send_json(laptop_tools.app_check(data.get("name",""))); return
+                if u.path == "/api/laptop/network": self.send_json(laptop_tools.network_check()); return
+                if u.path == "/api/laptop/action":
+                    self.send_json(laptop_tools.do_action(data.get("action",""), data.get("target",""), data.get("confirm") is True)); return
+                self.send_json({"error":"not found"},404); return
             if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
             if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return

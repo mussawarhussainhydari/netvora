@@ -38,7 +38,7 @@ jobs:
       - name: Check Python syntax and desktop shell
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py bandwidth_tools.py tools/make_icon.py
-          python -c "import app; assert app.VERSION=='1.5.12.21' and app.VERSION_CODE==283, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
+          python -c "import app; assert app.VERSION=='1.5.12.22' and app.VERSION_CODE==284, (app.VERSION, app.VERSION_CODE); print(app.VERSION, app.VERSION_CODE)"
           python tests/test_desktop_shell.py
       - name: Install PyInstaller and desktop window libraries
         run: pip install pyinstaller pywebview pillow
@@ -84,5 +84,5 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           Copy-Item dist/AinView.exe AinView.exe -Force
           gh release view "v$v" 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "AinView v$v" --notes "AinView v1.5.12.21: Bandwidth / Load - camera Mbps measured/estimate, NVR total, switch uplink load and model capacity, online specs only with permission. Proper desktop own-window app. Permanent Android signing." }
+          if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "AinView v$v" --notes "AinView v1.5.12.22: Bandwidth / Load - camera Mbps measured/estimate, NVR total, switch uplink load and model capacity, online specs only with permission. Proper desktop own-window app. Permanent Android signing." }
           gh release upload "v$v" AinView.exe dist-installer/AinView-Setup.exe --clobber

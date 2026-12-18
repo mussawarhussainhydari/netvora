@@ -1,0 +1,282 @@
+"""AinV Ai laptop diagnose/control for AinView desktop (original code).
+
+Whitelist only: structured actions parsed by the assistant, never arbitrary
+commands and never anything from Gemini output. Destructive actions require
+confirm=True from an explicit in-chat "haan". Delete goes to Recycle Bin on
+Windows. System folders are refused.
+"""
+import os, platform, re, shutil, socket, subprocess, urllib.request, urllib.parse
+
+IS_WIN = platform.system().lower().startswith("win")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
+_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._\-]{0,60}$")
+_SYSTEM_DIRS = ("c:\\windows", "c:\\program files", "c:\\program files (x86)",
+                "c:\\programdata", "/etc", "/usr", "/bin", "/sbin", "/boot", "/system")
+
+
+def _run(cmd, timeout=20):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           creationflags=NO_WINDOW)
+        return (r.stdout or "") + (r.stderr or ""), r.returncode
+    except Exception as e:
+        return str(e), -1
+
+
+def _ps(script, timeout=25):
+    return _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], timeout)
+
+
+def _gb(n):
+    return round(n / (1024 ** 3), 1)
+
+
+def diagnose():
+    out = {"os": platform.system() + " " + platform.release(),
+           "cpu_cores": os.cpu_count() or 0, "top": [], "notes": []}
+    home = os.path.expanduser("~")
+    try:
+        du = shutil.disk_usage(home)
+        out["disk"] = {"total_gb": _gb(du.total), "free_gb": _gb(du.free),
+                       "used_pct": round(du.used * 100 / du.total) if du.total else 0}
+        if out["disk"]["used_pct"] >= 90:
+            out["notes"].append("Disk taqreeban full hai, ye slow ki bari wajah ho sakti hai.")
+    except Exception:
+        out["disk"] = {}
+    if IS_WIN:
+        script = (
+            "$os=Get-CimInstance Win32_OperatingSystem;"
+            "$cpu=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average;"
+            "$bat=Get-CimInstance Win32_Battery|Select-Object -First 1;"
+            "Write-Output (\"RAM_TOTAL=\"+[math]::Round($os.TotalVisibleMemorySize/1MB,1));"
+            "Write-Output (\"RAM_FREE=\"+[math]::Round($os.FreePhysicalMemory/1MB,1));"
+            "Write-Output (\"CPU=\"+$cpu);"
+            "if($bat){Write-Output (\"BATTERY=\"+$bat.EstimatedChargeRemaining)};"
+            "Get-Process|Sort-Object CPU -Descending|Select-Object -First 6|"
+            "ForEach-Object{Write-Output (\"PROC=\"+$_.ProcessName+\"|\"+[math]::Round($_.CPU)+\"|\"+[math]::Round($_.WorkingSet64/1MB))};"
+            "Write-Output (\"STARTUP=\"+@(Get-CimInstance Win32_StartupCommand).Count)"
+        )
+        txt, _ = _ps(script)
+        for line in txt.splitlines():
+            if line.startswith("RAM_TOTAL="):
+                out["ram_total_gb"] = float(line[10:] or 0)
+            elif line.startswith("RAM_FREE="):
+                out["ram_free_gb"] = float(line[9:] or 0)
+            elif line.startswith("CPU="):
+                try: out["cpu_pct"] = int(float(line[4:] or 0))
+                except Exception: pass
+            elif line.startswith("BATTERY="):
+                out["battery_pct"] = line[8:].strip()
+            elif line.startswith("STARTUP="):
+                out["startup_count"] = line[8:].strip()
+            elif line.startswith("PROC="):
+                p = line[5:].split("|")
+                if len(p) == 3:
+                    out["top"].append({"name": p[0], "cpu_s": p[1], "ram_mb": p[2]})
+    else:
+        try:
+            out["load"] = [round(x, 2) for x in os.getloadavg()]
+        except Exception:
+            pass
+        try:
+            mem = {}
+            for line in open("/proc/meminfo"):
+                k, v = line.split(":", 1)
+                mem[k] = int(v.split()[0]) * 1024
+            out["ram_total_gb"] = _gb(mem.get("MemTotal", 0))
+            out["ram_free_gb"] = _gb(mem.get("MemAvailable", 0))
+        except Exception:
+            pass
+        txt, _ = _run(["ps", "-eo", "comm,%cpu,rss", "--sort=-%cpu"])
+        for line in txt.splitlines()[1:7]:
+            p = line.split()
+            if len(p) >= 3:
+                out["top"].append({"name": p[0], "cpu_pct": p[1],
+                                    "ram_mb": round(int(p[2]) / 1024)})
+    if out.get("ram_total_gb") and out.get("ram_free_gb") is not None:
+        used = out["ram_total_gb"] - out["ram_free_gb"]
+        out["ram_used_pct"] = round(used * 100 / out["ram_total_gb"]) if out["ram_total_gb"] else 0
+        if out["ram_used_pct"] >= 85:
+            out["notes"].append("RAM zyada bhari hui hai, kuch program band karne se laptop tez hoga.")
+    if out.get("cpu_pct", 0) >= 85:
+        out["notes"].append("CPU load zyada hai, upar walay program sab se zyada load le rahe hain.")
+    if not out["notes"]:
+        out["notes"].append("Koi bari rukawat nazar nahi aayi; CPU/RAM/disk normal lag rahe hain.")
+    return out
+
+
+def app_check(name):
+    name = str(name or "").strip()
+    if not _NAME_RE.match(name):
+        return {"ok": False, "message": "App ka saaf naam bataen, maslan: chrome open nahi ho raha check karo."}
+    proc = name.replace(" ", "").lower()
+    out = {"app": name, "running": False, "errors": []}
+    if IS_WIN:
+        txt, _ = _ps("Get-Process -Name '%s*' -ErrorAction SilentlyContinue | "
+                     "ForEach-Object { Write-Output ($_.ProcessName+'|'+$_.Id+'|'+[math]::Round($_.WorkingSet64/1MB)) }" % proc)
+        out["processes"] = [l for l in txt.splitlines() if "|" in l][:5]
+        out["running"] = bool(out["processes"])
+        txt, _ = _ps("Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddDays(-2)} "
+                     "-MaxEvents 40 -ErrorAction SilentlyContinue | "
+                     "Where-Object { $_.ProviderName -match '%s' -or $_.Message -match '%s' } | "
+                     "Select-Object -First 3 | ForEach-Object { Write-Output ($_.TimeCreated.ToString('dd-MM HH:mm')+' '+$_.ProviderName) }" % (proc, proc))
+        out["errors"] = [l.strip() for l in txt.splitlines() if l.strip()][:3]
+        txt, _ = _run(["where", proc])
+        out["installed_path"] = txt.splitlines()[0].strip() if txt.strip() else ""
+    else:
+        txt, _ = _run(["pgrep", "-af", proc])
+        out["processes"] = txt.splitlines()[:5]
+        out["running"] = bool(out["processes"])
+        out["installed_path"] = shutil.which(proc) or ""
+    if out["running"]:
+        out["message"] = name + " chal raha hai (process mil gaya). Agar screen par nazar nahi aa raha to wo hang ho sakta hai; bolo to band karke dobara khol dun?"
+    elif out.get("installed_path"):
+        out["message"] = name + " install hai lekin chal nahi raha. Bolo to main khol kar check kar dun?"
+    else:
+        out["message"] = name + " is laptop par mila nahi. Naam check karo, ya bolo to install kar dun (pehle confirm karungi)."
+    if out["errors"]:
+        out["message"] += " Pichle 2 din mein is ke error bhi mile hain: " + "; ".join(out["errors"])
+    return out
+
+
+def network_check():
+    out = {}
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        out["ip"] = s.getsockname()[0]
+        s.close()
+    except Exception:
+        out["ip"] = ""
+    if IS_WIN:
+        txt, _ = _ps("$c=Get-NetIPConfiguration|Where-Object{$_.IPv4DefaultGateway}|Select-Object -First 1;"
+                     "Write-Output ('GW='+$c.IPv4DefaultGateway.NextHop);"
+                     "Write-Output ('IF='+$c.InterfaceAlias);"
+                     "$w=netsh wlan show interfaces; $w|Select-String 'SSID|Signal'|ForEach-Object{Write-Output $_.Line.Trim()}")
+        for line in txt.splitlines():
+            if line.startswith("GW="): out["gateway"] = line[3:].strip()
+            elif line.startswith("IF="): out["interface"] = line[3:].strip()
+            elif line.lower().startswith("ssid"): out["ssid"] = line.split(":", 1)[-1].strip()
+            elif line.lower().startswith("signal"): out["signal"] = line.split(":", 1)[-1].strip()
+    else:
+        txt, _ = _run(["ip", "route", "show", "default"])
+        m = re.search(r"default via (\S+) dev (\S+)", txt or "")
+        if m:
+            out["gateway"], out["interface"] = m.group(1), m.group(2)
+    for host, key in ((out.get("gateway"), "gateway_ms"), ("8.8.8.8", "internet_ms")):
+        if host:
+            cmd = ["ping", "-n", "1", "-w", "1200", host] if IS_WIN else ["ping", "-c", "1", "-W", "2", host]
+            txt, _ = _run(cmd, timeout=5)
+            m = re.search(r"time[=<]([0-9.]+)\s*ms", txt or "")
+            out[key] = float(m.group(1)) if m else -1
+    out["message"] = ("Network theek lag raha hai." if out.get("internet_ms", -1) >= 0
+                      else "Internet tak ping nahi gaya; Wi-Fi/router check karo.")
+    return out
+
+
+def _safe_path(path):
+    p = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
+    low = p.lower().replace("/", "\\") if IS_WIN else p.lower()
+    if len(p) <= 3 or p == os.path.expanduser("~"):
+        return None, "Ye jagah delete nahi karungi, ye system/home hai."
+    for d in _SYSTEM_DIRS:
+        dd = d if IS_WIN else d
+        if low == dd or low.startswith(dd + ("\\" if IS_WIN else "/")):
+            return None, "System folder delete nahi hota, safety ke liye roka hai."
+    return p, ""
+
+
+def do_action(action, target, confirm=False):
+    action = str(action or "").strip().lower()
+    target = str(target or "").strip()
+    if action not in ("install", "uninstall", "download", "delete", "open", "kill"):
+        return {"ok": False, "message": "Ye kaam meri allowed list mein nahi hai."}
+    if action in ("install", "uninstall", "delete", "kill") and confirm is not True:
+        return {"ok": False, "need_confirm": True,
+                "message": "Pehle chat mein haan bolo, phir karungi."}
+    if action in ("install", "uninstall"):
+        if not _NAME_RE.match(target):
+            return {"ok": False, "message": "Software ka saaf naam batao."}
+        if not IS_WIN or not shutil.which("winget"):
+            return {"ok": False, "message": "Is laptop par winget nahi mila, is liye auto install/uninstall nahi ho sakta. Windows App Installer update karke dobara try karo."}
+        verb = "install" if action == "install" else "uninstall"
+        txt, code = _run(["winget", verb, "--name", target, "--accept-source-agreements",
+                          "--accept-package-agreements", "--disable-interactivity"], timeout=600)
+        tail = "\n".join((txt or "").splitlines()[-4:])
+        return {"ok": code == 0,
+                "message": (target + (" install ho gaya." if action == "install" else " uninstall ho gaya.")
+                            if code == 0 else "Kaam pura nahi hua. " + tail +
+                            "\nAgar Windows ne admin (UAC) permission mangi ho to Yes dabana hoga.")}
+    if action == "download":
+        u = urllib.parse.urlparse(target)
+        if u.scheme not in ("http", "https") or not u.netloc:
+            return {"ok": False, "message": "Download ke liye pura http/https link do."}
+        name = os.path.basename(u.path) or "download.bin"
+        dest_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+        os.makedirs(dest_dir, exist_ok=True)
+        dest = os.path.join(dest_dir, name)
+        try:
+            total = 0
+            with urllib.request.urlopen(target, timeout=60) as r, open(dest + ".part", "wb") as f:
+                while True:
+                    chunk = r.read(65536)
+                    if not chunk:
+                        break
+                    f.write(chunk); total += len(chunk)
+            os.replace(dest + ".part", dest)
+            return {"ok": True, "path": dest, "bytes": total,
+                    "message": "Download ho gaya: " + dest + " (" + str(round(total / 1024)) + " KB)"}
+        except Exception as e:
+            return {"ok": False, "message": "Download nahi hua: " + str(e)}
+    if action == "delete":
+        p, err = _safe_path(target)
+        if err:
+            return {"ok": False, "message": err}
+        if not os.path.exists(p):
+            return {"ok": False, "message": "Ye file/folder mila nahi: " + p}
+        if IS_WIN:
+            esc = p.replace("'", "''")
+            txt, code = _ps("$s=New-Object -ComObject Shell.Application;"
+                            "$f=$s.Namespace(0).ParseName('%s');"
+                            "if($f){$f.InvokeVerb('delete');Write-Output 'OK'}else{Write-Output 'FAIL'}" % esc)
+            if "OK" in txt:
+                return {"ok": True, "message": "Recycle Bin mein bhej diya: " + p + " (wahan se wapas bhi aa sakta hai)"}
+            return {"ok": False, "message": "Delete nahi hua: " + p}
+        trash = os.path.join(os.path.expanduser("~"), ".local", "share", "Trash", "files")
+        os.makedirs(trash, exist_ok=True)
+        dest = os.path.join(trash, os.path.basename(p))
+        if os.path.exists(dest):
+            dest += "." + str(os.getpid())
+        shutil.move(p, dest)
+        return {"ok": True, "message": "Trash mein bhej diya: " + p}
+    if action == "open":
+        if os.path.exists(os.path.expanduser(target)):
+            p = os.path.abspath(os.path.expanduser(target))
+            if IS_WIN:
+                os.startfile(p)  # noqa
+            else:
+                _run(["xdg-open", p], timeout=5)
+            return {"ok": True, "message": "Khol diya: " + p}
+        if not _NAME_RE.match(target):
+            return {"ok": False, "message": "App ya file ka saaf naam/path batao."}
+        proc = target.replace(" ", "").lower()
+        if IS_WIN:
+            txt, code = _ps("Start-Process '%s'" % proc.replace("'", ""))
+            return {"ok": code == 0, "message": target + " khol diya." if code == 0 else target + " nahi khula, naam check karo."}
+        exe = shutil.which(proc)
+        if not exe:
+            return {"ok": False, "message": target + " is laptop par mila nahi."}
+        subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "message": target + " khol diya."}
+    if action == "kill":
+        if not _NAME_RE.match(target):
+            return {"ok": False, "message": "Program ka saaf naam batao."}
+        proc = target.replace(" ", "").lower()
+        if proc in ("explorer", "winlogon", "csrss", "lsass", "system", "ainview", "netvora"):
+            return {"ok": False, "message": "Ye system/AinView program hai, band nahi karungi."}
+        if IS_WIN:
+            txt, code = _run(["taskkill", "/IM", proc + ".exe", "/F"])
+            return {"ok": code == 0, "message": target + " band kar diya." if code == 0 else target + " band nahi hua ya chal hi nahi raha tha."}
+        txt, code = _run(["pkill", "-f", proc])
+        return {"ok": code == 0, "message": target + " band kar diya." if code == 0 else target + " band nahi hua ya chal hi nahi raha tha."}
+    return {"ok": False, "message": "Samajh nahi aaya."}

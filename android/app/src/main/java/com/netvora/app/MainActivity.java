@@ -39,14 +39,31 @@ public class MainActivity extends Activity {
     private String pendingSaveContent;
     private java.io.File pendingInstallApk;
     private static final int REQUEST_CHOOSER_CHOOSER = 7101;
+    private static final int REQUEST_RECORD_AUDIO = 2841;
+    private android.speech.SpeechRecognizer speechRecognizer;
+    private boolean voiceTriedEnglish;
+    // Voice note: MediaRecorder audio + SpeechRecognizer transcript saath,
+    // reply Android TextToSpeech se. Audio sirf device par rehta hai.
+    private android.media.MediaRecorder voiceRecorder;
+    private java.io.File voiceNoteFile;
+    private long voiceNoteStartedAt;
+    private boolean voiceNoteMode;
+    private String voiceNoteTranscript = "";
+    private boolean voiceNoteDeliverPending;
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady;
+    private String pendingSpeakText;
+    private String pendingSpeakLang;
+    private final android.os.Handler voiceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable voiceTimeout;
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.21";
+    private static final String CURRENT_VERSION = "1.5.12.22";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 283;
+    private static final long CURRENT_VERSION_CODE = 284;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -119,7 +136,199 @@ public class MainActivity extends Activity {
     }
 
 
-    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } }     private void evalJs(String script) {
+    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_RECORD_AUDIO) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (granted) { if (pendingVoiceNote) { pendingVoiceNote = false; startVoiceNoteNative(); } else startVoiceNative("ur-PK"); }
+            else callJs("window.AinVVoice&&AinVVoice.onError('Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.')");
+            return;
+        } if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } } 
+    private void voiceJs(String fn, String arg) {
+        callJs("window.AinVVoice&&AinVVoice." + fn + "(" + jsQuote(arg) + ")");
+    }
+    private void stopVoiceNative() {
+        if (voiceTimeout != null) { voiceHandler.removeCallbacks(voiceTimeout); voiceTimeout = null; }
+        runOnUiThread(() -> {
+            try { if (speechRecognizer != null) { speechRecognizer.stopListening(); speechRecognizer.destroy(); speechRecognizer = null; } } catch (Exception ignored) {}
+            voiceJs("onState", "stopped");
+        });
+    }
+    private void startVoiceNative(String lang) {
+        runOnUiThread(() -> {
+            if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
+                voiceJs("onError", "Is phone par voice typing available nahi hai. Likha kar command dein.");
+                return;
+            }
+            try {
+                if (speechRecognizer != null) { speechRecognizer.destroy(); speechRecognizer = null; }
+                speechRecognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+                speechRecognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+                    public void onReadyForSpeech(Bundle p) { if (!voiceNoteMode) voiceJs("onState", "listening"); }
+                    public void onBeginningOfSpeech() {}
+                    public void onRmsChanged(float rms) {}
+                    public void onBufferReceived(byte[] b) {}
+                    public void onEndOfSpeech() {}
+                    public void onError(int error) {
+                        if (voiceTimeout != null) { voiceHandler.removeCallbacks(voiceTimeout); voiceTimeout = null; }
+                        boolean langErr = error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED
+                            || error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+                            || error == android.speech.SpeechRecognizer.ERROR_NO_MATCH;
+                        if (voiceNoteMode) {
+                            if (langErr && !voiceTriedEnglish && "ur-PK".equals(lang) && !voiceNoteDeliverPending) {
+                                voiceTriedEnglish = true;
+                                startVoiceNative("en-US");
+                            }
+                            return;
+                        }
+                        if (langErr && !voiceTriedEnglish && "ur-PK".equals(lang)) {
+                            voiceTriedEnglish = true;
+                            startVoiceNative("en-US");
+                            return;
+                        }
+                        String msg;
+                        if (error == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                            msg = "Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.";
+                        else if (error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == android.speech.SpeechRecognizer.ERROR_NO_MATCH)
+                            msg = "Awaz samajh nahi aayi. Dobara try karein ya likh dein.";
+                        else if (error == android.speech.SpeechRecognizer.ERROR_NETWORK || error == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
+                            msg = "Voice ke liye internet chahiye. Internet check karein ya likh dein.";
+                        else msg = "Awaz samajh nahi aayi. Dobara try karein ya likh dein.";
+                        voiceJs("onError", msg);
+                    }
+                    public void onResults(Bundle results) {
+                        if (voiceTimeout != null) { voiceHandler.removeCallbacks(voiceTimeout); voiceTimeout = null; }
+                        java.util.ArrayList<String> list = results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                        String txt = (list != null && !list.isEmpty()) ? list.get(0) : "";
+                        if (voiceNoteMode) {
+                            if (txt != null && !txt.trim().isEmpty()) voiceNoteTranscript = txt.trim();
+                            if (voiceNoteDeliverPending) {
+                                double secs = Math.max(0.5, (System.currentTimeMillis() - voiceNoteStartedAt) / 1000.0);
+                                deliverVoiceNote(secs);
+                            }
+                            return;
+                        }
+                        if (txt == null || txt.trim().isEmpty()) voiceJs("onError", "Awaz samajh nahi aayi. Dobara try karein ya likh dein.");
+                        else voiceJs("onFinal", txt.trim());
+                    }
+                    public void onPartialResults(Bundle partial) {
+                        java.util.ArrayList<String> list = partial.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (list != null && !list.isEmpty() && list.get(0) != null) {
+                            if (voiceNoteMode) voiceNoteTranscript = list.get(0);
+                            else voiceJs("onPartial", list.get(0));
+                        }
+                    }
+                    public void onEvent(int type, Bundle p) {}
+                });
+                Intent intent = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                if (!voiceNoteMode) voiceJs("onState", "listening");
+                speechRecognizer.startListening(intent);
+                if (voiceTimeout != null) voiceHandler.removeCallbacks(voiceTimeout);
+                voiceTimeout = () -> { if (voiceNoteMode) stopVoiceNoteNative(); else stopVoiceNative(); };
+                voiceHandler.postDelayed(voiceTimeout, voiceNoteMode ? 60000 : 15000);
+            } catch (Exception e) {
+                voiceJs("onError", "Mic shuru nahi hua. Likha kar command dein.");
+            }
+        });
+    }
+    private void requestVoice() {
+        voiceTriedEnglish = false;
+        if (checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQUEST_RECORD_AUDIO);
+        } else startVoiceNative("ur-PK");
+    }
+    private void requestVoiceNote() {
+        voiceTriedEnglish = false;
+        if (checkSelfPermission("android.permission.RECORD_AUDIO") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceNote = true;
+            requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, REQUEST_RECORD_AUDIO);
+        } else startVoiceNoteNative();
+    }
+    private boolean pendingVoiceNote;
+    private void startVoiceNoteNative() {
+        runOnUiThread(() -> {
+            try {
+                voiceNoteMode = true;
+                voiceNoteTranscript = "";
+                voiceNoteDeliverPending = false;
+                voiceNoteFile = new java.io.File(getCacheDir(), "ainv_voice_note.m4a");
+                if (voiceRecorder != null) { try { voiceRecorder.release(); } catch (Exception ignored) {} }
+                voiceRecorder = new android.media.MediaRecorder();
+                voiceRecorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+                voiceRecorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+                voiceRecorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+                voiceRecorder.setAudioEncodingBitRate(64000);
+                voiceRecorder.setAudioSamplingRate(44100);
+                voiceRecorder.setOutputFile(voiceNoteFile.getAbsolutePath());
+                voiceRecorder.prepare();
+                voiceRecorder.start();
+                voiceNoteStartedAt = System.currentTimeMillis();
+                callJs("window.AinVVoice&&AinVVoice.onState('recording')");
+                startVoiceNative("ur-PK");
+            } catch (Exception e) {
+                voiceNoteMode = false;
+                voiceJs("onError", "Voice note record shuru nahi hua. Likha kar command dein.");
+            }
+        });
+    }
+    private void stopVoiceNoteNative() {
+        runOnUiThread(() -> {
+            if (!voiceNoteMode) return;
+            voiceNoteDeliverPending = true;
+            final double seconds = Math.max(0.5, (System.currentTimeMillis() - voiceNoteStartedAt) / 1000.0);
+            try { if (voiceRecorder != null) { voiceRecorder.stop(); voiceRecorder.release(); voiceRecorder = null; } } catch (Exception ignored) {}
+            try { if (speechRecognizer != null) speechRecognizer.stopListening(); } catch (Exception ignored) {}
+            // Transcript ka thoda intezaar, phir audio + transcript JS ko do.
+            voiceHandler.postDelayed(() -> deliverVoiceNote(seconds), 1400);
+        });
+    }
+    private void deliverVoiceNote(double seconds) {
+        if (!voiceNoteDeliverPending) return;
+        voiceNoteDeliverPending = false;
+        voiceNoteMode = false;
+        String b64 = "";
+        try {
+            if (voiceNoteFile != null && voiceNoteFile.exists()) {
+                byte[] bytes = java.nio.file.Files.readAllBytes(voiceNoteFile.toPath());
+                b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP);
+            }
+        } catch (Exception ignored) {}
+        final String audio = b64;
+        final String txt = voiceNoteTranscript == null ? "" : voiceNoteTranscript.trim();
+        callJs("window.AinVVoice&&AinVVoice.onVoiceNote(" + jsQuote(audio) + "," + seconds + "," + jsQuote(txt) + ")");
+    }
+    private void speakTextNative(final String text, final String lang) {
+        runOnUiThread(() -> {
+            try {
+                if (tts == null) {
+                    pendingSpeakText = text; pendingSpeakLang = lang;
+                    tts = new android.speech.tts.TextToSpeech(this, status -> {
+                        ttsReady = status == android.speech.tts.TextToSpeech.SUCCESS;
+                        if (ttsReady && pendingSpeakText != null) {
+                            String t = pendingSpeakText, l = pendingSpeakLang;
+                            pendingSpeakText = null;
+                            speakTextNative(t, l);
+                        }
+                    });
+                    return;
+                }
+                if (!ttsReady) { pendingSpeakText = text; pendingSpeakLang = lang; return; }
+                java.util.Locale loc = "ur-PK".equals(lang) ? new java.util.Locale("ur", "PK") : java.util.Locale.US;
+                int r = tts.setLanguage(loc);
+                if ((r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED)
+                        && !"en-US".equals(lang)) tts.setLanguage(java.util.Locale.US);
+                tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "ainv_reply");
+            } catch (Exception ignored) {}
+        });
+    }
+    private void stopSpeakNative() {
+        runOnUiThread(() -> { try { if (tts != null) tts.stop(); } catch (Exception ignored) {} });
+    }
+    private void evalJs(String script) {
         runOnUiThread(() -> { try { web.evaluateJavascript(script, null); } catch (Exception ignored) {} });
     }
     private String jsQuote(String s) { return org.json.JSONObject.quote(s == null ? "" : s); }
@@ -673,6 +882,12 @@ public class MainActivity extends Activity {
         }}).start();
     }
 public class Bridge {
+        @JavascriptInterface public void startVoice() { MainActivity.this.requestVoice(); }
+        @JavascriptInterface public void stopVoice() { MainActivity.this.stopVoiceNative(); }
+        @JavascriptInterface public void startVoiceNote() { MainActivity.this.requestVoiceNote(); }
+        @JavascriptInterface public void stopVoiceNote() { MainActivity.this.stopVoiceNoteNative(); }
+        @JavascriptInterface public void speakText(String text, String lang) { MainActivity.this.speakTextNative(text, lang); }
+        @JavascriptInterface public void stopSpeak() { MainActivity.this.stopSpeakNative(); }
         @JavascriptInterface public String getVersion() { return installedVersion(); }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
         @JavascriptInterface public void downloadUpdate(String url) { downloadApk(url); }
@@ -792,9 +1007,9 @@ public class Bridge {
             + "<header>"
             + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Menu kholen' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
             + "<div class='brand'>AinView<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.21</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.22</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.21</span></div>"
+            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.22</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -807,7 +1022,7 @@ public class Bridge {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.21</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.22</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -846,7 +1061,7 @@ public class Bridge {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.21</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.22</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"

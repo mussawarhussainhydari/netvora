@@ -3,11 +3,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def read(p): return (ROOT / p).read_text(errors="ignore")
 
-def test_version_21():
+def test_version_22():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.21" and d["version_code"] == 283
-    assert "1.5.12.21" in read("app.py")
+    assert d["version"] == "1.5.12.22" and d["version_code"] == 284
+    assert "1.5.12.22" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
@@ -77,5 +77,5 @@ def test_floating_chat_v21():
         assert "Voice input" in a and "&#127908;" not in a, f
 
 if __name__ == "__main__":
-    test_version_21(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
+    test_version_22(); test_no_big_home_logo_no_burger(); test_ainv_ai_everywhere(); test_gemini_online_and_learning()
     test_smart_vault_lookup_v20(); test_inapp_update_v20(); test_clean_chat_page_v21(); test_floating_chat_v21(); print("ainv ai tests pass")
