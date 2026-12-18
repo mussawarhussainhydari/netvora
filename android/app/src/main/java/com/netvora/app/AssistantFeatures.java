@@ -3,7 +3,8 @@ package com.netvora.app;
 /** AinV Ai assistant script, same as assistant.js. */
 public final class AssistantFeatures {
     private AssistantFeatures() {}
-    public static String js() {
+    public static String js() { return js1() + js2() + js3(); }
+    private static String js1() {
         return """
 /* AinV Ai - inbuilt offline assistant for AinView v1.5.12.23 (original code).
    Online brain: Google Gemini API with the user's own free API key,
@@ -443,7 +444,10 @@ function entryAnswer(e){
  if(e.ip)html+='IP: <b>'+esc(e.ip)+'</b><br>';
  if(e.username)html+='Username: <b>'+esc(e.username)+'</b><br>';
  if(e.password){
-""" + """
+""";
+    }
+    private static String js2() {
+        return """
    html+='Password: <b class="ainvPw">••••••••</b> '
      +'<button type="button" class="ainvChip" data-ainv-show="1">Show</button>'
      +'<button type="button" class="ainvChip" data-ainv-copy="1">Copy Password</button>';
@@ -882,7 +886,10 @@ var I18N=[
  ['Delete','Delete','حذف کریں'],['Copy Password','Copy Password','پاس ورڈ کاپی کریں'],['Copy User','Copy User','یوزر کاپی کریں'],
  ['Show Password','Show Password','پاس ورڈ دکھائیں'],['Hide Password','Hide Password','پاس ورڈ چھپائیں'],
  ['Show','Show','دکھائیں'],['Hide','Hide','چھپائیں'],['Lock Vault','Lock Vault','والٹ بند کریں'],
-""" + """
+""";
+    }
+    private static String js3() {
+        return """
  ['Unlock','Unlock','کھولیں'],['Import','Import','درآمد'],['Export CSV','Export CSV','CSV برآمد'],
  ['Free IPs','Free IPs','خالی آئی پی'],['Current Subnet','Current Subnet','موجودہ سب نیٹ'],
  ['Specified Range','Specified Range','مخصوص رینج'],['Start IP','Start IP','شروع آئی پی'],['End IP','End IP','آخر آئی پی'],

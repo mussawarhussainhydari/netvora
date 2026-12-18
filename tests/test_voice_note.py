@@ -1,7 +1,7 @@
 import pathlib
 R=pathlib.Path(__file__).resolve().parent.parent
 a=(R/"assistant.js").read_text(); nt=(R/"net_tools.py").read_text()
-j=(R/"android/app/src/main/java/com/netvora/app/AssistantFeatures.java").read_text().replace('""" + """\n','').replace('\\\\u','\\u')
+j=(R/"android/app/src/main/java/com/netvora/app/AssistantFeatures.java").read_text().replace('""";\n    }\n    private static String js2() {\n        return """\n','').replace('""";\n    }\n    private static String js3() {\n        return """\n','').replace('\\\\u','\\u')
 m=(R/"android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 for src in (a,nt,j):
     assert "handleVoiceNote" in src and "ainvVoiceNote" in src
