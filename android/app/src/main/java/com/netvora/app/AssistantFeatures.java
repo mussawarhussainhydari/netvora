@@ -472,6 +472,7 @@ function laptopRoute(t,text){
    return '';
  }
  m=t.match(/^(.+?)\s+install\s+karo$/)||text.match(/install\s+(?:karo|kar do)\s*:?\s*(.+)$/i)||text.match(/^install\s+(.+)$/i);
+""" + """
  if(/install/.test(t)&&!/uninstall/.test(t)&&m){
    if(isAndroid)return laptopOnly();
    var ins=m[1].replace(/\b(karo|kar do|please)\b/gi,'').trim();
