@@ -69,9 +69,10 @@ jobs:
           if (-not (Test-Path installer/Output/AinView-Setup.exe)) { throw "AinView-Setup.exe was not built" }
           Copy-Item installer\Output\AinView-Setup.exe AinView-Setup.exe -Force
       - name: Test installer silent install and uninstall
+        timeout-minutes: 5
         shell: pwsh
         run: |
-          $p = Start-Process .\AinView-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          $p = Start-Process .\AinView-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS=!desktopicon' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\AinView\AinView.exe'
           if (-not (Test-Path $exe)) { throw "Installed AinView.exe not found" }
