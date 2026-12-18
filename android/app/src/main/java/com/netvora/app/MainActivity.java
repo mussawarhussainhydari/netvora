@@ -322,7 +322,7 @@ public class MainActivity extends Activity {
                 if ((r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED)
                         && "ur-PK".equals(lang)) {
                     // Urdu voice nahi hai: Hindi/English accent mein Urdu nahi bolna.
-                    runOnUiThread(() -> webView.evaluateJavascript(
+                    runOnUiThread(() -> web.evaluateJavascript(
                         "window.AinVAiVoiceUnavailable&&window.AinVAiVoiceUnavailable()", null));
                     return;
                 }
@@ -972,7 +972,8 @@ public class Bridge {
         }
     }
 
-    private String html() {
+    private String html() { return html1()+html2()+html3()+html4()+html5(); }
+    private String html1() {
         return "<!doctype html><html><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"
             + "<title>AinView</title><style>"
@@ -1090,8 +1091,10 @@ public class Bridge {
             + "save('netvora_devices',devices);el('devName').value='';el('devIp').value='';el('devUser').value='';el('devPass').value='';el('devNotes').value='';renderDevices();alert('Device saved.');}"
             + "function renderDevices(){var q=(el('devSearch').value||'').toLowerCase();var devices=getDevices();var html='';"
             + "for(var i=0;i<devices.length;i++){var d=devices[i];var text=((d.name||'')+' '+d.ip+' '+deviceCategory(d)+' '+(d.type||'')+' '+(d.hostname||'')+' '+(d.ports||'')+' '+(d.mac||'')+' '+(d.vendor||'')+' '+(d.notes||'')).toLowerCase();if(q&&text.indexOf(q)<0)continue;"
-            + "html+='<div class=\\\'item\\\'><div class=\\\'itemTop\\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span><div class=\\\'muted\\\'>'+esc(deviceCategory(d))+' &bull; '+esc(d.ip)+'</div><div class=\\'muted\\'>Hostname: '+esc(d.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(d.ports||'None detected')+'</div></div></div>';"
-            + "if(d.user)html+='<div class=\\\'muted\\\'>User: '+esc(d.user)+'</div>';if(d.notes)html+='<div class=\\\'muted\\\'>'+esc(d.notes)+'</div>';"
+            + "html+='<div class=\\\'item\\\'><div class=\\\'itemTop\\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span><div class=\\\'muted\\\'>'+esc(deviceCategory(d))+' &bull; '+esc(d.ip)+'</div><div class=\\'muted\\'>Hostname: '+esc(d.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(d.ports||'None detected')+'</div></div></div>';";
+    }
+    private String html2() {
+        return "if(d.user)html+='<div class=\\\'muted\\\'>User: '+esc(d.user)+'</div>';if(d.notes)html+='<div class=\\\'muted\\\'>'+esc(d.notes)+'</div>';"
             + "html+='<div class=\\\'actions\\\'><button class=\\\'btn small\\\' onclick=\\\'openDevice('+i+')\\\'>Open</button>';"
             + "html+='<button class=\\\'btn danger\\\' onclick=\\\'deleteDevice('+i+')\\\'>Delete</button></div></div>';}"
             + "el('deviceList').innerHTML=html||'<div class=\\'item muted\\'>No devices saved yet.</div>';refreshStats();renderSavedDevices();}" + "function deleteDevice(i){var devices=getDevices();devices.splice(i,1);save('netvora_devices',devices);renderDevices();}"
@@ -1447,8 +1450,10 @@ public class Bridge {
             + "        text = cleanValue(head[3]);\n"
             + "      }\n"
             + "    }\n"
-            + "    var site = cleanSiteCandidate(text);\n"
-            + "    if (site && site.split(/\\s+/).length > 8) {\n"
+            + "    var site = cleanSiteCandidate(text);\n";
+    }
+    private String html3() {
+        return "    if (site && site.split(/\\s+/).length > 8) {\n"
             + "      notes.push(site);\n"
             + "      site = cleanSiteCandidate(site.split(/\\s+/).slice(-6).join(\" \").replace(/^(and|the|at|in|on|for)\\s+/i, \"\"));\n"
             + "    }\n"
@@ -1965,8 +1970,10 @@ public class Bridge {
             + "  if(h.indexOf('section')>=0)return 'section';\n"
             + "  if(h.indexOf('device')>=0||h.indexOf('system')>=0||h.indexOf('equipment')>=0)return 'deviceType';\n"
             + "  if(h.indexOf('gateway')>=0)return 'gateway';\n"
-            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n"
-            + "  if(h.indexOf('ip')>=0)return 'ip';\n"
+            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n";
+    }
+    private String html4() {
+        return "  if(h.indexOf('ip')>=0)return 'ip';\n"
             + "  if(h.indexOf('port')>=0)return 'port';\n"
             + "  return '';\n"
             + "}\n"
@@ -2521,8 +2528,10 @@ public class Bridge {
             + "    var e = normalizeEntry({\n"
             + "      id: state.editingId || uid(),\n"
             + "      site: el('nvMSite').value.trim(), location: el('nvMLocation').value.trim(),\n"
-            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n"
-            + "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
+            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n";
+    }
+    private String html5() {
+        return "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
             + "      password: el('nvMPass').value, notes: el('nvMNotes').value.trim(),\n"
             + "      updatedAt: new Date().toISOString()\n"
             + "    });\n"
