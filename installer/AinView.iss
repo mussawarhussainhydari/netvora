@@ -17,7 +17,7 @@ DefaultDirName={localappdata}\Programs\AinView
 DefaultGroupName=AinView
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-OutputDir=Output
+OutputDir=..\dist-installer
 OutputBaseFilename=AinView-Setup
 SetupIconFile=..\AinView.ico
 Compression=lzma2
@@ -32,7 +32,7 @@ UninstallDisplayName=AinView
 Name: "desktopicon"; Description: "Desktop shortcut banayein"; GroupDescription: "Shortcuts:"
 
 [Files]
-Source: "..\dist\AinView\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\AinView.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}"
@@ -40,5 +40,5 @@ Name: "{userdesktop}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}
 
 [Run]
 Filename: "{app}\AinView.exe"; Description: "AinView chalain"; Flags: nowait postinstall skipifsilent
-; Silent update (in-app): relaunch after silent install completes.
-Filename: "{app}\AinView.exe"; Flags: nowait; Check: WizardSilent
+; No silent auto-launch: silent install/uninstall must finish without
+; starting the app (a running app makes silent uninstall hang on close).

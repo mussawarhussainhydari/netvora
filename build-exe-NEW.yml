@@ -61,19 +61,26 @@ jobs:
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" installer\AinView.iss
           if (-not (Test-Path dist-installer\AinView-Setup.exe)) { throw "installer not built" }
           Get-Item dist-installer\AinView-Setup.exe | Select-Object Name,Length
-      - name: Silent install test (data untouched)
+      - name: Test installer silent install and uninstall
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $dataDir = Join-Path $env:APPDATA "AinView"
           New-Item -ItemType Directory -Force $dataDir | Out-Null
           "keepme" | Out-File (Join-Path $dataDir "marker.txt")
-          Start-Process dist-installer\AinView-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          function Invoke-Silent($exe) {
+            $p = Start-Process $exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS" -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "silent process timed out after 120s: $exe" }
+            if ($p.ExitCode -ne 0) { throw "silent process exit $($p.ExitCode): $exe" }
+          }
+          Invoke-Silent (Resolve-Path dist-installer\AinView-Setup.exe).Path
           $installed = Join-Path $env:LOCALAPPDATA "Programs\AinView\AinView.exe"
           if (-not (Test-Path $installed)) { throw "installed exe missing" }
           if ((Get-Content (Join-Path $dataDir "marker.txt")) -ne "keepme") { throw "data dir touched" }
+          Get-Process AinView -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           $unins = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\AinView") -Filter "unins*.exe" | Select-Object -First 1
           if (-not $unins) { throw "uninstaller missing" }
-          Start-Process $unins.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Invoke-Silent $unins.FullName
           if ((Get-Content (Join-Path $dataDir "marker.txt")) -ne "keepme") { throw "data dir touched by uninstall" }
           Write-Host "installer silent install/uninstall OK, data untouched"
       - name: Publish EXE + Setup to GitHub Release
