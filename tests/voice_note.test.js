@@ -36,12 +36,20 @@ function assert(c,m){if(!c)throw new Error(m);}
  let bubbles=d.querySelectorAll('.ainvVoiceNote');
  assert(bubbles.length===2,'expected user+ai voice bubbles, got '+bubbles.length);
  assert(d.getElementById('ainvLog').textContent.includes('10 camera 4MP bandwidth'),'transcript under bubble missing');
- assert(d.getElementById('ainvLog').textContent.includes('50 Mbps'),'routed answer missing');
+ // ek hi jawab: voice par sirf voice bubble, likha jawab nahi
+ assert(!d.getElementById('ainvLog').textContent.includes('50 Mbps'),'voice answer also written (double answer)');
  assert(spoken.length>=1&&spoken[spoken.length-1].includes('50'),'voice reply not spoken: '+JSON.stringify(spoken));
- // typed input: text reply only, no new voice bubble
+ // typed input: text reply only, no new voice bubble, speaker button neeche
  w.AinVAi.handle('10 camera 4MP bandwidth');
  await sleep(100);
  assert(d.querySelectorAll('.ainvVoiceNote').length===2,'typed input made voice bubble');
+ assert(d.getElementById('ainvLog').textContent.includes('50 Mbps'),'typed answer text missing');
+ const spk=d.querySelectorAll('.ainvSpeakBtn');
+ assert(spk.length>=1,'speaker button missing on typed answer');
+ const before=spoken.length;
+ spk[spk.length-1].click();
+ await sleep(100);
+ assert(spoken.length>before&&spoken[spoken.length-1].includes('50'),'speaker click did not read answer: '+JSON.stringify(spoken));
  // mic record flow (desktop mock)
  d.getElementById('ainvMic').click();
  await sleep(80);

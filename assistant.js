@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.22 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.23 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -23,7 +23,8 @@ var PAGES={
  memory:{a:'memory',d:'siteTab',label:'Site Memory'},
  update:{a:'update',d:'updateTab',label:'Check Update'},
  assistant:{a:'assistant',d:'assistantTab',label:'AinV Ai'},
- aisettings:{a:'aisettings',d:'aisettingsTab',label:'Ai Settings'}
+ settings:{a:'settings',d:'settingsTab',label:'Settings'},
+ aisettings:{a:'settings',d:'settingsTab',label:'Settings'}
 };
 function openPage(key){
  var p=PAGES[key];if(!p)return false;
@@ -48,23 +49,86 @@ function detectLang(text){
  if(/\b(hai|karo|kar|ka|ki|ke|mein|nahi|batao|check|slow|laptop|camera|password|site|dhundo|dikhao|kholo|haan|theek|awaz|bolen|sunen|chahiye|kya|aur|bhi)\b/i.test(text))return 'ur-PK';
  return 'en-US';
 }
+function cleanFinalText(txt){
+ txt=String(txt||'');
+ txt=txt.replace(/<think>[\s\S]*?<\/think>/gi,' ');
+ txt=txt.replace(/^\s*(thinking|thought|reasoning)\s*:[^\n]*\n?/gim,' ');
+ txt=txt.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1');
+ txt=txt.replace(/`{1,3}([^`]*)`{1,3}/g,'$1').replace(/^#{1,6}\s*/gm,'');
+ txt=txt.replace(/\b(Online soch rahi hun|Thinking online|آن لائن سوچ رہی ہوں|check kar rahi hun|Kar rahi hun|thoda intezaar karo)\b[^.!?\n]*[.!?…]*/gi,' ');
+ return txt.replace(/\s+/g,' ').trim();
+}
 function spokenText(html){
- var txt=plainText(html).replace(/\s+/g,' ').trim();
+ var txt=cleanFinalText(plainText(html));
  if(/Password:|••••|Copy Password/.test(txt)){
    return 'Password mil gaya hai. Password chat mein likha hai, Show dabaa kar dekh lein. Main password bolti nahi hun.';
  }
- return txt.replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
+ return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
 }
+function voiceOn(){try{return localStorage.getItem('ainv_voice_on')!=='0';}catch(e){return true;}}
+function voiceName(){try{return localStorage.getItem('ainv_voice_name')||'Aoede';}catch(e){return 'Aoede';}}
+function audioUrl(b64,mime){
+ var bin=atob(b64),len=bin.length;
+ /* Gemini 3.8 TTS tayyar WAV bhejta hai; us par dusra header lagane se shor aata hai.
+    Sirf raw PCM ko WAV header mein lapeto. */
+ if((mime&&mime.indexOf('wav')>=0)||bin.slice(0,4)==='RIFF'){
+  var raw=new Uint8Array(len);for(var k=0;k<len;k++)raw[k]=bin.charCodeAt(k);
+  return URL.createObjectURL(new Blob([raw],{type:'audio/wav'}));
+ }
+ var buf=new ArrayBuffer(44+len),v=new DataView(buf);
+ function wstr(o,str){for(var i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i));}
+ wstr(0,'RIFF');v.setUint32(4,36+len,true);wstr(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,24000,true);v.setUint32(28,48000,true);
+ v.setUint16(32,2,true);v.setUint16(34,16,true);wstr(36,'data');v.setUint32(40,len,true);
+ for(var i=0;i<len;i++)v.setUint8(44+i,bin.charCodeAt(i));
+ return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function geminiSpeak(text){
+ if(!geminiKey()||(typeof navigator!=='undefined'&&navigator.onLine===false))return Promise.resolve(false);
+ /* Purana 2.5 preview TTS model 18 Dec 2026 ko band ho raha hai; naya
+    gemini-3.8-flash-lite-tts sirf asal alfaaz bolta hai, is liye hidayat
+    text mein nahi bhejni warna wo bhi bol di jayegi. */
+ return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent',{
+  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},
+  body:JSON.stringify({contents:[{parts:[{text:text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voiceName()}}}}})
+ }).then(function(r){return r.json();}).then(function(j){
+  var c=j&&j.candidates&&j.candidates[0];var parts=c&&c.content&&c.content.parts||[];
+  for(var i=0;i<parts.length;i++){
+   var d=parts[i].inlineData||parts[i].inline_data;
+   if(d&&d.data){var a=new Audio(audioUrl(d.data,d.mimeType||d.mime_type));return a.play().then(function(){return true;});}
+  }
+  return false;
+ }).catch(function(){return false;});
+}
+var VOICE_UNAVAILABLE_NOTED=false;
+function voiceUnavailableNote(){
+ if(VOICE_UNAVAILABLE_NOTED)return;VOICE_UNAVAILABLE_NOTED=true;
+ var log=$('ainvLog');if(!log)return;
+ var d=document.createElement('div');
+ d.style.cssText='font-size:13px;opacity:.85;margin:6px 48px 6px 0;line-height:1.5';
+ d.textContent='Is device par Urdu voice available nahi hai, is liye voice jawab nahi sunaya. Online Gemini voice ke liye internet aur API key check karein; Hindi voice Urdu keh kar nahi sunai jayegi.';
+ log.appendChild(d);log.scrollTop=log.scrollHeight;
+}
+window.AinVAiVoiceUnavailable=voiceUnavailableNote;
 function speakNow(text){
+ text=cleanFinalText(text);
+ if(!text||!voiceOn())return;
+ geminiSpeak(text).then(function(ok){if(!ok)speakFallback(text);});
+}
+function speakFallback(text){
  if(!text)return;
  var lang=detectLang(text);
  try{
   if(isAndroid&&window.Android&&Android.speakText){Android.speakText(text,lang);return;}
   if(window.speechSynthesis){
+    var vs=window.speechSynthesis.getVoices()||[],chosen=null;
+    for(var i=0;i<vs.length;i++){if(vs[i].lang&&vs[i].lang.toLowerCase().replace('_','-').indexOf(lang.toLowerCase())===0){chosen=vs[i];break;}}
+    if(!chosen)for(var j=0;j<vs.length;j++){if(vs[j].lang&&vs[j].lang.toLowerCase().indexOf(lang.slice(0,2))===0){chosen=vs[j];break;}}
+    /* Urdu ke liye sirf ur voice; Hindi (hi-IN) kabhi Urdu keh kar nahi. */
+    if(lang==='ur-PK'&&!chosen){voiceUnavailableNote();return;}
     window.speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=0.98;
-    var vs=window.speechSynthesis.getVoices()||[];
-    for(var i=0;i<vs.length;i++){if(vs[i].lang&&vs[i].lang.toLowerCase().indexOf(lang.slice(0,2))===0){u.voice=vs[i];break;}}
+    if(chosen)u.voice=chosen;
     window.speechSynthesis.speak(u);
   }
  }catch(e){}
@@ -112,22 +176,39 @@ function voiceBubble(opts){
  };
  return {el:d,play:function(){if(!playing)btn.onclick();}};
 }
-function isInterim(html){return /soch rahi|check kar rahi|Kar rahi hun/.test(plainText(html));}
+function isInterim(html){return /soch rahi|thinking|check kar rahi|Kar rahi hun|intezaar karo|khol rahi hun/i.test(plainText(html));}
+function showTyping(){
+ var el=$('ainvTyping');if(!el)return;
+ el.style.display='flex';
+ var log=$('ainvLog');if(log)log.scrollTop=log.scrollHeight;
+}
+function hideTyping(){var el=$('ainvTyping');if(el)el.style.display='none';}
+function isPasswordCard(html){return /Password:|••••|Copy Password/.test(plainText(html));}
 function say(html){
+ if(isInterim(html)){showTyping();return;}
+ hideTyping();
  html=translateText(html);
  var log=$('ainvLog');if(!log)return;
+ var sid='s'+(++SPEAK_SEQ);SPEAK_TEXTS[sid]=spokenText(html);
+ /* Ek hi jawab: voice note par sirf voice wala, type par sirf likha hua.
+    Password card exception hai: masked card likha rahega, voice sirf
+    kahegi card dekho, password kabhi bola nahi jayega. */
+ if(VOICE_REPLY&&voiceOn()&&!isPasswordCard(html)){
+   var vb=voiceBubble({mine:false,text:SPEAK_TEXTS[sid],seed:13});
+   if(vb)vb.play();
+   return;
+ }
  var d=document.createElement('div');
  d.style.cssText='background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);border-radius:14px;padding:11px 13px;margin:8px 48px 8px 0;line-height:1.55';
- var sid='s'+(++SPEAK_SEQ);SPEAK_TEXTS[sid]=spokenText(html);
- d.innerHTML='<b style="color:#5eead4">AinV Ai</b> <button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="float:right;width:32px;height:32px;border-radius:50%;cursor:pointer;color:#5eead4;background:rgba(14,116,144,.35);border:1px solid rgba(45,212,191,.55)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><br>'+html;
+ d.innerHTML='<b style="color:#5eead4">AinV Ai</b><br>'+html
+  +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#5eead4;background:rgba(14,116,144,.35);border:1px solid rgba(45,212,191,.55);display:inline-flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>';
  log.appendChild(d);
  var sb=d.querySelector('[data-ainv-speak]');
  if(sb)sb.onclick=function(){speakNow(SPEAK_TEXTS[sb.getAttribute('data-ainv-speak')]);};
  log.scrollTop=log.scrollHeight;
- if(VOICE_REPLY&&!isInterim(html)){
-   VOICE_REPLY=false;
-   var vb=voiceBubble({mine:false,text:SPEAK_TEXTS[sid],seed:13});
-   if(vb)vb.play();
+ if(VOICE_REPLY&&voiceOn()){
+   var pv=voiceBubble({mine:false,text:SPEAK_TEXTS[sid],seed:13});
+   if(pv)pv.play();
  }
 }
 function userSay(text){
@@ -183,7 +264,7 @@ function renderLearned(){
 function geminiKey(){try{return localStorage.getItem('ainv_gemini_key')||'';}catch(e){return '';}}
 function geminiModel(){try{return localStorage.getItem('ainv_gemini_model')||'gemini-3.5-flash-lite';}catch(e){return 'gemini-3.5-flash-lite';}}
 function keyStatus(){
- var msg=geminiKey()?(translateText('Online AI on hai')+' (model: '+geminiModel()+'). '+translateText('Key is device par save hai.')):(translateText('Online AI off hai')+': '+translateText('Ai Settings page par apni free Gemini API key dalen.'));
+ var msg=geminiKey()?(translateText('Online AI on hai')+' (model: '+geminiModel()+'). '+translateText('Key is device par save hai.')):(translateText('Online AI off hai')+': '+translateText('Settings page par apni free Gemini API key dalen.'));
  var el=$('ainvKeyStatus');if(el)el.textContent=msg;
  var st=$('ainvOnlineStatus');if(st){st.textContent=geminiKey()?'● Online':'○ Offline';st.style.color=geminiKey()?'#5eead4':'#facc15';}
 }
@@ -208,7 +289,7 @@ function geminiCall(model,text,useSearch,ctx){
 }
 function askGemini(text){
  if(!geminiKey()){
-   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Sidebar mein Ai Settings page par apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
+   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Sidebar mein Settings page par apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
  }
  if(typeof navigator!=='undefined'&&navigator.onLine===false){
    return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakta. Offline commands try karein, ya internet on karke dobara poochhein.');
@@ -224,11 +305,11 @@ function askGemini(text){
    if(res.status===200){
      var c=res.json&&res.json.candidates&&res.json.candidates[0];
      var parts=c&&c.content&&c.content.parts||[];
-     var out=parts.map(function(x){return x.text||'';}).join('').trim();
+     var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
      if(out)return esc(out).replace(/\n/g,'<br>');
      return 'Gemini se khaali jawab aaya. Dobara try karein.';
    }
-   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Ai Settings page mein key dobara check karke dalen.';
+   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings page mein key dobara check karke dalen.';
    if(res.status===429)return 'Aaj ki free limit khatam ho gayi hai. Kal dobara try karein, ya AI Studio mein quota check karein.';
    return 'Online AI se jawab nahi aaya (error '+res.status+'). Internet check karke dobara try karein.';
   });
@@ -244,7 +325,7 @@ function geminiTranscribe(b64,mime){
   body:JSON.stringify({contents:[{role:'user',parts:[{inlineData:{mimeType:mime||'audio/mp4',data:b64}},{text:'Is voice note ko bilkul waisa hi likho jaisa bola gaya hai. Roman Urdu ya English, jo boli gayi ho wahi. Sirf transcript do, koi extra baat nahi.'}]}]})
  }).then(function(r){return r.json();}).then(function(j){
   var c=j&&j.candidates&&j.candidates[0];var parts=c&&c.content&&c.content.parts||[];
-  return parts.map(function(x){return x.text||'';}).join('').trim();
+  return cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
  }).catch(function(){return '';});
 }
 function handleVoiceNote(audioUrl,seconds,transcript,b64,mime){
@@ -503,10 +584,167 @@ function laptopRoute(t,text){
  }
  return null;
 }
+/* Password reset workflow: official manufacturer process only.
+   AinView request file tayyar karta hai, label photo attach hoti hai,
+   email draft banta hai - send user apni email se khud karta hai.
+   Asal SADP/EZTool challenge file device khud banata hai; AinView
+   usay fake nahi karta, file mein saaf likha hota hai. */
+var RESET_SEQ=0;
+function resetBrandOf(t){
+ if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';
+ if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';
+ if(t.indexOf('unv')>=0||t.indexOf('uniview')>=0)return 'UNV';
+ if(t.indexOf('wisenet')>=0||t.indexOf('hanwha')>=0||t.indexOf('samsung')>=0)return 'Wisenet / Hanwha';
+ if(t.indexOf('cp plus')>=0||t.indexOf('cpplus')>=0)return 'CP Plus';
+ return '';
+}
+function resetNote(brand,type){
+ if(brand==='Hikvision')return 'Note: This is the AinView reset request summary, NOT the SADP/HiTools challenge XML. The real challenge XML/QR is exported from the device in SADP/HiTools (Forgot Password > Export). Attach that exported file or QR screenshot with this request if you have it. Do not reboot the device or re-export after exporting; the reply key is commonly valid about 48 hours.';
+ if(brand==='Dahua')return type==='NVR'||type==='DVR'?'Note: Dahua NVR/DVR reset is mainly the local GUI Forgot Password flow (security questions, QR scan with DMSS, reserved email). ConfigTool XML export is documented for IPC and is model/firmware dependent for NVR. This file is the AinView request summary for Dahua support/distributor, not a ConfigTool challenge file.':'Note: For Dahua IPC, ConfigTool Password Reset can export the real XML challenge file; attach that exported XML with this request if you have it. This file is the AinView request summary, not a ConfigTool challenge file. Do not close ConfigTool or reboot the camera after exporting until the result file is imported.';
+ if(brand==='UNV')return 'Note: UNV reset is via device Forgot Password QR (EZView/UNV Link, code to linked email) or the official Uniview Product Password Reset form. This file has the form fields ready: serial, model, system date. Attach the QR screenshot from the Forgot Password page if you have it.';
+ if(brand==='Wisenet / Hanwha')return 'Note: Wisenet/Hanwha lost-password recovery is usually the physical reset button per model manual, or Hanwha Vision support/supplier with proof of ownership. This file is the AinView request summary for support.';
+ if(brand==='CP Plus')return 'Note: CP Plus recovery is the on-screen Forgot Password flow (QR/security question/email) or physical reset button per model manual, otherwise CP Plus support/supplier with proof of purchase. This file is the AinView request summary for support.';
+ return 'Note: Official manufacturer/supplier reset process only. This file is the AinView request summary.';
+}
+function resetFile(d){
+ var nl=String.fromCharCode(10),date=d.date||new Date().toISOString();
+ var xml='<?xml version="1.0" encoding="UTF-8"?>'+nl
+  +'<AinViewPasswordResetRequest>'+nl
+  +'  <Brand>'+esc(d.brand)+'</Brand>'+nl
+  +'  <DeviceType>'+esc(d.type)+'</DeviceType>'+nl
+  +'  <Model>'+esc(d.model)+'</Model>'+nl
+  +'  <SerialNumber>'+esc(d.serial)+'</SerialNumber>'+nl
+  +'  <DeviceIP>'+esc(d.ip)+'</DeviceIP>'+nl
+  +'  <MAC>'+esc(d.mac||'')+'</MAC>'+nl
+  +'  <SiteCustomer>'+esc(d.site||'')+'</SiteCustomer>'+nl
+  +'  <DeviceSystemDateTime>'+esc(d.deviceDate||'')+'</DeviceSystemDateTime>'+nl
+  +'  <RequestDate>'+esc(date)+'</RequestDate>'+nl
+  +'  <AuthorizedSite>yes - device owner/client authorized</AuthorizedSite>'+nl
+  +'  <LabelPhotoAttached>'+(d.label?'yes':'no')+'</LabelPhotoAttached>'+nl
+  +'  <Request>Please provide the official manufacturer reset key/code or official reset instructions for this device.</Request>'+nl
+  +'  <Important>'+esc(resetNote(d.brand,d.type))+'</Important>'+nl
+  +'</AinViewPasswordResetRequest>'+nl;
+ var name=(d.brand||'device').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-reset-request-'+(d.serial||'device').replace(/[^A-Za-z0-9-]+/g,'')+'.xml';
+ return {name:name,content:xml};
+}
+function resetEmailDraft(d){
+ var nl=String.fromCharCode(10);
+ var subject='Password Reset Request - '+d.brand+' '+d.type+' '+d.model+' (S/N '+d.serial+')';
+ var body='Dear '+d.brand+' Support Team,'+nl+nl
+  +'I am the authorized technician for this site and request the official password reset key/code or reset instructions for the device below.'+nl+nl
+  +'Brand: '+d.brand+nl+'Device type: '+d.type+nl+'Model: '+d.model+nl
+  +'Serial number: '+d.serial+nl+'Device IP: '+d.ip+nl
+  +(d.mac?'MAC: '+d.mac+nl:'')+(d.site?'Site/customer: '+d.site+nl:'')
+  +(d.deviceDate?'Device system date/time: '+d.deviceDate+nl:'')
+  +nl+'Attached: (1) reset request file from AinView'+(d.label?', (2) photo of the device label':'')+'.'+nl
+  +resetNote(d.brand,d.type)+nl+nl
+  +'Please advise the official reset process. Thank you.'+nl;
+ return {to:d.supportEmail||'',subject:subject,body:body};
+}
+function resetApplyGuide(brand,type){
+ if(brand==='Hikvision')return 'Key mil gaya hai to SADP/HiTools mein wahi device select karo, Forgot Password > Input Key (ya Import encrypted XML), key paste karo, naya strong password set karke Confirm karo. Device reboot mat karna tha export ke baad. Reset ke baad GUID export karo, reserved email aur security questions set karo.';
+ if(brand==='Dahua')return (type==='NVR'||type==='DVR')?'NVR local GUI Forgot Password mein code enter karo, naya strong password set karo, reserved email aur security questions set karo. Phir har channel check karo: jin cameras ka password alag tha wo offline ho sakte hain, unka password NVR channel settings mein update karo.':'ConfigTool mein result.xml import karo (ya web/DMSS code enter karo), naya strong password set karke Finish karo. Reserved email set karo taake agli dafa QR se ho jaye.';
+ if(brand==='UNV')return 'Device Forgot Password page par security code / temporary password enter karo, login karke naya strong password set karo, linked email bind karo.';
+ if(brand==='Wisenet / Hanwha')return 'Support ki hidayat par amal karo, ya model manual ke mutabiq physical reset button se reset karke dobara activate karo aur naya admin password set karo.';
+ if(brand==='CP Plus')return 'Support ka code on-screen Forgot Password mein enter karo, ya manual ke mutabiq reset button, phir activate karke naya strong password set karo aur recorder mein dobara add karo.';
+ return 'Manufacturer support ki official hidayat par key/code apply karke naya strong password set karo.';
+}
+function resetAttr(s){return esc(s).split('"').join('&quot;');}
+function resetCardHtml(prefill){
+ var id='rst'+(++RESET_SEQ);
+ var brands=['Hikvision','Dahua','UNV','Wisenet / Hanwha','CP Plus','Other'];
+ var types=['Camera (IPC)','NVR','DVR'];
+ var inp='style="width:100%;box-sizing:border-box;margin:3px 0 8px;padding:9px;border-radius:8px"';
+ var h='<b>Password Reset — official process</b><br>'
+  +'Details confirm karo, main request file aur email draft tayyar kar dungi. Send tum apni email se khud karoge.<br>'
+  +'<label>Brand<select id="'+id+'Brand" '+inp+'>'+brands.map(function(b){return '<option'+(b===prefill.brand?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
+  +'<label>Device type<select id="'+id+'Type" '+inp+'>'+types.map(function(b){return '<option'+(b===prefill.type?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
+  +'<label>Model<input id="'+id+'Model" value="'+resetAttr(prefill.model||'')+'" placeholder="DS-2CD2143G2-I" '+inp+'></label>'
+  +'<label>Serial number<input id="'+id+'Serial" value="'+resetAttr(prefill.serial||'')+'" placeholder="Label par likha serial" '+inp+'></label>'
+  +'<label>Device IP<input id="'+id+'Ip" value="'+resetAttr(prefill.ip||'')+'" placeholder="192.168.1.64" '+inp+'></label>'
+  +'<label>Site / customer<input id="'+id+'Site" value="'+resetAttr(prefill.site||'')+'" '+inp+'></label>'
+  +'<label>Support / distributor email<input id="'+id+'Email" placeholder="Supplier ya brand support ki email" '+inp+'></label>'
+  +'<label>Camera/NVR label ki photo<input id="'+id+'Label" type="file" accept="image/*" capture="environment" '+inp+'></label>'
+  +'<div id="'+id+'LabelPrev"></div>'
+  +'<label style="display:block;margin:6px 0"><input id="'+id+'Auth" type="checkbox"> Ye device mere / mere client ki authorized site ka hai</label>'
+  +'<button type="button" id="'+id+'File" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">1. Request file banao</button> '
+  +'<button type="button" id="'+id+'Draft" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">2. Email draft dekho</button> '
+  +'<button type="button" id="'+id+'Mail" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">3. Email app kholo</button>'
+  +'<div id="'+id+'Out" style="margin-top:8px"></div>'
+  +'<hr><b>Key/code mil jaye to</b><br><label>Reset key/code (save nahi hoga)<input id="'+id+'Key" '+inp+'></label>'
+  +'<button type="button" id="'+id+'Apply" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">Key apply karne ka tareeqa</button>'
+  +'<div id="'+id+'ApplyOut" style="margin-top:8px"></div>';
+ setTimeout(function(){wireResetCard(id);},60);
+ return h;
+}
+function wireResetCard(id){
+ function v(s){var e=$(id+s);return e?String(e.value||'').trim():'';}
+ function data(){
+  var lab=$(id+'Label');
+  return {brand:v('Brand'),type:v('Type').indexOf('NVR')===0?'NVR':(v('Type').indexOf('DVR')===0?'DVR':'Camera (IPC)'),
+   model:v('Model'),serial:v('Serial'),ip:v('Ip'),site:v('Site'),supportEmail:v('Email'),
+   label:!!(lab&&lab.files&&lab.files[0])};
+ }
+ function check(){
+  var d=data(),miss=[];
+  if(!d.model)miss.push('Model');if(!d.serial)miss.push('Serial number');if(!d.ip)miss.push('Device IP');
+  var auth=$(id+'Auth');
+  if(!auth||!auth.checked)miss.push('Authorized site confirm');
+  if(miss.length){$(id+'Out').innerHTML='Pehle ye bharo: <b>'+esc(miss.join(', '))+'</b>';return null;}
+  return d;
+ }
+ var lab=$(id+'Label');
+ if(lab)lab.onchange=function(){
+  var f=lab.files&&lab.files[0],p=$(id+'LabelPrev');
+  if(f&&p)p.innerHTML='<img alt="Label photo" style="max-width:100%;border-radius:10px" src="'+URL.createObjectURL(f)+'"><br>Label photo attach ho gayi: '+esc(f.name);
+ };
+ var bf=$(id+'File');
+ if(bf)bf.onclick=function(){
+  var d=check();if(!d)return;
+  var f=resetFile(d);
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([f.content],{type:'application/xml'}));
+  a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+  $(id+'Out').innerHTML='Request file ban gayi: <b>'+esc(f.name)+'</b> (download ho gayi).<br>'+esc(resetNote(d.brand,d.type));
+ };
+ var bd=$(id+'Draft');
+ if(bd)bd.onclick=function(){
+  var d=check();if(!d)return;
+  var e=resetEmailDraft(d),f=resetFile(d);
+  $(id+'Out').innerHTML='<b>Email draft</b><br>To: '+esc(e.to||'(support/distributor email upar likho)')
+   +'<br>Subject: '+esc(e.subject)+'<br>Attach: '+esc(f.name)+(d.label?' + label photo':' (label photo abhi attach nahi)')
+   +'<pre style="white-space:pre-wrap;background:rgba(0,0,0,.25);padding:9px;border-radius:8px">'+esc(e.body)+'</pre>';
+ };
+ var bm=$(id+'Mail');
+ if(bm)bm.onclick=function(){
+  var d=check();if(!d)return;
+  if(!d.supportEmail){$(id+'Out').innerHTML='Support/distributor ki email upar likho, phir email app khulega.';return;}
+  var e=resetEmailDraft(d);
+  window.location.href='mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body);
+  $(id+'Out').innerHTML='Email app khul raha hai. Wahan <b>request file aur label photo attach karke</b> Send dabana — email app attachment khud nahi lagata.';
+ };
+ var ba=$(id+'Apply');
+ if(ba)ba.onclick=function(){
+  var d=data(),k=v('Key');
+  if(!k){$(id+'ApplyOut').innerHTML='Pehle support se mila key/code yahan paste karo.';return;}
+  $(id+'ApplyOut').innerHTML=esc(resetApplyGuide(d.brand,d.type))+'<br>Key yahan save nahi kiya gaya.';
+  var ke=$(id+'Key');if(ke)ke.value='';
+ };
+}
+function resetPrefill(t,ip){
+ var p={brand:resetBrandOf(t),type:/nvr/.test(t)?'NVR':(/dvr/.test(t)?'DVR':'Camera (IPC)'),ip:ip||'',model:'',serial:'',site:''};
+ var rb=$('resetBrand'),ri=$('resetIp'),rm=$('resetModel'),rs=$('resetSerial'),rt=$('resetSite');
+ if(rb&&rb.value&&!p.brand)p.brand=rb.value;
+ if(ri&&ri.value&&!p.ip)p.ip=ri.value;
+ if(rm&&rm.value)p.model=rm.value;
+ if(rs&&rs.value)p.serial=rs.value;
+ if(rt&&rt.value)p.site=rt.value;
+ return p;
+}
 function handle(raw,opts){
  var text=String(raw||'').trim();if(!text)return;
  if(!(opts&&opts.voice))userSay(text);
- if(opts&&opts.voice)VOICE_REPLY=true;
+ VOICE_REPLY=!!(opts&&opts.voice);
  var t=norm(text);
  var ip=(t.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/)||[])[0];
  function done(html){say(html);wireEntryButtons();
@@ -565,6 +803,11 @@ function handle(raw,opts){
    if(others.length>1){CTX.lastMatches=others;done('Baqi entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Number bol do.');return;}
  }
  var isReset=/reset|bhool gaya|bhool gaye|forgot|lost|yaad nahi/.test(t);
+ if(isReset&&/password|camera|nvr|dvr|device/.test(t)&&!/page|kholo|open/.test(t)){
+   VOICE_REPLY=false;
+   done(resetCardHtml(resetPrefill(t,ip)));
+   return;
+ }
  var vaultIntent=!isReset&&(/vault/.test(t)||((/password|username/.test(t))&&(extractVaultQuery(t).length>1||/batao|kya hai|check/.test(t)))||(/site/.test(t)&&/password|username|ip/.test(t)));
  if(vaultIntent){done(vaultLookup(t));return;}
  if(/password/.test(t)&&!isReset&&/kya hai|batao/.test(t)&&!extractVaultQuery(t)){
@@ -622,7 +865,10 @@ var I18N=[
  ['Calculator','Calculator','کیلکولیٹر'],['Batch IP Plan','Batch IP Plan','بیچ آئی پی پلان'],
  ['Device Reset','Device Reset','ڈیوائس ری سیٹ'],['NVR Camera Passwords','NVR Camera Passwords','این وی آر کیمرہ پاس ورڈ'],
  ['Site Memory','Site Memory','سائٹ میموری'],['Check Update','Check Update','اپڈیٹ چیک کریں'],
- ['Ai Settings','Ai Settings','اے آئی سیٹنگز'],['Language','Language','زبان'],['Settings','Settings','سیٹنگز'],
+ ['Language','Language','زبان'],['Settings','Settings','سیٹنگز'],['Color / Theme','Color / Theme','رنگ / تھیم'],
+ ['Display','Display','ڈسپلے'],['Font size','Font size','فونٹ سائز'],['Small','Small','چھوٹا'],['Normal','Normal','عام'],['Large','Large','بڑا'],
+ ['Dark','Dark','ڈارک'],['Light','Light','لائٹ'],['Emerald','Emerald','زمرد'],['Navy','Navy','نیوی'],['Teal','Teal','ٹیل'],['Purple','Purple','جامنی'],
+ ['Voice replies','Voice replies','وائس جواب'],['Appearance','Appearance','ظاہری شکل'],['Font color','Font color','فونٹ رنگ'],['Accent color','Accent color','نمایاں رنگ'],['Background','Background','پس منظر'],['Background pattern','Background pattern','پس منظر پیٹرن'],['Auto','Auto','خودکار'],['White','White','سفید'],['Black','Black','کالا'],['Gold','Gold','سنہری'],['Green','Green','سبز'],['Blue','Blue','نیلا'],['Custom','Custom','اپنی پسند'],['Dark Black','Dark Black','گہرا کالا'],['Preview','Preview','جھلک'],['Reset appearance','Reset appearance','ظاہری شکل اصل پر'],['AinV Ai','AinV Ai','AinV Ai'],['Update','Update','اپڈیٹ'],
  ['Device Management','Device Management','ڈیوائس مینجمنٹ'],['Search','Search','تلاش'],['Scan','Scan','اسکین'],
  ['Save','Save','محفوظ کریں'],['Saved','Saved','محفوظ'],['Already Saved','Already Saved','پہلے سے محفوظ'],
  ['Delete','Delete','حذف کریں'],['Copy Password','Copy Password','پاس ورڈ کاپی کریں'],['Copy User','Copy User','یوزر کاپی کریں'],
@@ -651,7 +897,7 @@ var PHRASES=[
  ['Free key: aistudio.google.com/apikey par Google account se Create API key.','Free key: create an API key with your Google account at aistudio.google.com/apikey.','مفت کی: aistudio.google.com/apikey پر گوگل اکاؤنٹ سے API key بنائیں۔'],
  ['Abhi kuch nahi sikhaya. Maslan likhein:','Nothing taught yet. For example, write:','ابھی کچھ نہیں سکھایا۔ مثال کے طور پر لکھیں:'],
  ['Online AI on hai','Online AI is on','آن لائن اے آئی آن ہے'],
- ['Ai Settings page par apni free Gemini API key dalen.','Add your free Gemini API key on the Ai Settings page.','اے آئی سیٹنگز صفحے پر اپنی مفت Gemini API key ڈالیں۔'],
+ ['Settings page par apni free Gemini API key dalen.','Add your free Gemini API key on the Settings page.','سیٹنگز صفحے پر اپنی مفت Gemini API key ڈالیں۔'],
  ['Online AI off hai','Online AI is off','آن لائن اے آئی بند ہے'],
  ['Key is device par save hai.','Key is saved on this device.','کی اس ڈیوائس پر محفوظ ہے۔'],
  ['Awaz samajh nahi aayi. Dobara try karein ya likh dein.','Could not understand the voice. Try again or type it.','آواز سمجھ نہیں آئی۔ دوبارہ کوشش کریں یا لکھ دیں۔'],
@@ -714,10 +960,67 @@ function setLang(l){
  LANG=l;try{localStorage.setItem('ainv_lang',l);}catch(e){}
  applyLang(document.body);keyStatus();
 }
+/* App Settings: language, color/theme, display, voice, AinV Ai, update.
+   Sab choices device par save, live apply. */
+var THEMES={emerald:{accent:'#0e7a55',dark:'#0e3b2e',soft:'#e7f0ea'},navy:{accent:'#1677ff',dark:'#123c69',soft:'#e8eef7'},teal:{accent:'#0e7490',dark:'#083344',soft:'#e6f4f7'},purple:{accent:'#7c3aed',dark:'#3b1470',soft:'#f1eafd'},black:{accent:'#d4a017',dark:'#000000',soft:'#101010'},light:{accent:'#0e7a55',dark:'#5b7a6e',soft:'#ffffff'}};
+function getSetting(k,d){try{return localStorage.getItem(k)||d;}catch(e){return d;}}
+function hexRgb(h){h=String(h||'').replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];if(!/^[0-9a-fA-F]{6}$/.test(h))return null;return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function lum(h){var c=hexRgb(h);if(!c)return 0;function f(v){v=v/255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]);}
+function contrastRatio(a,b){var x=lum(a),y=lum(b);if(x<y){var t=x;x=y;y=t;}return (x+0.05)/(y+0.05);}
+function appearance(){
+ var theme=getSetting('ainv_theme','emerald');if(!THEMES[theme])theme='emerald';
+ var mode=getSetting('ainv_mode',theme==='black'?'dark':'light');if(mode!=='dark')mode='light';
+ var font=getSetting('ainv_font','normal');if(['small','normal','large'].indexOf(font)<0)font='normal';
+ var accent=getSetting('ainv_accent','auto');if(accent!=='auto'&&!hexRgb(accent))accent='auto';
+ var fontColor=getSetting('ainv_fontcolor','auto');if(fontColor!=='auto'&&!hexRgb(fontColor))fontColor='auto';
+ var bg=getSetting('ainv_bgcolor','auto');if(bg!=='auto'&&!hexRgb(bg))bg='auto';
+ var pattern=getSetting('ainv_pattern','on')!=='off';
+ var t=THEMES[theme];
+ return{theme:theme,mode:mode,font:font,accent:accent==='auto'?t.accent:accent,accentSel:accent,
+  fontColor:fontColor,bg:bg,pattern:pattern,dark:t.dark,soft:t.soft,
+  effBg:bg!=='auto'?bg:(mode==='dark'?'#12242f':t.soft),
+  effFont:fontColor!=='auto'?fontColor:(mode==='dark'?'#e6f4f1':'#10231c')};
+}
+function applyDisplay(){
+ var a=appearance(),theme=a.theme,mode=a.mode,font=a.font;
+ document.documentElement.setAttribute('data-ainv-theme',theme);
+ document.documentElement.setAttribute('data-ainv-mode',mode);
+ document.documentElement.setAttribute('data-ainv-font',font);
+ document.documentElement.setAttribute('data-ainv-fontcolor',a.fontColor);
+ document.documentElement.setAttribute('data-ainv-accent',a.accentSel);
+ document.documentElement.setAttribute('data-ainv-pattern',a.pattern?'on':'off');
+ var st=document.getElementById('ainvThemeStyle');
+ if(!st){st=document.createElement('style');st.id='ainvThemeStyle';document.head.appendChild(st);}
+ var zoom=font==='small'?0.92:font==='large'?1.12:1;
+ var fc=a.fontColor!=='auto'?'body,.card,section.tab,section.page,.ainvChip,h1,h2,h3,h4,p,label,li,td,th{color:'+a.fontColor+'!important}input,select,textarea{color:'+a.fontColor+'!important}':'';
+ st.textContent='body{zoom:'+zoom+'}'
+  +'header{background:linear-gradient(90deg,'+a.dark+','+a.accent+')!important}'
+  +'.btn,button.btn{background:'+a.accent+'!important;color:#fff!important}'
+  +'nav button.on,.nav.on,#sidebar .nav.on{background:'+a.accent+'!important;color:#fff!important}'
+  +'a{color:'+a.accent+'}'
+  +(mode==='dark'?'body{background-color:#0b1620!important;color:#e6f4f1!important}.card,section.tab,section.page{background:#12242f!important;color:#e6f4f1!important}input,select,textarea{background:#0b1f2a!important;color:#e6f4f1!important;border-color:rgba(255,255,255,.25)!important}.muted{color:#b7c9c4!important}h1,h2,h3,h4{color:#e6f4f1!important}':'body{background-color:'+a.soft+'}')
+  +(a.bg!=='auto'?'body{background-color:'+a.bg+'!important}':'')
+  +(a.pattern?'':'body{background-image:none!important}')
+  +fc;
+ function mark(attr,val){Array.prototype.forEach.call(document.querySelectorAll('['+attr+']'),function(b){
+   var on=b.getAttribute(attr)===val;
+   b.style.outline=on?'3px solid '+a.accent:'1px solid rgba(128,128,128,.4)';b.style.fontWeight=on?'800':'400';});}
+ mark('data-ainv-theme',theme);mark('data-ainv-mode',mode);mark('data-ainv-font',font);
+ mark('data-ainv-fontcolor',a.fontColor);mark('data-ainv-accent',a.accentSel);mark('data-ainv-bgcolor',a.bg);
+ var pat=document.getElementById('ainvPattern');if(pat)pat.checked=a.pattern;
+ var pv=document.getElementById('ainvPreview');
+ if(pv){pv.style.background=a.effBg;pv.style.color=a.effFont;pv.style.border='2px solid '+a.accent;
+  var pb=document.getElementById('ainvPreviewBtn');if(pb){pb.style.background=a.accent;pb.style.color='#fff';}}
+ var warn=document.getElementById('ainvContrastWarn');
+ if(warn){var r=contrastRatio(a.effFont,a.effBg);
+  warn.textContent=r<3?'Warning: ye font/background rang parhna mushkil hoga (contrast '+r.toFixed(1)+'). Font color ya background badal lein.':'';
+  warn.style.display=r<3?'block':'none';}
+}
+function setDisplay(key,val){try{localStorage.setItem(key,val);}catch(e){}applyDisplay();}
 function buildUI(){
  if($('ainvAssistant'))return;
  var style=document.createElement('style');
- style.textContent='@keyframes ainvPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}70%{box-shadow:0 0 0 14px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}#ainvMic.listening{background:rgba(185,28,28,.85)!important;color:#fff!important;animation:ainvPulse 1.2s infinite}.ainvChip{border:1px solid rgba(45,212,191,.5);background:rgba(14,116,144,.25);color:#e0f2fe;border-radius:999px;padding:8px 13px;margin:4px;cursor:pointer;font-size:14px}.brandLogo{cursor:pointer}.brandLogo:active{transform:scale(.94)}';
+ style.textContent='@keyframes ainvPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}70%{box-shadow:0 0 0 14px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}#ainvMic.listening{background:rgba(185,28,28,.85)!important;color:#fff!important;animation:ainvPulse 1.2s infinite}.ainvChip{border:1px solid rgba(14,116,144,.55);background:rgba(14,116,144,.14);color:#0b3b2e;font-weight:600;border-radius:999px;padding:8px 13px;margin:4px;cursor:pointer;font-size:14px}.brandLogo{cursor:pointer}.brandLogo:active{transform:scale(.94)}';
  document.head.appendChild(style);
  var section=document.createElement('section');
  section.id=isAndroid?'page-assistant':'assistantTab';
@@ -726,6 +1029,7 @@ function buildUI(){
  section.innerHTML='<div id="ainvAssistant" style="display:flex;flex-direction:column;height:'+(isAndroid?'calc(100vh - 150px);min-height:420px':'100%')+';padding:6px 10px;box-sizing:border-box">'
   +'<div id="ainvHead" style="display:flex;align-items:center;gap:10px;padding:6px 4px 10px;cursor:'+(isAndroid?'default':'move')+'"><b style="font-size:21px">AinV Ai</b><span id="ainvOnlineStatus" style="font-size:13px"></span><span style="flex:1"></span>'+(isAndroid?'':'<button type="button" id="ainvMin" aria-label="Minimize" title="Minimize" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:18px;line-height:1">&#8722;</button><button type="button" id="ainvClose" aria-label="Close" title="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:16px;line-height:1">&#10005;</button>')+'</div>'
   +'<div id="ainvLog" style="flex:1;overflow-y:auto;padding:4px 2px"></div>'
+  +'<div id="ainvTyping" aria-label="Typing" style="display:none;align-items:center;gap:5px;padding:8px 6px 2px"><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.45"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.7"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4"></span></div>'
   +'<div id="ainvVoiceStatus" style="display:none;font-size:13px;color:#5eead4;padding:6px 4px 0"></div>'
   +'<div style="display:flex;gap:8px;align-items:center;padding-top:10px">'
   +'<input id="ainvInput" placeholder="Message" autocomplete="off" style="flex:1;min-width:0;padding:14px 16px;border-radius:999px;font-size:16px">'
@@ -733,14 +1037,53 @@ function buildUI(){
   +'<button type="button" id="ainvSend" aria-label="Send" title="Send" style="width:50px;height:50px;border-radius:50%;font-size:20px;flex:none">&#10148;</button></div>'
   +'</div>';
  var settings=document.createElement('section');
- settings.id=isAndroid?'page-aisettings':'aisettingsTab';
+ settings.id=isAndroid?'page-settings':'settingsTab';
  settings.className=isAndroid?'page':'tab';
  if(!isAndroid)settings.style.display='none';
- settings.innerHTML='<div class="card" style="padding:16px"><h2 style="margin:4px 0">Ai Settings</h2>'
+ settings.innerHTML='<div class="card" style="padding:16px"><h2 style="margin:4px 0">Settings</h2>'
   +'<h3>Language</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
   +'<button type="button" class="ainvChip" data-ainv-lang="en">English</button>'
   +'<button type="button" class="ainvChip" data-ainv-lang="roman">Roman Urdu</button>'
   +'<button type="button" class="ainvChip" data-ainv-lang="ur">اردو</button></div>'
+  +'<h3>Appearance</h3><h4 style="margin:10px 0 2px">Color / Theme</h4><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
+  +'<button type="button" class="ainvChip" data-ainv-theme="emerald"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7a55;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Emerald</button>'
+  +'<button type="button" class="ainvChip" data-ainv-theme="navy"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#1677ff;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Navy</button>'
+  +'<button type="button" class="ainvChip" data-ainv-theme="teal"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7490;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Teal</button>'
+  +'<button type="button" class="ainvChip" data-ainv-theme="purple"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#7c3aed;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Purple</button>'
+  +'<button type="button" class="ainvChip" data-ainv-theme="black"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#000000;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Dark Black</button>'
+  +'<button type="button" class="ainvChip" data-ainv-theme="light"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#ffffff;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Light</button>'
+  +'</div><h4 style="margin:10px 0 2px">Font color</h4><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="auto">Auto</button>'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="#ffffff"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#ffffff;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> White</button>'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="#000000"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#000000;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Black</button>'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="#d4a017"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#d4a017;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Gold</button>'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="#16a34a"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#16a34a;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Green</button>'
+  +'<button type="button" class="ainvChip" data-ainv-fontcolor="#2563eb"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#2563eb;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Blue</button>'
+  +'<label style="display:flex;gap:6px;align-items:center">Custom <input type="color" id="ainvFontColorCustom" value="#0e7a55" style="width:44px;height:36px;padding:2px;border-radius:10px"></label></div>'
+  +'<h4 style="margin:10px 0 2px">Accent color</h4><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+  +'<button type="button" class="ainvChip" data-ainv-accent="auto">Auto</button>'
+  +'<button type="button" class="ainvChip" data-ainv-accent="#0e7a55"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7a55;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Green</button>'
+  +'<button type="button" class="ainvChip" data-ainv-accent="#1677ff"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#1677ff;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Blue</button>'
+  +'<button type="button" class="ainvChip" data-ainv-accent="#d4a017"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#d4a017;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Gold</button>'
+  +'<button type="button" class="ainvChip" data-ainv-accent="#dc2626"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#dc2626;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Red</button>'
+  +'<button type="button" class="ainvChip" data-ainv-accent="#7c3aed"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#7c3aed;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Purple</button>'
+  +'<label style="display:flex;gap:6px;align-items:center">Custom <input type="color" id="ainvAccentCustom" value="#0e7a55" style="width:44px;height:36px;padding:2px;border-radius:10px"></label></div>'
+  +'<h4 style="margin:10px 0 2px">Background</h4><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+  +'<button type="button" class="ainvChip" data-ainv-bgcolor="auto">Auto</button>'
+  +'<label style="display:flex;gap:6px;align-items:center">Custom <input type="color" id="ainvBgCustom" value="#e7f0ea" style="width:44px;height:36px;padding:2px;border-radius:10px"></label>'
+  +'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ainvPattern" checked> Background pattern</label></div>'
+  +'<h4 style="margin:10px 0 2px">Display</h4><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><span>Font size</span>'
+  +'<button type="button" class="ainvChip" data-ainv-font="small">Small</button>'
+  +'<button type="button" class="ainvChip" data-ainv-font="normal">Normal</button>'
+  +'<button type="button" class="ainvChip" data-ainv-font="large">Large</button>'
+  +'<span style="margin-left:10px"></span>'
+  +'<button type="button" class="ainvChip" data-ainv-mode="light">Light</button>'
+  +'<button type="button" class="ainvChip" data-ainv-mode="dark">Dark</button>'
+  +'</div>'
+  +'<div id="ainvPreview" style="border-radius:14px;padding:14px;margin:10px 0"><b>Preview</b><div>AinView — IP Scanner, Saved Devices, Site Vault</div><button type="button" id="ainvPreviewBtn" class="btn" style="margin-top:8px">Scan</button></div>'
+  +'<p id="ainvContrastWarn" style="display:none;color:#b45309;font-weight:700;margin:6px 0"></p>'
+  +'<div style="margin:8px 0"><button type="button" id="ainvAppearanceReset" class="ainvChip">Reset appearance</button></div>'
+  +'<h3>AinV Ai</h3>'
   +'<h3>Online AI (Gemini API key)</h3>'
   +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
   +'<p style="opacity:.75;margin:4px 0">Free key: aistudio.google.com/apikey par Google account se Create API key. Key sirf is device par save hoti hai, chat ya GitHub mein nahi jati.</p>'
@@ -749,6 +1092,11 @@ function buildUI(){
   +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
   +'<button type="button" id="ainvKeySave" class="btn">Key save karo</button>'
   +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div>'
+  +'<h3 style="margin-top:18px">Voice</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+  +'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ainvVoiceOn" checked> Voice replies</label>'
+  +'<select id="ainvVoiceName" style="padding:12px;border-radius:12px"><option value="Aoede">Aoede (smooth Urdu)</option><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option></select></div>'
+  +'<p style="opacity:.75;margin:4px 0">Voice note ka jawab hamesha voice mein aayega. Online ho to smooth Gemini Urdu voice, warna phone ki Urdu voice.</p>'
+  +'<h3 style="margin-top:18px">Update</h3><div style="margin:8px 0"><button type="button" id="ainvCheckUpdate" class="btn">Check Update</button></div>'
   +'<h3 style="margin-top:18px">Sikhaye hue jawab</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
  var main=document.querySelector('main')||document.body;
  main.appendChild(section);main.appendChild(settings);
@@ -759,8 +1107,8 @@ function buildUI(){
      var b=document.createElement('button');b.className='nav';b.setAttribute('data-page','assistant');
      b.innerHTML='&#129302; AinV Ai';b.onclick=function(){openPage('assistant');};
      side.appendChild(b);
-     var sb=document.createElement('button');sb.className='nav';sb.setAttribute('data-page','aisettings');
-     sb.innerHTML='&#9881; Ai Settings';sb.onclick=function(){openPage('aisettings');};
+     var sb=document.createElement('button');sb.className='nav';sb.setAttribute('data-page','settings');
+     sb.innerHTML='&#9881; Settings';sb.onclick=function(){openPage('settings');};
      side.appendChild(sb);
    }
  }else{
@@ -769,8 +1117,8 @@ function buildUI(){
      var nb=document.createElement('button');nb.setAttribute('data-tab','assistantTab');
      nb.textContent='AinV Ai';nb.onclick=function(){openPage('assistant');};
      nav.appendChild(nb);
-     var snb=document.createElement('button');snb.setAttribute('data-tab','aisettingsTab');
-     snb.textContent='Ai Settings';snb.onclick=function(){openPage('aisettings');};
+     var snb=document.createElement('button');snb.setAttribute('data-tab','settingsTab');
+     snb.textContent='Settings';snb.onclick=function(){openPage('settings');};
      nav.appendChild(snb);
    }
  }
@@ -903,6 +1251,35 @@ function buildUI(){
  Array.prototype.forEach.call(document.querySelectorAll('[data-ainv-lang]'),function(b){
    b.onclick=function(){setLang(b.getAttribute('data-ainv-lang'));};
  });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ainv-theme]'),function(b){
+   b.onclick=function(){setDisplay('ainv_theme',b.getAttribute('data-ainv-theme'));};
+ });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ainv-mode]'),function(b){
+   b.onclick=function(){setDisplay('ainv_mode',b.getAttribute('data-ainv-mode'));};
+ });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ainv-font]'),function(b){
+   b.onclick=function(){setDisplay('ainv_font',b.getAttribute('data-ainv-font'));};
+ });
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ainv-theme]'),function(b){
+   var oldClick=b.onclick;b.onclick=function(){var v=b.getAttribute('data-ainv-theme');
+     if(v==='black')setDisplay('ainv_mode','dark');if(v==='light')setDisplay('ainv_mode','light');
+     setDisplay('ainv_theme',v);};
+ });
+ [['data-ainv-fontcolor','ainv_fontcolor'],['data-ainv-accent','ainv_accent'],['data-ainv-bgcolor','ainv_bgcolor']].forEach(function(pair){
+   Array.prototype.forEach.call(document.querySelectorAll('['+pair[0]+']'),function(b){
+     b.onclick=function(){setDisplay(pair[1],b.getAttribute(pair[0]));};
+   });
+ });
+ [['ainvFontColorCustom','ainv_fontcolor'],['ainvAccentCustom','ainv_accent'],['ainvBgCustom','ainv_bgcolor']].forEach(function(pair){
+   var el=$(pair[0]);if(el)el.oninput=function(){setDisplay(pair[1],el.value);};
+ });
+ var pat=$('ainvPattern');if(pat)pat.onchange=function(){setDisplay('ainv_pattern',pat.checked?'on':'off');};
+ var rst=$('ainvAppearanceReset');
+ if(rst)rst.onclick=function(){['ainv_theme','ainv_mode','ainv_font','ainv_fontcolor','ainv_accent','ainv_bgcolor','ainv_pattern'].forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});applyDisplay();};
+
+ var upd=$('ainvCheckUpdate');
+ if(upd)upd.onclick=function(){if(typeof window.checkUpdate==='function'){openPage('update');window.checkUpdate();}else openPage('update');};
+ applyDisplay();
  keyStatus();renderLearned();applyLang(document.body);
  if(window.MutationObserver&&!window._ainvLangObs){
    var pending=false;
@@ -912,6 +1289,9 @@ function buildUI(){
    });
    window._ainvLangObs.observe(document.body,{childList:true,subtree:true});
  }
+ var von=$('ainvVoiceOn'),vnm=$('ainvVoiceName');
+ if(von){von.checked=voiceOn();von.onchange=function(){try{localStorage.setItem('ainv_voice_on',von.checked?'1':'0');}catch(e){}};}
+ if(vnm){vnm.value=voiceName();vnm.onchange=function(){try{localStorage.setItem('ainv_voice_name',vnm.value);}catch(e){}};}
  say('I am <b>AinV Ai</b>. Type or speak, I will get it done.');
 }
 function wireLogoMenu(){
@@ -931,5 +1311,5 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,getLang:function(){return LANG;},translateText:translateText}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();
