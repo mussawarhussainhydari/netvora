@@ -302,3 +302,5 @@ window.scanDone=function(){state.scanning=false;msg(state.devices.length+' devic
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){migrateSavedDevices();init();},50);});
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
+
+/* AinView v1.5.12.26 Brand/Model/Serial/MAC scan table */
