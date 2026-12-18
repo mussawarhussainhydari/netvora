@@ -521,7 +521,7 @@ for(var b in OUI){for(var i=0;i<OUI[b].length;i++){if(mac.indexOf(OUI[b][i])===0
 return 'Other';
 }
 function categoryOf(d){
-var t=(s(d.model)+' '+s(d.hostname)+' '+s(d.title)+' '+s(d.scopes)+' '+s(d.deviceType)+' '+s(d.type)).toLowerCase().replace(/camera\/nvr( \(possible\))?/g,'');
+var t=(s(d.model)+' '+s(d.hostname)+' '+s(d.title)+' '+s(d.scopes)+' '+s(d.deviceType)+' '+s(d.type)).toLowerCase().replace(/camera\\/nvr( \\(possible\\))?/g,'');
 var ports=portsOf(d);
 if(/nvr|network video recorder|ds-7[6-9]|ds-8[6-9]|ds-9[0-9]/.test(t))return 'NVR';
 if(/dvr|xvr|digital video recorder|ds-7[0-3]/.test(t))return 'DVR/XVR';
@@ -539,7 +539,7 @@ if(!d||typeof d!=='object')return null;
 var ip=s(d.ip||d.ipv4||d.address||d.host);if(!ip)return null;
 var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif),firmware:s(d.firmware),deviceType:s(d.deviceType||d.device_type)};
 o.model=modelFromSerial(o.serial,d.model||d.device_model);
-if(!o.type||/^camera\/nvr( \(possible\))?$/i.test(o.type))o.type=categoryOf(o);
+if(!o.type||/^camera\\/nvr( \\(possible\\))?$/i.test(o.type))o.type=categoryOf(o);
 o.brand=brandOf(o);return o;
 }
 function keyOf(d){return [s(d.ip),s(d.mac).toLowerCase(),s(d.serial).toUpperCase()];}
@@ -556,7 +556,7 @@ if(!hit){out.push(d);hit=d;}else{
 if(d.type&&!/unknown|web device/i.test(d.type))hit.type=d.type;
 d.ports.forEach(function(p){if(hit.ports.indexOf(p)<0)hit.ports.push(p);});
 if(d.mac)hit.mac=d.mac;if(hit.source.indexOf(d.source)<0)hit.source+='+'+d.source;
-hit.model=modelFromSerial(hit.serial,hit.model);if(!hit.type||/unknown|web device|^camera\/nvr/i.test(hit.type))hit.type=categoryOf(hit);hit.brand=brandOf(hit);
+hit.model=modelFromSerial(hit.serial,hit.model);if(!hit.type||/unknown|web device|^camera\\/nvr/i.test(hit.type))hit.type=categoryOf(hit);hit.brand=brandOf(hit);
 }
 keyOf(hit).forEach(function(k){if(k)seen[k]=hit;});
 });});
