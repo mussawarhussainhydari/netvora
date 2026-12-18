@@ -75,5 +75,5 @@ jobs:
         run: |
           V=${{ steps.ver.outputs.version }}
           cp android/app/build/outputs/apk/release/app-release.apk AinView.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinView v$V" --notes "AinView v1.5.12.10: Home duplicate grid removed, Saved Devices unified, Site Vault search fixed, Share controls removed. Permanent signing."
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinView v$V" --notes "AinView v$V. Permanent signing, install-over, data preserved."
           gh release upload "v$V" AinView.apk --clobber

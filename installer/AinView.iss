@@ -9,7 +9,7 @@
 #endif
 
 [Setup]
-AppId={{8F3A2C41-7B6D-4E91-9A52-NETVORAAPP01}
+AppId={{8F3A2C41-7B6D-4E91-9A52-1A2B3C4D5E01}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=Mussawar Hussain Hydari
