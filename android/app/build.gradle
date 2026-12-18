@@ -17,7 +17,7 @@ android {
     signingConfigs {
         release {
             def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-            storeFile file(keystorePath ? keystorePath : "release.keystore")
+            storeFile file(keystorePath ? keystorePath : "ainview-release.jks")
             storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
             keyAlias System.getenv("ANDROID_KEY_ALIAS")
             keyPassword System.getenv("ANDROID_KEY_PASSWORD")

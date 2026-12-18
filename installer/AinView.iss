@@ -17,7 +17,7 @@ DefaultDirName={localappdata}\Programs\AinView
 DefaultGroupName=AinView
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-OutputDir=..\dist-installer
+OutputDir=Output
 OutputBaseFilename=AinView-Setup
 SetupIconFile=..\AinView.ico
 Compression=lzma2
@@ -32,7 +32,7 @@ UninstallDisplayName=AinView
 Name: "desktopicon"; Description: "Desktop shortcut banayein"; GroupDescription: "Shortcuts:"
 
 [Files]
-Source: "..\dist\AinView.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\AinView\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}"
