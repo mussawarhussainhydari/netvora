@@ -38,7 +38,7 @@ jobs:
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py tools/make_icon.py
           python tests/test_desktop_shell.py
-          python -c "import app; assert 'AinView' in app.HTML; assert 'AinView' in app.MANIFEST['name']"
+          python -c "import app; assert 'AinView' in app.HTML; assert '<title>AinView</title>' in app.HTML; print('AinView branding OK')"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
