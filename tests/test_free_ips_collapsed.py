@@ -1,4 +1,4 @@
-"""v1.5.12.25: Free IPs collapsed by default in all three scanner copies."""
+"""v1.5.12.26: Free IPs collapsed by default in all three scanner copies."""
 import pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 for rel in ["scanner_table.js", "net_tools.py",

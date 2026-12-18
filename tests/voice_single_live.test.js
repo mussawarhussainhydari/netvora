@@ -83,7 +83,7 @@ function assert(c,m){if(!c)throw new Error(m);}
  await sleep(120);
  assert(sockets.length===1,'live socket not opened');
  const setup=JSON.parse(sockets[0].sent[0]);
- assert(setup.setup.model==='models/gemini-4-live','live model wrong: '+setup.setup.model);
+ assert(setup.setup.model==='models/gemini-live-1','live model wrong: '+setup.setup.model);
  assert(setup.setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName==='Kore','live voice not selected Kore');
  assert(d.getElementById('ainvLivePanel').style.display==='block','live panel not shown');
  assert(liveBtn.getAttribute('data-state')==='active'&&liveBtn.classList.contains('ainvLiveActive'),'live active red state missing');

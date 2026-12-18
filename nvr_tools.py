@@ -51,23 +51,27 @@ def _probe_udp(port, payload, source, devices, seen):
                     'mac': _tag(body, 'MAC'),
                     'firmware': _tag(body, 'SoftwareVersion') or _tag(body, 'FirmwareVersion'),
                     'activation': _tag(body, 'Activated') or _tag(body, 'Activation'),
+                    'brand': 'Hikvision', 'manufacturer': 'Hikvision',
+                    'deviceType': _tag(body, 'DeviceDescription') or _tag(body, 'DeviceType'),
+                    'hostname': _tag(body, 'DeviceName') or _tag(body, 'Name'),
+                    'scopes': '', 'title': '',
                 }
             else:
                 x = _tag(body, 'XAddrs')
                 m = re.search(r'http://([^/: ]+)', x)
                 ip = m.group(1) if m else addr[0]
                 model = ''
-            manufacturer = ''
-            dev_name = ''
-            scopes = _tag(body, 'Scopes')
-            for sc in scopes.split():
-                if '/hardware/' in sc and not model:
-                    model = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
-                elif '/manufacturer/' in sc and not manufacturer:
-                    manufacturer = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
-                elif '/name/' in sc and not dev_name:
-                    dev_name = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
-            d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes}
+                manufacturer = ''
+                dev_name = ''
+                scopes = _tag(body, 'Scopes')
+                for sc in scopes.split():
+                    if '/hardware/' in sc and not model:
+                        model = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+                    elif '/manufacturer/' in sc and not manufacturer:
+                        manufacturer = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+                    elif '/name/' in sc and not dev_name:
+                        dev_name = sc.rsplit('/', 1)[-1].replace('%20', ' ').replace('_', ' ')
+                d = {'source': source, 'ip': ip, 'model': model, 'serial': '', 'mac': '', 'firmware': '', 'activation': '', 'manufacturer': manufacturer, 'brand': manufacturer, 'vendor': manufacturer, 'hostname': dev_name, 'scopes': scopes, 'deviceType': '', 'title': ''}
             key = (source, d['ip'], d['serial'], d['mac'])
             if key not in seen:
                 seen.add(key)

@@ -22,11 +22,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.25"
+VERSION = "1.5.12.26"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 287
+VERSION_CODE = 288
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -149,6 +149,52 @@ def guess_type(ports, hostname=""):
     if 80 in ports or 443 in ports: return "Web device"
     return "Unknown device"
 
+HIK_OUI = {"44:19:B6","C0:56:E3","4C:BD:8F","A4:14:37","BC:AD:28","E0:CA:3C","F8:4D:FC","54:C4:15","D4:E8:53","24:28:FD","94:E1:AC","18:68:CB","28:57:BE","44:47:CC","98:8B:0A","B4:A3:82","BC:BA:C2","C4:2F:90","FC:9F:FD","00:BC:99","04:03:12","08:3B:C1","10:12:FB","3C:1B:F8","08:54:11","08:A1:89","08:CC:81"}
+OUI_BRAND = {o: "Hikvision" for o in HIK_OUI}
+OUI_BRAND.update({"3C:EF:8C":"Dahua","A0:BD:1D":"Dahua","4C:11:BF":"Dahua","E0:50:8B":"Dahua","90:02:A9":"Dahua","B4:4C:3B":"Dahua","6C:F1:7E":"UNV","48:EA:63":"UNV","E4:24:6C":"UNV","00:17:61":"ZK","00:0E:8F":"Wisenet / Hanwha","00:16:6C":"Wisenet / Hanwha","28:18:FD":"CP Plus","5C:35:48":"CP Plus","F0:F9:5D":"CP Plus","F8:20:97":"CP Plus"})
+
+def http_probe(ip):
+    """No-credential web title/server hint for brand/model. Never sends a password."""
+    try:
+        req = urllib.request.Request("http://%s/" % ip, headers={"User-Agent": "AinView"})
+        with urllib.request.urlopen(req, timeout=1.5) as r:
+            body = r.read(65536).decode("utf-8", "ignore")
+            server = r.headers.get("Server", "") or ""
+    except Exception as e:
+        body = ""
+        server = ""
+        hdrs = getattr(e, "headers", None)
+        if hdrs:
+            try: server = hdrs.get("Server", "") or ""
+            except Exception: pass
+        try:
+            body = e.read(65536).decode("utf-8", "ignore")
+        except Exception:
+            pass
+    m = re.search(r"<title[^>]*>([^<]{1,120})</title>", body or "", re.I)
+    title = re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+    return title, server
+
+def identify_device(d):
+    mac = (d.get("mac") or "").upper().replace("-", ":")
+    ports = d.get("open_ports") or []
+    text = " ".join(str(d.get(k) or "") for k in ("hostname","model","title","banner","scopes","deviceType")).lower()
+    brand = OUI_BRAND.get(mac[:8], "")
+    if not brand:
+        if "hikvision" in text or "ds-" in text or (8000 in ports and (554 in ports or 80 in ports)): brand = "Hikvision"
+        elif "dahua" in text or 37777 in ports: brand = "Dahua"
+        elif "uniview" in text or "unv" in text: brand = "UNV"
+        elif "wisenet" in text or "hanwha" in text: brand = "Wisenet / Hanwha"
+        elif "cp plus" in text or "cpplus" in text: brand = "CP Plus"
+        elif 4370 in ports: brand = "ZK"
+    d["brand"] = brand or d.get("brand") or "Other"
+    if re.search(r"nvr|network video recorder|ds-7[6-9]|ds-8[6-9]|ds-9[0-9]", text): d["type"] = "NVR"
+    elif re.search(r"dvr|xvr|digital video recorder|ds-7[0-3]", text): d["type"] = "DVR/XVR"
+    elif re.search(r"ipcamera|ip camera|ipc[-0-9]|ds-2c|ds-2d|ds-2p|cs-|camera", text): d["type"] = "Camera (IPC)"
+    elif d.get("type") in ("Camera/NVR", "Camera/NVR (possible)", "", None):
+        d["type"] = "Unknown type (Camera/NVR?)" if (554 in ports or 8000 in ports or 37777 in ports) else guess_type(ports, d.get("hostname",""))
+    return d
+
 def scan_hosts(hosts):
     if len(hosts) > 1024:
         raise ValueError("Scan range too large. Zyada se zyada 1024 IPs rakhein.")
@@ -158,11 +204,18 @@ def scan_hosts(hosts):
         try: host = socket.gethostbyaddr(str(ip))[0]
         except Exception: host = ""
         return {"ip":str(ip),"hostname":host,"open_ports":ports,"type":guess_type(ports, host),
-                "mac":"","model":"","serial":"","status":"online"}
+                "mac":"","model":"","serial":"","status":"online","brand":"","title":"","banner":""}
     with ThreadPoolExecutor(max_workers=32) as ex:
         devices = [r for r in ex.map(check, hosts) if r]
     macs = arp_table()
     for d in devices: d["mac"] = macs.get(d["ip"],"")
+    def probe(d):
+        if 80 in (d.get("open_ports") or []):
+            title, server = http_probe(d["ip"])
+            d["title"] = title; d["banner"] = server
+        return identify_device(d)
+    with ThreadPoolExecutor(max_workers=16) as ex:
+        devices = list(ex.map(probe, devices))
     used = {d["ip"] for d in devices}
     free = [str(h) for h in hosts if str(h) not in used]
     return {"devices":devices,"free_ips":free,"used_count":len(devices),"free_count":len(free)}
@@ -677,7 +730,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.25</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.26</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -690,7 +743,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.25</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.26</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>

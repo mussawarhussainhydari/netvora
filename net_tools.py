@@ -360,23 +360,37 @@ if(p)return p[1].replace(/-+$/,'');
 return m;
 }
 function portsOf(d){var p=d.ports||d.open_ports||d.openPorts||'';if(Array.isArray(p))return p.map(Number).filter(Boolean);return s(p).split(/[^0-9]+/).map(Number).filter(Boolean);}
-var OUI={hikvision:['44:19:b6','c0:56:e3','4c:bd:8f','a4:14:37','bc:ad:28','e0:ca:3c','f8:4d:fc','54:c4:15','d4:e8:53','24:28:fd'],dahua:['3c:ef:8c','a0:bd:1d','4c:11:bf','e0:50:8b','90:02:a9','b4:4c:3b'],unv:['6c:f1:7e','48:ea:63','e4:24:6c'],zk:['00:17:61'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']};
+var OUI={hikvision:['44:19:b6','c0:56:e3','4c:bd:8f','a4:14:37','bc:ad:28','e0:ca:3c','f8:4d:fc','54:c4:15','d4:e8:53','24:28:fd','94:e1:ac','18:68:cb','28:57:be','44:47:cc','98:8b:0a','b4:a3:82','bc:ba:c2','c4:2f:90','fc:9f:fd','00:bc:99','04:03:12','08:3b:c1','10:12:fb','3c:1b:f8','08:54:11','08:a1:89','08:cc:81'],dahua:['3c:ef:8c','a0:bd:1d','4c:11:bf','e0:50:8b','90:02:a9','b4:4c:3b'],unv:['6c:f1:7e','48:ea:63','e4:24:6c'],zk:['00:17:61'],'Wisenet / Hanwha':['00:0e:8f','00:16:6c'],'CP Plus':['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97']};
 function brandOf(d){
 var t=(s(d.brand)+' '+s(d.vendor)+' '+s(d.source)+' '+s(d.model)+' '+s(d.serial)+' '+s(d.hostname||d.name)+' '+s(d.type)+' '+s(d.manufacturer)+' '+s(d.title)+' '+s(d.httpTitle)+' '+s(d.banner)+' '+s(d.scopes)+' '+s(d.onvif)).toLowerCase();
 var mac=s(d.mac).toLowerCase().replace(/-/g,':'),ports=portsOf(d);
-if(mac.indexOf('00:0e:8f')===0||mac.indexOf('00:16:6c')===0||/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(snp|snd|snv|qnd|qnv|xnd|xnv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn|spc|srd|shr|sdn|scd|scb|sco|scv|snb|snz|xnb|xnz|qnb|pnb|tnb)-?[a-z0-9]/.test(t)||(/samsung/.test(t)&&!/galaxy|phone|android|tablet/.test(t)))return 'Wisenet / Hanwha';if(['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97'].some(function(p){return mac.indexOf(p)===0;})||/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z][a-z0-9-]*/.test(t))return 'CP Plus';if(/hikvision|sadp|ds-|ids-|cs-/.test(t))return 'Hikvision';
-if(/dahua|dh-|ipc-h|nvr[0-9]|xvr[0-9]/.test(t)||ports.indexOf(37777)>=0)return 'Dahua';
+if(mac.indexOf('00:0e:8f')===0||mac.indexOf('00:16:6c')===0||/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(snp|snd|snv|qnd|qnv|xnd|xnv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn|spc|srd|shr|sdn|scd|scb|sco|scv|snb|snz|xnb|xnz|qnb|pnb|tnb)-?[a-z0-9]/.test(t)||(/samsung/.test(t)&&!/galaxy|phone|android|tablet/.test(t)))return 'Wisenet / Hanwha';if(['28:18:fd','5c:35:48','f0:f9:5d','f8:20:97'].some(function(p){return mac.indexOf(p)===0;})||/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z][a-z0-9-]*/.test(t))return 'CP Plus';if(/hikvision|sadp|ds-|ids-|cs-/.test(t)||(ports.indexOf(8000)>=0&&(ports.indexOf(554)>=0||ports.indexOf(80)>=0)))return 'Hikvision';
+if(/dahua|dh-|ipc-h|dhi-/.test(t)||ports.indexOf(37777)>=0)return 'Dahua';
 if(/uniview|unv|uvc-|ipc[0-9]{3}/.test(t))return 'UNV';
 if(/zkteco|zk|4370/.test(t)||ports.indexOf(4370)>=0)return 'ZK';
 for(var b in OUI){for(var i=0;i<OUI[b].length;i++){if(mac.indexOf(OUI[b][i])===0)return b==='unv'?'UNV':(b==='zk'?'ZK':(b.indexOf(' ')>=0?b:b.charAt(0).toUpperCase()+b.slice(1)));}}
 return 'Other';
 }
+function categoryOf(d){
+var t=(s(d.model)+' '+s(d.hostname)+' '+s(d.title)+' '+s(d.scopes)+' '+s(d.deviceType)+' '+s(d.type)).toLowerCase().replace(/camera\/nvr( \(possible\))?/g,'');
+var ports=portsOf(d);
+if(/nvr|network video recorder|ds-7[6-9]|ds-8[6-9]|ds-9[0-9]/.test(t))return 'NVR';
+if(/dvr|xvr|digital video recorder|ds-7[0-3]/.test(t))return 'DVR/XVR';
+if(/ipcamera|ip camera|ipc[-0-9]|ds-2c|ds-2d|ds-2p|cs-|camera/.test(t))return 'Camera (IPC)';
+if(/zk|attendance|access/.test(t)||ports.indexOf(4370)>=0)return 'ZK attendance/access';
+if(/router|gateway|switch/.test(t))return 'Router/Switch';
+if(/mobile|iphone|android/.test(t))return 'Mobile';
+if(/laptop|desktop|windows|macbook/.test(t))return 'Laptop/PC';
+if(ports.indexOf(554)>=0||ports.indexOf(8000)>=0||ports.indexOf(37777)>=0)return 'Unknown type (Camera/NVR?)';
+if(ports.indexOf(80)>=0||ports.indexOf(443)>=0)return 'Web device (unknown type)';
+return 'Unknown device';
+}
 function norm(d,source){
 if(!d||typeof d!=='object')return null;
 var ip=s(d.ip||d.ipv4||d.address||d.host);if(!ip)return null;
-var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif)};
+var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif),firmware:s(d.firmware),deviceType:s(d.deviceType||d.device_type)};
 o.model=modelFromSerial(o.serial,d.model||d.device_model);
-if(!o.type)o.type=/nvr|dvr|xvr/i.test(o.model+' '+o.hostname)?'NVR/DVR':(/cam|ipc|ds-2/i.test(o.model+' '+o.hostname)?'Camera':'Device');
+if(!o.type||/^camera\/nvr( \(possible\))?$/i.test(o.type))o.type=categoryOf(o);
 o.brand=brandOf(o);return o;
 }
 function keyOf(d){return [s(d.ip),s(d.mac).toLowerCase(),s(d.serial).toUpperCase()];}
@@ -389,10 +403,11 @@ var d=norm(raw,raw&&raw.source);if(!d)return;
 var keys=keyOf(d),hit=null;
 for(var i=0;i<keys.length;i++){if(keys[i]&&seen[keys[i]]){hit=seen[keys[i]];break;}}
 if(!hit){out.push(d);hit=d;}else{
-['type','hostname','model','serial','mac','status'].forEach(function(f){if(!hit[f]||/^[0-9]+$/.test(hit[f]))hit[f]=d[f]||hit[f];});
+['hostname','model','serial','mac','status','title','banner','scopes','manufacturer','firmware','deviceType'].forEach(function(f){if(!hit[f]||/^[0-9]+$/.test(hit[f]))hit[f]=d[f]||hit[f];});
+if(d.type&&!/unknown|web device/i.test(d.type))hit.type=d.type;
 d.ports.forEach(function(p){if(hit.ports.indexOf(p)<0)hit.ports.push(p);});
 if(d.mac)hit.mac=d.mac;if(hit.source.indexOf(d.source)<0)hit.source+='+'+d.source;
-hit.model=modelFromSerial(hit.serial,hit.model);hit.brand=brandOf(hit);
+hit.model=modelFromSerial(hit.serial,hit.model);if(!hit.type||/unknown|web device|^camera\/nvr/i.test(hit.type))hit.type=categoryOf(hit);hit.brand=brandOf(hit);
 }
 keyOf(hit).forEach(function(k){if(k)seen[k]=hit;});
 });});
@@ -424,9 +439,9 @@ function ipNumV2(ip){var p=String(ip||'').split('.');if(p.length!==4)return -1;r
 function scanPayloadDevices(payload){
   if(!payload)return [];
   var list=Array.isArray(payload)?payload:(payload.devices||payload.results||[]);
-  return list.map(function(d){return {ip:d.ip||d.address||'',hostname:d.hostname||d.name||'',type:d.type||'',brand:d.brand||'',model:d.model||'',serial:d.serial||'',ports:d.ports||d.open_ports||[],mac:d.mac||'',status:d.status||'Online',source:d.source||'scan',manufacturer:d.manufacturer||'',title:d.title||'',banner:d.banner||'',scopes:d.scopes||'',online:d.online!==false,note:d.note||''};}).filter(function(d){return d.ip;});
+  return list.map(function(d){return {ip:d.ip||d.address||'',hostname:d.hostname||d.name||'',type:d.type||'',brand:d.brand||'',model:d.model||'',serial:d.serial||'',ports:d.ports||d.open_ports||[],mac:d.mac||'',status:d.status||'Online',source:d.source||'scan',manufacturer:d.manufacturer||'',title:d.title||'',banner:d.banner||'',scopes:d.scopes||'',firmware:d.firmware||'',deviceType:d.deviceType||'',online:d.online!==false,note:d.note||''};}).filter(function(d){return d.ip;});
 }
-var api = {modelFromSerial:modelFromSerial,brandOf:brandOf,mergeDevices:mergeDevices,networkRange:networkRange,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices,filterDevices:filterDevices,norm:norm};
+var api = {modelFromSerial:modelFromSerial,brandOf:brandOf,categoryOf:categoryOf,mergeDevices:mergeDevices,networkRange:networkRange,seedSelfGateway:seedSelfGateway,scanPayloadDevices:scanPayloadDevices,filterDevices:filterDevices,norm:norm};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
 if(typeof document==='undefined')return;
 var BRANDS=['All','Hikvision','Dahua','UNV','ZK','Wisenet / Hanwha','CP Plus','Other'];
@@ -467,8 +482,8 @@ if(tabs)tabs.innerHTML=BRANDS.map(function(b){var label=b==='All'?'All / Total I
 var rows=filterDevices(state.devices,state.brand,state.query).slice();
 rows.sort(function(a,b){if(state.sortKey==='ip')return (ipNum(a.ip)-ipNum(b.ip))*state.sortDir;return String(a[state.sortKey]||'').localeCompare(String(b[state.sortKey]||''))*state.sortDir;});
 var saved=savedSet();
-var head=['ip:IP','type:Type','brand:Brand','hostname:Hostname','model:Model','serial:Serial','mac:MAC','ports:Ports','status:Status'].map(function(h){var p=h.split(':');return '<th data-sort="'+p[0]+'" style="text-align:left;padding:9px 8px;cursor:pointer;white-space:nowrap;color:#ffffff;font-weight:700;font-size:13px;letter-spacing:.02em">'+p[1]+(state.sortKey===p[0]?(state.sortDir>0?' ^':' v'):'')+'</th>';}).join('')+'<th style="padding:9px 8px;color:#ffffff;font-weight:700">Save</th>';
-var body=rows.map(function(d,rowIdx){var idx=state.devices.indexOf(d);return '<tr style="border-top:1px solid #d7e3ef;background:'+(rowIdx%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px;white-space:nowrap"><a href="http://'+esc(d.ip)+'" data-open-ip="'+esc(d.ip)+'" title="Browser mein kholein: http://'+esc(d.ip)+'" style="color:#0b5ed7;font-weight:700;text-decoration:underline">'+esc(d.ip)+'</a></td><td style="padding:7px 8px">'+esc(d.type)+'</td><td style="padding:7px 8px">'+esc(d.brand)+'</td><td style="padding:7px 8px">'+esc(d.hostname)+'</td><td style="padding:7px 8px">'+esc(d.model)+'</td><td style="padding:7px 8px">'+esc(d.serial)+'</td><td style="padding:7px 8px;white-space:nowrap">'+esc(d.mac)+'</td><td style="padding:7px 8px">'+esc(d.ports.join(', '))+'</td><td style="padding:7px 8px;color:#4ade80">'+esc(d.status)+'</td><td style="padding:7px 8px"><button type="button" data-save="'+idx+'" '+(saved[d.ip]?'disabled':'')+' style="padding:6px 12px;border-radius:7px;border:0;cursor:pointer;background:'+(saved[d.ip]?'#14532d':'#2563eb')+';color:#fff">'+(saved[d.ip]?'Saved':'Save')+'</button></td></tr>';}).join('');
+var head=['ip:IP','brand:Brand','model:Model','serial:Serial Number','mac:MAC Address','type:Type','hostname:Hostname','ports:Ports','status:Status'].map(function(h){var p=h.split(':');return '<th data-sort="'+p[0]+'" style="text-align:left;padding:9px 8px;cursor:pointer;white-space:nowrap;color:#ffffff;font-weight:700;font-size:13px;letter-spacing:.02em">'+p[1]+(state.sortKey===p[0]?(state.sortDir>0?' ^':' v'):'')+'</th>';}).join('')+'<th style="padding:9px 8px;color:#ffffff;font-weight:700">Save</th>';
+var body=rows.map(function(d,rowIdx){var idx=state.devices.indexOf(d);return '<tr style="border-top:1px solid #d7e3ef;background:'+(rowIdx%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px;white-space:nowrap"><a href="http://'+esc(d.ip)+'" data-open-ip="'+esc(d.ip)+'" title="Browser mein kholein: http://'+esc(d.ip)+'" style="color:#0b5ed7;font-weight:700;text-decoration:underline">'+esc(d.ip)+'</a></td><td style="padding:7px 8px">'+esc(d.brand)+'</td><td style="padding:7px 8px">'+(d.model?esc(d.model):'<span style="color:#b45309">— Model nahi mila (SADP/ONVIF try karein)</span>')+'</td><td style="padding:7px 8px">'+(d.serial?esc(d.serial):'<span style="color:#b45309">— Serial nahi mila</span>')+'</td><td style="padding:7px 8px;white-space:nowrap">'+esc(d.mac)+'</td><td style="padding:7px 8px">'+esc(d.type)+'</td><td style="padding:7px 8px">'+esc(d.hostname)+'</td><td style="padding:7px 8px">'+esc(d.ports.join(', '))+'</td><td style="padding:7px 8px;color:#4ade80">'+esc(d.status)+'</td><td style="padding:7px 8px"><button type="button" data-save="'+idx+'" '+(saved[d.ip]?'disabled':'')+' style="padding:6px 12px;border-radius:7px;border:0;cursor:pointer;background:'+(saved[d.ip]?'#14532d':'#2563eb')+';color:#fff">'+(saved[d.ip]?'Saved':'Save')+'</button></td></tr>';}).join('');
 host.innerHTML='<div style="margin:10px 0"><b>Online devices ('+rows.length+' / '+state.devices.length+')</b>'+(state.free.length?' &nbsp; '+state.free.length+' IPs free':'')+'</div><div style="overflow:auto;max-height:65vh;border:1px solid #22385c;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#12233f">'+head+'</tr></thead><tbody>'+(body||'<tr><td colspan="10" style="padding:14px">No devices'+(state.query?' match this search in '+esc(state.brand):' yet - press Scan')+'</td></tr>')+'</tbody></table></div>';
 host.querySelectorAll('[data-save]').forEach(function(btn){btn.onclick=function(){saveRow(parseInt(btn.getAttribute('data-save'),10),btn);};});
 host.querySelectorAll('[data-open-ip]').forEach(function(a){a.onclick=function(ev){ev.preventDefault();openDeviceIp(a.getAttribute('data-open-ip'));};});
@@ -478,7 +493,7 @@ updateHomeCounts();
 if(tabs)tabs.querySelectorAll('[data-brand]').forEach(function(btn){btn.onclick=function(){state.brand=btn.getAttribute('data-brand');renderTable();};});
 }
 function updateHomeCounts(){var t=$('nvHomeTotal'),sv=$('nvHomeSaved');if(t)t.textContent=state.devices.length;if(sv)sv.textContent=readSavedDevices().length;}
-function exportCsv(){var rows=[['IP','Type','Brand','Hostname','Model','Serial','MAC','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.type,d.brand,d.hostname,d.model,d.serial,d.mac,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
+function exportCsv(){var rows=[['IP','Brand','Model','Serial Number','MAC Address','Type','Hostname','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.brand,d.model,d.serial,d.mac,d.type,d.hostname,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
 function manualAdd(){var ip=prompt('Device IP likhein (maslan 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){msg('Valid IP likhein.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' list mein add ho gaya. Save button se Saved Devices mein save karein.');}
 function saveRow(idx,btn){
 var d=state.devices[idx];if(!d)return;syncGlobals();
@@ -1038,7 +1053,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.25 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.26 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -1223,16 +1238,20 @@ function phoneSpeak(text){
 }
 function stopSpeak(){stopAllAudio();}
 
-/* Live Voice: Gemini Live API (gemini-4-live, stable, koi shutdown date
-   nahi; purane gemini-3.8-live ka replacement, 2026-12-18 check kiya).
+/* Live Voice: Gemini Live API. Official docs (2026-12-18 check):
+   current model gemini-live-1 hai; gemini-4-live sirf existing
+   integrations ke liye BidiGenerateContent par available hai, is liye
+   woh fallback hai. Server messages browser/WebView mein Blob ki
+   surat mein aa sakte hain — string-only parse setupComplete ko
+   phenk deta tha aur screen 'connect kar rahi hun' par atak jati thi.
    Mic audio live stream, jawab live awaz mein, beech mein bolne par
    jawab ruk jata hai (barge-in). Kaam wali command sun kar app khud
    woh kaam sath sath kar deti hai, live connection band nahi hota.
    Site Vault password kabhi Gemini ko nahi bheja jata, kabhi bola nahi jata. */
-var LIVE_MODEL='gemini-4-live',LIVE_FALLBACK_MODEL='gemini-3.8-live';
+var LIVE_MODEL='gemini-live-1',LIVE_FALLBACK_MODEL='gemini-4-live';
 var LIVE={active:false,ws:null,stream:null,ctxIn:null,ctxOut:null,proc:null,src:null,
  sources:[],nextTime:0,setupDone:false,triedFallback:false,voice:'',lastCmd:'',lastCmdAt:0,
- inLine:null,outLine:null,inText:'',outText:'',starting:false,nativeMic:false,lastFail:'',lastFailAt:0,micResolve:null,micReject:null};
+ inLine:null,outLine:null,inText:'',outText:'',starting:false,nativeMic:false,lastFail:'',lastFailAt:0,micResolve:null,micReject:null,connectTimer:null,model:'',lastClose:''};
 function liveStatus(msg,color){
  var el=$('ainvLiveStatus');if(el){el.textContent=msg;el.style.color=color||'#5eead4';}
  var orb=$('ainvLiveOrb');
@@ -1342,8 +1361,17 @@ function liveMaybeCommand(text){
  try{handle(text,{live:true});}catch(e){}
 }
 function liveOnMessage(ev){
- var msg;try{msg=JSON.parse(typeof ev.data==='string'?ev.data:'');}catch(e){return;}
- if(msg.setupComplete){LIVE.setupDone=true;liveStatus('Live connected — sun rahi hun, bolen...');
+ var data=ev&&ev.data;
+ if(typeof data!=='string'){
+  if(data&&typeof data.text==='function'){data.text().then(function(t){liveOnMessage({data:t});}).catch(function(){});}
+  return;}
+ var msg;try{msg=JSON.parse(data);}catch(e){return;}
+ if(msg.error){var em=(msg.error&&msg.error.message)||JSON.stringify(msg.error);
+  liveFail('Live server error ('+LIVE.model+'): '+em);return;}
+ if(msg.goAway){liveFail('Live server ne session band karne ko kaha hai (goAway). Dobara Live button dabayen.');return;}
+ if(msg.setupComplete){LIVE.setupDone=true;
+  if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
+  liveStatus('Live connected ('+LIVE.model+') — sun rahi hun, bolen...');
   liveLine('AinV Ai','Live connect ho gaya hai. Bolen, main sun rahi hun aur kaam bhi sath sath kar dungi.');return;}
  var sc=msg.serverContent;if(!sc)return;
  if(sc.interrupted){liveFlushPlayback();liveStatus('Sun rahi hun, bolen...');}
@@ -1367,9 +1395,22 @@ function liveOnMessage(ev){
   if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');}
 }
 function liveConnect(model){
+ LIVE.model=model;LIVE.lastClose='';
+ liveStatus('Live connect kar rahi hun... ('+model+')','#facc15');
  var url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(geminiKey());
- var ws=new WebSocket(url);LIVE.ws=ws;LIVE.setupDone=false;
+ var ws;try{ws=new WebSocket(url);}catch(e){liveFail('Live connection shuru nahi ho saka ('+model+'): '+(e&&e.message||e));return;}
+ LIVE.ws=ws;LIVE.setupDone=false;
+ if(LIVE.connectTimer)clearTimeout(LIVE.connectTimer);
+ LIVE.connectTimer=setTimeout(function(){
+  if(!LIVE.active||LIVE.setupDone||LIVE.ws!==ws)return;
+  try{ws.onclose=null;ws.close();}catch(e){}
+  if(!LIVE.triedFallback){LIVE.triedFallback=true;
+   liveStatus('Pehla model jawab nahi de raha, dusre model se connect kar rahi hun...','#facc15');
+   liveConnect(LIVE_FALLBACK_MODEL);return;}
+  liveFail('Live connect nahi hua: 10 second mein server se setupComplete jawab nahi aaya ('+model+'). Internet aur Gemini API key check karein; key par Live API access/quota bhi check karein. Ye message Sana ko bhej dein agar masla rahe.');
+ },10000);
  ws.onopen=function(){
+  liveStatus('Server se jud gayi, Live setup bhej rahi hun... ('+model+')','#facc15');
   ws.send(JSON.stringify({setup:{model:'models/'+model,
    generationConfig:{responseModalities:['AUDIO'],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
@@ -1377,12 +1418,18 @@ function liveConnect(model){
    inputAudioTranscription:{},outputAudioTranscription:{}}}));
  };
  ws.onmessage=liveOnMessage;
- ws.onerror=function(){};
- ws.onclose=function(){
-  if(!LIVE.active)return;
+ ws.onerror=function(){LIVE.lastClose='websocket error';};
+ ws.onclose=function(ev){
+  if(LIVE.ws!==ws||!LIVE.active)return;
+  if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
+  var reason=(ev&&ev.reason)?String(ev.reason):'';
+  var code=(ev&&ev.code)?ev.code:'';
+  var detail='code '+code+(reason?': '+reason:'')+(LIVE.lastClose?' ('+LIVE.lastClose+')':'');
   if(!LIVE.setupDone&&!LIVE.triedFallback){LIVE.triedFallback=true;
-   liveStatus('Dobara connect kar rahi hun...','#facc15');liveConnect(LIVE_FALLBACK_MODEL);return;}
-  liveFail('Live Voice connect nahi ho saka. Internet, Gemini API key aur Live API access check karein. Koi nakli live mode nahi chalaya gaya.');
+   liveStatus('Pehla model band ho gaya ('+detail+'), dusre model se connect kar rahi hun...','#facc15');
+   liveConnect(LIVE_FALLBACK_MODEL);return;}
+  if(LIVE.setupDone)liveFail('Live connection band ho gaya ('+model+', '+detail+'). Dobara Live button dabayen.');
+  else liveFail('Live connect nahi hua ('+model+', '+detail+'). Asal server wajah yehi hai: API key, Live API access/quota aur internet check karein. Koi nakli live mode nahi chalaya gaya.');
  };
 }
 function liveStartMic(){
@@ -1433,7 +1480,7 @@ function startLive(){
  if(typeof WebSocket==='undefined'||(!liveNativeMicAvailable()&&(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia))){
   liveFail('Is device par Live Voice ke liye mic/stream available nahi hai. Voice note wala option istemal karein.');return;}
  LIVE.voice=voiceName();LIVE.active=true;updateLiveBtn();
- liveStatus('Live connect kar rahi hun...','#facc15');
+ liveStatus('Step 1/3: Mic check kar rahi hun...','#facc15');
  liveStartMic().then(function(){
    LIVE.starting=false;var b=$('ainvLiveBtn');if(b)b.disabled=false;
    if(LIVE.active)liveConnect(LIVE_MODEL);})
@@ -1441,6 +1488,7 @@ function startLive(){
 }
 function stopLive(silent){
  var was=LIVE.active;LIVE.active=false;LIVE.setupDone=false;LIVE.starting=false;
+ if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
  LIVE.micResolve=null;LIVE.micReject=null;
  var lb=$('ainvLiveBtn');if(lb)lb.disabled=false;
  if(LIVE.nativeMic){try{Android.stopLiveMic();}catch(e){}LIVE.nativeMic=false;}

@@ -24,7 +24,7 @@ for src in (a, nt, j):
     assert src.index('id="ainvLiveBtn"') < src.index('id="ainvInput"')  # left of message box
     assert "&#9679; Live Voice</button>" not in src  # big top bar removed
     assert "if(LIVE.active)stopLive(false);else startLive();" in src  # icon toggles live
-    assert "gemini-4-live" in src and "BidiGenerateContent" in src
+    assert "gemini-live-1" in src and "gemini-4-live" in src and "BidiGenerateContent" in src
     assert "inputAudioTranscription" in src and "outputAudioTranscription" in src
     assert "interrupted" in src and "liveFlushPlayback" in src  # barge-in
     assert "voiceName:LIVE.voice" in src  # selected voice only in Live
@@ -33,7 +33,7 @@ assert "onPermissionRequest" in m and "RESOURCE_AUDIO_CAPTURE" in m
 assert "pendingSpeakText = null; pendingSpeakLang = null" in m  # stop drops queued TTS
 print("voice single playback + live static ok")
 
-# v1.5.12.25 Live mic fix: native Android mic + honest errors + dedupe
+# v1.5.12.26 Live mic fix: native Android mic + honest errors + dedupe
 man = (R/"android/app/src/main/AndroidManifest.xml").read_text()
 assert "MODIFY_AUDIO_SETTINGS" in man  # WebView capture ke liye lazmi, missing tha
 for src in (a, nt, j):

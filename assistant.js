@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.25 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.26 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -183,16 +183,20 @@ function phoneSpeak(text){
 }
 function stopSpeak(){stopAllAudio();}
 
-/* Live Voice: Gemini Live API (gemini-4-live, stable, koi shutdown date
-   nahi; purane gemini-3.8-live ka replacement, 2026-12-18 check kiya).
+/* Live Voice: Gemini Live API. Official docs (2026-12-18 check):
+   current model gemini-live-1 hai; gemini-4-live sirf existing
+   integrations ke liye BidiGenerateContent par available hai, is liye
+   woh fallback hai. Server messages browser/WebView mein Blob ki
+   surat mein aa sakte hain — string-only parse setupComplete ko
+   phenk deta tha aur screen 'connect kar rahi hun' par atak jati thi.
    Mic audio live stream, jawab live awaz mein, beech mein bolne par
    jawab ruk jata hai (barge-in). Kaam wali command sun kar app khud
    woh kaam sath sath kar deti hai, live connection band nahi hota.
    Site Vault password kabhi Gemini ko nahi bheja jata, kabhi bola nahi jata. */
-var LIVE_MODEL='gemini-4-live',LIVE_FALLBACK_MODEL='gemini-3.8-live';
+var LIVE_MODEL='gemini-live-1',LIVE_FALLBACK_MODEL='gemini-4-live';
 var LIVE={active:false,ws:null,stream:null,ctxIn:null,ctxOut:null,proc:null,src:null,
  sources:[],nextTime:0,setupDone:false,triedFallback:false,voice:'',lastCmd:'',lastCmdAt:0,
- inLine:null,outLine:null,inText:'',outText:'',starting:false,nativeMic:false,lastFail:'',lastFailAt:0,micResolve:null,micReject:null};
+ inLine:null,outLine:null,inText:'',outText:'',starting:false,nativeMic:false,lastFail:'',lastFailAt:0,micResolve:null,micReject:null,connectTimer:null,model:'',lastClose:''};
 function liveStatus(msg,color){
  var el=$('ainvLiveStatus');if(el){el.textContent=msg;el.style.color=color||'#5eead4';}
  var orb=$('ainvLiveOrb');
@@ -302,8 +306,17 @@ function liveMaybeCommand(text){
  try{handle(text,{live:true});}catch(e){}
 }
 function liveOnMessage(ev){
- var msg;try{msg=JSON.parse(typeof ev.data==='string'?ev.data:'');}catch(e){return;}
- if(msg.setupComplete){LIVE.setupDone=true;liveStatus('Live connected — sun rahi hun, bolen...');
+ var data=ev&&ev.data;
+ if(typeof data!=='string'){
+  if(data&&typeof data.text==='function'){data.text().then(function(t){liveOnMessage({data:t});}).catch(function(){});}
+  return;}
+ var msg;try{msg=JSON.parse(data);}catch(e){return;}
+ if(msg.error){var em=(msg.error&&msg.error.message)||JSON.stringify(msg.error);
+  liveFail('Live server error ('+LIVE.model+'): '+em);return;}
+ if(msg.goAway){liveFail('Live server ne session band karne ko kaha hai (goAway). Dobara Live button dabayen.');return;}
+ if(msg.setupComplete){LIVE.setupDone=true;
+  if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
+  liveStatus('Live connected ('+LIVE.model+') — sun rahi hun, bolen...');
   liveLine('AinV Ai','Live connect ho gaya hai. Bolen, main sun rahi hun aur kaam bhi sath sath kar dungi.');return;}
  var sc=msg.serverContent;if(!sc)return;
  if(sc.interrupted){liveFlushPlayback();liveStatus('Sun rahi hun, bolen...');}
@@ -327,9 +340,22 @@ function liveOnMessage(ev){
   if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');}
 }
 function liveConnect(model){
+ LIVE.model=model;LIVE.lastClose='';
+ liveStatus('Live connect kar rahi hun... ('+model+')','#facc15');
  var url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(geminiKey());
- var ws=new WebSocket(url);LIVE.ws=ws;LIVE.setupDone=false;
+ var ws;try{ws=new WebSocket(url);}catch(e){liveFail('Live connection shuru nahi ho saka ('+model+'): '+(e&&e.message||e));return;}
+ LIVE.ws=ws;LIVE.setupDone=false;
+ if(LIVE.connectTimer)clearTimeout(LIVE.connectTimer);
+ LIVE.connectTimer=setTimeout(function(){
+  if(!LIVE.active||LIVE.setupDone||LIVE.ws!==ws)return;
+  try{ws.onclose=null;ws.close();}catch(e){}
+  if(!LIVE.triedFallback){LIVE.triedFallback=true;
+   liveStatus('Pehla model jawab nahi de raha, dusre model se connect kar rahi hun...','#facc15');
+   liveConnect(LIVE_FALLBACK_MODEL);return;}
+  liveFail('Live connect nahi hua: 10 second mein server se setupComplete jawab nahi aaya ('+model+'). Internet aur Gemini API key check karein; key par Live API access/quota bhi check karein. Ye message Sana ko bhej dein agar masla rahe.');
+ },10000);
  ws.onopen=function(){
+  liveStatus('Server se jud gayi, Live setup bhej rahi hun... ('+model+')','#facc15');
   ws.send(JSON.stringify({setup:{model:'models/'+model,
    generationConfig:{responseModalities:['AUDIO'],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
@@ -337,12 +363,18 @@ function liveConnect(model){
    inputAudioTranscription:{},outputAudioTranscription:{}}}));
  };
  ws.onmessage=liveOnMessage;
- ws.onerror=function(){};
- ws.onclose=function(){
-  if(!LIVE.active)return;
+ ws.onerror=function(){LIVE.lastClose='websocket error';};
+ ws.onclose=function(ev){
+  if(LIVE.ws!==ws||!LIVE.active)return;
+  if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
+  var reason=(ev&&ev.reason)?String(ev.reason):'';
+  var code=(ev&&ev.code)?ev.code:'';
+  var detail='code '+code+(reason?': '+reason:'')+(LIVE.lastClose?' ('+LIVE.lastClose+')':'');
   if(!LIVE.setupDone&&!LIVE.triedFallback){LIVE.triedFallback=true;
-   liveStatus('Dobara connect kar rahi hun...','#facc15');liveConnect(LIVE_FALLBACK_MODEL);return;}
-  liveFail('Live Voice connect nahi ho saka. Internet, Gemini API key aur Live API access check karein. Koi nakli live mode nahi chalaya gaya.');
+   liveStatus('Pehla model band ho gaya ('+detail+'), dusre model se connect kar rahi hun...','#facc15');
+   liveConnect(LIVE_FALLBACK_MODEL);return;}
+  if(LIVE.setupDone)liveFail('Live connection band ho gaya ('+model+', '+detail+'). Dobara Live button dabayen.');
+  else liveFail('Live connect nahi hua ('+model+', '+detail+'). Asal server wajah yehi hai: API key, Live API access/quota aur internet check karein. Koi nakli live mode nahi chalaya gaya.');
  };
 }
 function liveStartMic(){
@@ -393,7 +425,7 @@ function startLive(){
  if(typeof WebSocket==='undefined'||(!liveNativeMicAvailable()&&(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia))){
   liveFail('Is device par Live Voice ke liye mic/stream available nahi hai. Voice note wala option istemal karein.');return;}
  LIVE.voice=voiceName();LIVE.active=true;updateLiveBtn();
- liveStatus('Live connect kar rahi hun...','#facc15');
+ liveStatus('Step 1/3: Mic check kar rahi hun...','#facc15');
  liveStartMic().then(function(){
    LIVE.starting=false;var b=$('ainvLiveBtn');if(b)b.disabled=false;
    if(LIVE.active)liveConnect(LIVE_MODEL);})
@@ -401,6 +433,7 @@ function startLive(){
 }
 function stopLive(silent){
  var was=LIVE.active;LIVE.active=false;LIVE.setupDone=false;LIVE.starting=false;
+ if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
  LIVE.micResolve=null;LIVE.micReject=null;
  var lb=$('ainvLiveBtn');if(lb)lb.disabled=false;
  if(LIVE.nativeMic){try{Android.stopLiveMic();}catch(e){}LIVE.nativeMic=false;}
