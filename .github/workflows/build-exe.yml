@@ -38,6 +38,7 @@ jobs:
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py tools/make_icon.py
           python tests/test_desktop_shell.py
+          python -c "import app; assert 'AinView' in app.HTML; assert 'AinView' in app.MANIFEST['name']"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -47,20 +48,9 @@ jobs:
       - name: Build EXE with PyInstaller
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --name AinView `
-            --icon assets/ainview.ico `
-            --add-data "site_vault.js;." `
-            --add-data "scanner_table.js;." `
-            --add-data "assets/ainview-logo.b64;assets" `
-            --add-data "assets/ainview.ico;assets" `
-            --hidden-import webview.platforms.winforms `
-            --hidden-import webview.platforms.edgechromium `
-            --hidden-import clr_loader `
-            --collect-all webview `
-            app.py
-          if (-not (Test-Path dist/AinView/AinView.exe)) { throw "AinView.exe was not built" }
-          Compress-Archive -Path dist\AinView\* -DestinationPath AinView-Windows.zip -Force
-          Copy-Item dist/AinView/AinView.exe AinView.exe -Force
+          pyinstaller --noconfirm --clean --windowed --onefile --name AinView --icon assets/ainview.ico --add-data "site_vault.js;." --add-data "scanner_table.js;." --add-data "assets/ainview-logo.b64;assets" --add-data "assets/ainview.ico;assets" --hidden-import webview.platforms.winforms --hidden-import webview.platforms.edgechromium --hidden-import clr_loader --collect-all webview app.py
+          if (-not (Test-Path dist/AinView.exe)) { throw "AinView.exe was not built" }
+          Copy-Item dist/AinView.exe AinView.exe -Force
       - name: Build installer with Inno Setup
         shell: pwsh
         run: |
@@ -72,13 +62,22 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: |
-          $p = Start-Process .\AinView-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS=!desktopicon' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "Installer exit code $($p.ExitCode)" }
+          function Invoke-Silent($file, $arguments) {
+            $process = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $process.WaitForExit(120000)) { $process.Kill($true); throw "Timed out: $file" }
+            if ($process.ExitCode -ne 0) { throw "$file exit code $($process.ExitCode)" }
+          }
+          Invoke-Silent .\AinView-Setup.exe @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS=!desktopicon,!runapp')
           $exe = Join-Path $env:LOCALAPPDATA 'Programs\AinView\AinView.exe'
           if (-not (Test-Path $exe)) { throw "Installed AinView.exe not found" }
-          $un = Join-Path $env:LOCALAPPDATA 'Programs\AinView\unins000.exe'
-          $u = Start-Process $un -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-          if ($u.ExitCode -ne 0) { throw "Uninstaller exit code $($u.ExitCode)" }
+          if (Get-Process AinView -ErrorAction SilentlyContinue) { throw "Installer unexpectedly launched AinView" }
+          $dataDir = Join-Path $env:LOCALAPPDATA 'AinView'
+          New-Item -ItemType Directory -Force $dataDir | Out-Null
+          'keep' | Set-Content (Join-Path $dataDir 'keep.txt')
+          $uninstaller = Join-Path $env:LOCALAPPDATA 'Programs\AinView\unins000.exe'
+          Invoke-Silent $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+          if (Test-Path $exe) { throw "AinView.exe remained after uninstall" }
+          if (-not (Test-Path (Join-Path $dataDir 'keep.txt'))) { throw "User data directory was touched by uninstall" }
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
@@ -86,7 +85,6 @@ jobs:
           path: |
             AinView.exe
             AinView-Setup.exe
-            AinView-Windows.zip
       - name: Publish EXE to GitHub Release
         shell: pwsh
         env:
@@ -95,5 +93,5 @@ jobs:
           $version = (Get-Content version.json | ConvertFrom-Json).version
           $tag = "v$version"
           gh release view $tag 2>$null
-          if ($LASTEXITCODE -ne 0) { gh release create $tag --title "AinView $tag" --notes "AinView $tag" }
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --title "AinView $tag" --notes "AinView $tag — download AinView-Setup.exe to install, or AinView.apk for Android." }
           gh release upload $tag AinView.exe AinView-Setup.exe --clobber
