@@ -5,7 +5,7 @@ def read(p): return (ROOT / p).read_text(errors="ignore")
 def test_reset_workflow_three_copies():
     a = read("assistant.js")
     for f in ("net_tools.py", "android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
-        assert a.strip() in read(f).replace('""" + """\n',''), f
+        assert a.strip() in read(f).replace('""" + """\n','').replace('\\\\u','\\u'), f
     for needle in ("resetCardHtml", "resetFile", "resetEmailDraft", "label ki photo",
                    "NOT the SADP/HiTools challenge XML", "mailto:",
                    "Authorized site confirm", "Key apply karne ka tareeqa"):

@@ -52,7 +52,7 @@ function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60
 function detectLang(text){
  if(typeof LANG!=='undefined'&&LANG==='en')return 'en-US';
  if(typeof LANG!=='undefined'&&(LANG==='roman'||LANG==='ur'))return 'ur-PK';
- if(/[\u0600-\u06FF]/.test(text))return 'ur-PK';
+ if(/[\\u0600-\\u06FF]/.test(text))return 'ur-PK';
  if(/\b(hai|karo|kar|ka|ki|ke|mein|nahi|batao|check|slow|laptop|camera|password|site|dhundo|dikhao|kholo|haan|theek|awaz|bolen|sunen|chahiye|kya|aur|bhi)\b/i.test(text))return 'ur-PK';
  return 'en-US';
 }
@@ -70,7 +70,7 @@ function spokenText(html){
  if(/Password:|••••|Copy Password/.test(txt)){
    return 'Password mil gaya hai. Password chat mein likha hai, Show dabaa kar dekh lein. Main password bolti nahi hun.';
  }
- return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
+ return txt.replace(/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
 }
 function voiceOn(){try{return localStorage.getItem('ainv_voice_on')!=='0';}catch(e){return true;}}
 function voiceName(){try{return localStorage.getItem('ainv_voice_name')||'Aoede';}catch(e){return 'Aoede';}}
@@ -208,7 +208,7 @@ function say(html){
  var d=document.createElement('div');
  d.style.cssText='background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);border-radius:14px;padding:11px 13px;margin:8px 48px 8px 0;line-height:1.55';
  d.innerHTML='<b style="color:#5eead4">AinV Ai</b><br>'+html
-  +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#5eead4;background:rgba(14,116,144,.35);border:1px solid rgba(45,212,191,.55);display:inline-flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16 8a5 5 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>';
+  +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#ffffff;background:#047857;border:1px solid #065f46;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff" style="display:block;flex:none" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>';
  log.appendChild(d);
  var sb=d.querySelector('[data-ainv-speak]');
  if(sb)sb.onclick=function(){speakNow(SPEAK_TEXTS[sb.getAttribute('data-ainv-speak')]);};
@@ -663,7 +663,7 @@ function resetCardHtml(prefill){
  var brands=['Hikvision','Dahua','UNV','Wisenet / Hanwha','CP Plus','Other'];
  var types=['Camera (IPC)','NVR','DVR'];
  var inp='style="width:100%;box-sizing:border-box;margin:3px 0 8px;padding:9px;border-radius:8px"';
- var h='<b>Password Reset — official process</b><br>'
+ var h='<div style="max-height:62vh;overflow-y:auto;padding-right:4px"><b>Password Reset — official process</b><br>'
   +'Details confirm karo, main request file aur email draft tayyar kar dungi. Send tum apni email se khud karoge.<br>'
   +'<label>Brand<select id="'+id+'Brand" '+inp+'>'+brands.map(function(b){return '<option'+(b===prefill.brand?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
   +'<label>Device type<select id="'+id+'Type" '+inp+'>'+types.map(function(b){return '<option'+(b===prefill.type?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
@@ -683,7 +683,7 @@ function resetCardHtml(prefill){
   +'<button type="button" id="'+id+'Apply" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">Key apply karne ka tareeqa</button>'
   +'<div id="'+id+'ApplyOut" style="margin-top:8px"></div>';
  setTimeout(function(){wireResetCard(id);},60);
- return h;
+ return h+'</div>';
 }
 function wireResetCard(id){
  function v(s){var e=$(id+s);return e?String(e.value||'').trim():'';}
