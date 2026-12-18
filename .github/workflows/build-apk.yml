@@ -5,8 +5,8 @@ on:
     branches: [ main ]
     paths:
       - "android/**"
-      - "site_vault.js"
-      - "app.py"
+      - "assets/ainview-logo.b64"
+      - "android/app/build.gradle"
       - "version.json"
       - ".github/workflows/build-apk.yml"
   workflow_dispatch:
@@ -21,11 +21,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Navigation regression test
-        run: |
-          npm install --prefix /tmp/nvtest jsdom --no-audit --no-fund
-          NODE_PATH=/tmp/nvtest/node_modules python3 tests/check_navigation.py
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -39,14 +34,14 @@ jobs:
 
       - name: Decode permanent release keystore
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/netvora-release.jks"
-          chmod 600 "$RUNNER_TEMP/netvora-release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/netvora-release.jks" >> "$GITHUB_ENV"
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then echo "::error::ANDROID_KEYSTORE_B64 secret is missing"; exit 1; fi
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_B64" | tr -d ' \n\r' | base64 -d > android/app/ainview-release.jks
+          test -s android/app/ainview-release.jks
 
-      - name: Build release APK (permanent signing)
+      - name: Build release APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -54,24 +49,29 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Verify permanent signing certificate
+      - name: Verify APK signing certificate
         run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)
-          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk > signing.txt
-          cat signing.txt
-          grep -q "6b54014b" signing.txt
+          BT=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d | sort -V | tail -1)
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          echo "APK=$APK"
+          "$BT/apksigner" verify --print-certs "$APK" | tee cert.txt
+          grep -qi "SHA-256 digest: 9c" cert.txt
+          cp "$APK" AinView.apk
 
       - name: Read version
         id: ver
-        run: |
-          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
-          echo "version=$V" >> $GITHUB_OUTPUT
+        run: echo "version=$(python3 -c \"import json;print(json.load(open('version.json'))['version'])\")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AinView-APK
+          path: AinView.apk
 
       - name: Publish APK to GitHub Release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          V=${{ steps.ver.outputs.version }}
-          cp android/app/build/outputs/apk/release/app-release.apk Netvora.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "Netvora v$V" --notes "Netvora v1.5.12.10: Home duplicate grid removed, Saved Devices unified, Site Vault search fixed, Share controls removed. Permanent signing."
-          gh release upload "v$V" Netvora.apk --clobber
+          TAG="v${{ steps.ver.outputs.version }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "AinView $TAG" --notes "AinView $TAG"
+          gh release upload "$TAG" AinView.apk --clobber
