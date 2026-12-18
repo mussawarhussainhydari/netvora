@@ -4,6 +4,13 @@ AinView (formerly Netvora) is a CCTV, networking and ZK attendance/access contro
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
 
+## v1.5.12.22
+
+- **AinV Ai voice notes**: send a voice note, AinV Ai understands it and replies with a voice note plus text. Typed messages keep text replies with a speaker button.
+- **Laptop control (desktop)**: "laptop slow hai check karo" diagnosis in chat; install/uninstall/download/delete/open only after in-chat confirmation.
+- **English default + Language setting**: English / Roman Urdu / Urdu (RTL) in Ai Settings.
+- Downloads: [Netvora.apk](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.22/Netvora.apk) - [Netvora.exe](https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.22/Netvora.exe) (file names pending workflow rename; app inside is AinView)
+
 ## v1.5.12.21
 
 - **AinV Ai online**: apni free Google Gemini API key AinV Ai settings mein dalen (aistudio.google.com/apikey, card nahi chahiye). Key sirf device par save hoti hai aur sirf Google Gemini ko jati hai. Online sawal/search ka jawab Gemini deta hai; Site Vault passwords kabhi Gemini ko nahi bheje jate.
