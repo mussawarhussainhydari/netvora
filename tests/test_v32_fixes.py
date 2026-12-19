@@ -33,11 +33,19 @@ for rel in ("nvr_compare.js", "net_tools.py",
     for needle in ("saveFileBase64", "onFileSaved", "saved to Downloads/",
                    "Clear Current Data", "Save Site Data",
                    "ainview_nvr_sites_v1", "Current data cleared", "Site Portal",
-                   "Open Site Portal", "Download Site Report Excel", "Search site",
+                   "Open Site Portal", "Download Excel", "Download PDF", "Edit Site", "Search site",
                    "Site data saved", "Opened saved site"):
         assert needle in t, (rel, needle)
     assert "download ho gayi" not in t, rel
-nvc = read("nvr_compare.js").strip()
+# Save Site Data lives on result/collect/scan, NOT in Site Portal
+_nvc = read("nvr_compare.js")
+_portal = _nvc.split('id="nvcPanel-sites"')[1].split('id="nvcPanel-clear"')[0]
+assert "Save Site Data" not in _portal and "nvcSiteName" not in _portal, "save still in portal"
+assert "nvcSaveBlock" in _nvc and "nvcSaveSiteCollect" in _nvc and "nvcSaveSiteScan" in _nvc
+for needle in ("Edit Site","Download Excel","Download PDF","Save Changes",
+               "buildSitePdf","downloadSitePdf","nvcEditLocation","data-nvc-edit-name"):
+    assert needle in _nvc, needle
+nvc = _nvc.strip()
 assert nvc in read("net_tools.py"), "nvr_compare.js not verbatim in net_tools.py"
 
 # --- English default: migration + no Roman Urdu in default UI sources ---

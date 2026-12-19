@@ -938,10 +938,6 @@ function viewTitle(){
   if(v.kind==='nvr')return v.value+' Camera';
   return v.value;
 }
-""";
-    }
-    private static String js2() {
-        return """
 function render(){
   var box=el('nvcResults'),tot=el('nvcTotals'),per=el('nvcPerNvr'),banner=el('nvcSimBanner');
   if(!box)return;
@@ -956,8 +952,10 @@ function render(){
     g.total++;if(st==='Live')g.live++;else if(st==='Offline')g.offline++;
   });
   if(banner)banner.style.display=state.simulated?'block':'none';
+  var saveBlock=el('nvcSaveBlock');
+  if(saveBlock)saveBlock.style.display=(state.entries.length||scan.length||lastSnapshot)?'block':'none';
   /* panels: only the selected option is open */
-  ['import','collect','scan','report','sites','clear','sitedetail'].forEach(function(name){
+  ['import','collect','scan','report','sites','clear','sitedetail','siteedit'].forEach(function(name){
     var p=el('nvcPanel-'+name);
     if(p)p.style.display=state.page===name?'block':'none';
   });
@@ -980,6 +978,11 @@ function render(){
       card('category','IP Changed','IP Changed',state.scanDone?t.ipChanged:'—','nvc-c-ip')+
       card('category','On Network Not in NVR','Not in NVR',state.scanDone?t.notInNvr:'—','nvc-c-net')+
       card('category','In NVR Not on Network','Not on Network',state.scanDone?t.notOnNetwork:'—','nvc-c-miss')+
+""";
+    }
+
+    private static String js2() {
+        return """
       (state.scanDone?'':'<p class="nvc-empty" style="grid-column:1/-1;margin:0">Scan not done yet — Live/Offline is from the Excel status.</p>');
   }
   if(per){
@@ -1136,7 +1139,9 @@ function saveSite(name){
   if(!state.entries.length&&!lastSnapshot){
     setStatus('No data to save yet. Import Excel or collect from an NVR first.',false);return false;}
   var all=loadSites();
-  all[name]={name:name,savedAt:new Date().toISOString(),entries:state.entries,
+  var prev=all[name]||{};
+  all[name]={name:name,location:prev.location||'',notes:prev.notes||'',
+    savedAt:new Date().toISOString(),entries:state.entries,
     manualScan:state.manualScan,scanDone:state.scanDone,simulated:state.simulated,
     importedName:state.importedName,lastSnapshot:lastSnapshot,lastDiff:lastDiff,
     snapshots:loadSnapshots()};
@@ -1187,6 +1192,138 @@ function siteSummary(rec){
     duplicate:result.totals.duplicate,sameIp:result.totals.sameIp,
     nvrCount:Object.keys(perNvr).length,result:result};
 }
+
+function siteFileBase(name){
+  return 'ainview-'+String(name).replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()+
+    '-report-'+new Date().toISOString().slice(0,10);
+}
+function downloadSiteExcel(name){
+  var rec=loadSites()[name];
+  if(!rec){setStatus('Saved site not found: '+name,false);return;}
+  var sum=siteSummary(rec);
+  var bytes=buildTotalReportXlsx(siteSnapshots(rec),rec.entries||[],sum.result,
+    {site:name,simulated:!!rec.simulated});
+  setStatus('Saving site Excel report...');
+  saveDownload(siteFileBase(name)+'.xlsx',bytes,
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .then(function(res){reportSaved(res,'Site Excel report');});
+}
+function pdfEscape(t){
+  return String(t==null?'':t).replace(/[^\\x20-\\x7E]/g,'?')
+    .replace(/\\\\/g,'\\\\\\\\').replace(/\\(/g,'\\\\(').replace(/\\)/g,'\\\\)');
+}
+function buildSitePdf(name,rec){
+  var sum=siteSummary(rec),lines=[];
+  lines.push('AinView Site Report');
+  lines.push('Site: '+name);
+  if(rec.location)lines.push('Location: '+rec.location);
+  if(rec.notes)lines.push('Notes: '+rec.notes);
+  lines.push('Saved: '+(rec.savedAt?String(rec.savedAt).slice(0,10):'-'));
+  lines.push('Cameras: Total '+sum.total+'  Live '+sum.live+'  Offline '+sum.offline);
+  lines.push('NVRs: '+sum.nvrCount+'  Duplicate: '+sum.duplicate+'  Same IP: '+sum.sameIp);
+  lines.push('');
+  lines.push('Per NVR');
+  Object.keys(sum.perNvr).sort().forEach(function(n){
+    var g=sum.perNvr[n];
+    lines.push(n+': Camera '+g.total+'  Live '+g.live+'  Offline '+g.offline);
+  });
+  lines.push('');
+  lines.push('Cameras (NVR/Ch | Status | IP | Name | Model | Serial)');
+  (rec.entries||[]).forEach(function(e){
+    lines.push([e.nvr+'/Ch '+e.channel,e.status||'',e.ip||'',e.name||'',
+      e.model||'',e.serial||''].join(' | '));
+  });
+  var perPage=44,pages=[];
+  for(var i=0;i<lines.length;i+=perPage)pages.push(lines.slice(i,i+perPage));
+  if(!pages.length)pages=[[]];
+  var objs=[],offsets=[];
+  function obj(body){objs.push(body);return objs.length;}
+  var fontId=obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  var pageIds=[];
+  pages.forEach(function(pageLines,pi){
+    var stream='BT /F1 16 Tf 40 800 Td ('+pdfEscape(pageLines[0]||'')+') Tj ET\\n';
+    stream+='BT /F1 10 Tf 40 778 Td 13 TL\\n';
+    pageLines.slice(1).forEach(function(l){
+      stream+='('+pdfEscape(l.slice(0,110))+') Tj T*\\n';
+    });
+    stream+='ET';
+    var contentId=obj('<< /Length '+stream.length+' >>\\nstream\\n'+stream+'\\nendstream');
+    pageIds.push(obj('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 595 842] '+
+      '/Resources << /Font << /F1 '+fontId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));
+  });
+  var pagesId=obj('<< /Type /Pages /Kids ['+
+    pageIds.map(function(id){return id+' 0 R';}).join(' ')+'] /Count '+pageIds.length+' >>');
+  var catalogId=obj('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
+  var out='%PDF-1.4\\n';
+  objs.forEach(function(body,i){
+    offsets.push(out.length);
+    out+=(i+1)+' 0 obj\\n'+body.replace('PAGES_ID',pagesId+' 0 R')+'\\nendobj\\n';
+  });
+  var xref=out.length;
+  out+='xref\\n0 '+(objs.length+1)+'\\n0000000000 65535 f \\n';
+  offsets.forEach(function(o){
+    out+=('0000000000'+o).slice(-10)+' 00000 n \\n';
+  });
+  out+='trailer\\n<< /Size '+(objs.length+1)+' /Root '+catalogId+' 0 R >>\\n'+
+    'startxref\\n'+xref+'\\n%%EOF';
+  return new TextEncoder().encode(out);
+}
+function downloadSitePdf(name){
+  var rec=loadSites()[name];
+  if(!rec){setStatus('Saved site not found: '+name,false);return;}
+  setStatus('Saving site PDF report...');
+  saveDownload(siteFileBase(name)+'.pdf',buildSitePdf(name,rec),'application/pdf')
+    .then(function(res){reportSaved(res,'Site PDF report');});
+}
+function editSite(name){
+  portalSite=name;state.page='siteedit';render();renderSiteEdit();window.scrollTo(0,0);
+}
+function renderSiteEdit(){
+  var box=el('nvcSiteEdit');if(!box)return;
+  var rec=loadSites()[portalSite];
+  if(!rec){box.innerHTML='<p class="nvc-empty">Site not found.</p>';return;}
+  var h='<label class="nvc-field">Site name<input id="nvcEditName" value="'+esc(portalSite)+'"></label>'+
+    '<label class="nvc-field">Location<input id="nvcEditLocation" value="'+esc(rec.location||'')+'" placeholder="e.g. Deira, Dubai"></label>'+
+    '<label class="nvc-field">Notes<input id="nvcEditNotes" value="'+esc(rec.notes||'')+'" placeholder="Notes"></label>'+
+    '<h3 class="nvc-page-title">Cameras ('+(rec.entries||[]).length+')</h3>';
+  h+=(rec.entries||[]).map(function(e,i){
+    var st=/^(live|online)$/i.test(e.status||'')?'Live':'Offline';
+    return '<div class="nvc-item"><div class="nvc-line"><span>NVR</span><b>'+
+      esc(e.nvr+' / Ch '+e.channel)+'</b></div>'+
+      '<label class="nvc-field">Camera name<input data-nvc-edit-name="'+i+'" value="'+esc(e.name||'')+'"></label>'+
+      '<label class="nvc-field">IP<input data-nvc-edit-ip="'+i+'" value="'+esc(e.ip||'')+'" inputmode="decimal"></label>'+
+      '<label class="nvc-field">Status<select data-nvc-edit-status="'+i+'">'+
+      '<option'+(st==='Live'?' selected':'')+'>Live</option>'+
+      '<option'+(st==='Offline'?' selected':'')+'>Offline</option></select></label></div>';
+  }).join('');
+  h+='<button type="button" class="nvc-btn" id="nvcSaveEdit">Save Changes</button>';
+  box.innerHTML=h;
+  el('nvcSaveEdit').onclick=saveSiteEdit;
+}
+function saveSiteEdit(){
+  var all=loadSites(),rec=all[portalSite];
+  if(!rec){setStatus('Saved site not found: '+portalSite,false);return false;}
+  var newName=s(el('nvcEditName').value);
+  if(!newName){setStatus('Enter a site name first.',false);return false;}
+  if(newName!==portalSite&&all[newName]){
+    setStatus('A site with this name already exists: '+newName,false);return false;}
+  rec.location=s(el('nvcEditLocation').value);
+  rec.notes=s(el('nvcEditNotes').value);
+  (rec.entries||[]).forEach(function(e,i){
+    var n=el('nvcSiteEdit').querySelector('[data-nvc-edit-name="'+i+'"]');
+    var ip=el('nvcSiteEdit').querySelector('[data-nvc-edit-ip="'+i+'"]');
+    var st=el('nvcSiteEdit').querySelector('[data-nvc-edit-status="'+i+'"]');
+    if(n)e.name=s(n.value);
+    if(ip)e.ip=s(ip.value);
+    if(st)e.status=st.value;
+  });
+  rec.name=newName;rec.savedAt=new Date().toISOString();
+  if(newName!==portalSite)delete all[portalSite];
+  all[newName]=rec;storeSites(all);portalSite=newName;
+  setStatus('Site updated: '+newName+'.');
+  openSiteDetail(newName);
+  return true;
+}
 function renderSites(){
   var box=el('nvcSitesList');if(!box)return;
   var q=el('nvcSiteSearch')?s(el('nvcSiteSearch').value).toLowerCase():'';
@@ -1205,12 +1342,22 @@ function renderSites(){
       '<div class="nvc-line"><span>NVRs</span>'+sum.nvrCount+
       ' &bull; Live '+sum.live+' &bull; Offline '+sum.offline+
       ' &bull; Duplicate '+sum.duplicate+'</div>'+
+      (r.location?'<div class="nvc-line"><span>Location</span>'+esc(r.location)+'</div>':'')+
       '<button type="button" class="nvc-btn" data-nvc-portal-site="'+esc(name)+'">Open Site Portal</button>'+
+      '<button type="button" class="nvc-btn nvc-btn2" data-nvc-edit-site="'+esc(name)+'">Edit Site</button>'+
+      '<button type="button" class="nvc-btn nvc-btn2" data-nvc-xlsx-site="'+esc(name)+'">Download Excel</button>'+
+      '<button type="button" class="nvc-btn nvc-btn2" data-nvc-pdf-site="'+esc(name)+'">Download PDF</button>'+
       '<button type="button" class="nvc-btn nvc-btn2" data-nvc-open-site="'+esc(name)+'">Load in Compare</button>'+
       '<button type="button" class="nvc-btn nvc-btn2" data-nvc-del-site="'+esc(name)+'">Delete</button></div>';
   }).join('');
   box.querySelectorAll('[data-nvc-portal-site]').forEach(function(b){
     b.onclick=function(){openSiteDetail(b.getAttribute('data-nvc-portal-site'));};});
+  box.querySelectorAll('[data-nvc-edit-site]').forEach(function(b){
+    b.onclick=function(){editSite(b.getAttribute('data-nvc-edit-site'));};});
+  box.querySelectorAll('[data-nvc-xlsx-site]').forEach(function(b){
+    b.onclick=function(){downloadSiteExcel(b.getAttribute('data-nvc-xlsx-site'));};});
+  box.querySelectorAll('[data-nvc-pdf-site]').forEach(function(b){
+    b.onclick=function(){downloadSitePdf(b.getAttribute('data-nvc-pdf-site'));};});
   box.querySelectorAll('[data-nvc-open-site]').forEach(function(b){
     b.onclick=function(){openSite(b.getAttribute('data-nvc-open-site'));};});
   box.querySelectorAll('[data-nvc-del-site]').forEach(function(b){
@@ -1235,7 +1382,9 @@ function renderSiteDetail(){
     row('Saved',rec.savedAt?String(rec.savedAt).slice(0,10):'—')+
     row('Cameras','Total '+sum.total+' • Live '+sum.live+' • Offline '+sum.offline)+
     row('NVRs',sum.nvrCount)+
-    row('Duplicate',sum.duplicate+' (Same IP '+sum.sameIp+')')+'</div>';
+    row('Duplicate',sum.duplicate+' (Same IP '+sum.sameIp+')')+
+    (rec.location?row('Location',rec.location):'')+
+    (rec.notes?row('Notes',rec.notes):'')+'</div>';
   h+='<div class="nvc-nvrs">'+Object.keys(sum.perNvr).sort().map(function(name){
     var g=sum.perNvr[name],snap=snapByNvr[name];
     return '<button type="button" class="nvc-nvr" data-nvc-portal-nvr="'+esc(name)+'">'+
@@ -1250,7 +1399,9 @@ function renderSiteDetail(){
        :'<span class="nvc-nvr-sub">Model / HDD: collect from NVR to add</span>')+
       '</button>';
   }).join('')+'</div>';
-  h+='<button type="button" class="nvc-btn" id="nvcPortalReport">Download Site Report Excel</button>';
+  h+='<button type="button" class="nvc-btn" id="nvcPortalEdit">Edit Site</button>'+
+    '<button type="button" class="nvc-btn" id="nvcPortalReport">Download Excel</button>'+
+    '<button type="button" class="nvc-btn nvc-btn2" id="nvcPortalPdf">Download PDF</button>';
   var entries=(rec.entries||[]).filter(function(e){return !portalNvr||e.nvr===portalNvr;});
   h+='<h3 class="nvc-page-title">'+esc(portalNvr||'All Cameras')+' ('+entries.length+')</h3>';
   h+=entries.map(function(e){
@@ -1266,17 +1417,14 @@ function renderSiteDetail(){
   box.innerHTML=h;
   box.querySelectorAll('[data-nvc-portal-nvr]').forEach(function(b){
     b.onclick=function(){openSiteDetail(portalSite,b.getAttribute('data-nvc-portal-nvr'));};});
-  el('nvcPortalReport').onclick=function(){
-    var bytes=buildTotalReportXlsx(snaps,rec.entries||[],sum.result,
-      {site:portalSite,simulated:!!rec.simulated});
-    var fname='ainview-'+portalSite.replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()+
-      '-report-'+new Date().toISOString().slice(0,10)+'.xlsx';
-    setStatus('Saving site report...');
-    saveDownload(fname,bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .then(function(res){reportSaved(res,'Site report');});
-  };
+  el('nvcPortalEdit').onclick=function(){editSite(portalSite);};
+  el('nvcPortalReport').onclick=function(){downloadSiteExcel(portalSite);};
+  el('nvcPortalPdf').onclick=function(){downloadSitePdf(portalSite);};
 }
 api.openSiteDetail=openSiteDetail;api.siteSummary=siteSummary;
+api.editSite=editSite;api.saveSiteEdit=saveSiteEdit;
+api.downloadSiteExcel=downloadSiteExcel;api.downloadSitePdf=downloadSitePdf;
+api.buildSitePdf=buildSitePdf;
 api.clearData=clearData;api.saveSite=saveSite;api.openSite=openSite;
 api.deleteSite=deleteSite;api.listSites=function(){return Object.keys(loadSites()).sort();};
 api.saveDownload=saveDownload;api.state=state;
@@ -1483,7 +1631,10 @@ function buildPage(){
    '<button type="button" class="nvc-opt" id="nvcOpt-sites">Site Portal</button>'+
    '<button type="button" class="nvc-opt" id="nvcOpt-clear">Clear Data</button></div>'+
    '<div class="nvc-cards" id="nvcTotals"></div>'+
-   '<div class="nvc-nvrs" id="nvcPerNvr"></div></div>'+
+   '<div class="nvc-nvrs" id="nvcPerNvr"></div>'+
+   '<div class="nvc-panel" id="nvcSaveBlock" style="display:none">'+
+   '<label class="nvc-field">Save this result as site<input id="nvcSiteName" placeholder="e.g. Dar Al Buteen"></label>'+
+   '<button type="button" class="nvc-btn" id="nvcSaveSite">Save Site Data</button></div></div>'+
    '<div class="nvc-panel" id="nvcPanel-import" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Import Excel</h3>'+
    '<label class="nvc-field">Excel / CSV file<input type="file" id="nvcFile" accept=".xlsx,.xlsm,.csv,.txt"></label>'+
@@ -1503,13 +1654,16 @@ function buildPage(){
    '<label class="nvc-check"><input type="checkbox" id="nvcRemember"> Save password encrypted (only on this device)</label>'+
    '<button type="button" class="nvc-btn" id="nvcCollectBtn">Collect Data from NVR</button>'+
    '<button type="button" class="nvc-btn nvc-btn2" id="nvcSimCollect">Simulated test</button>'+
+   '<button type="button" class="nvc-btn" id="nvcSaveSiteCollect">Save Site Data</button>'+
    '</div>'+
    '<div class="nvc-panel" id="nvcPanel-scan" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Scan Compare</h3>'+
    '<button type="button" class="nvc-btn" id="nvcUseScan">Use latest scan</button>'+
    '<button type="button" class="nvc-btn nvc-btn2" id="nvcSimulated">Simulated sample (test)</button>'+
    '<label class="nvc-field">Manual scan<textarea id="nvcManualScan" rows="4" placeholder="IP,Serial,MAC,Name,Model"></textarea></label>'+
-   '<button type="button" class="nvc-btn nvc-btn2" id="nvcUseManual">Use manual scan</button></div>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcUseManual">Use manual scan</button>'+
+   '<label class="nvc-field">Save this result as site<input id="nvcSiteNameScan" placeholder="e.g. Dar Al Buteen"></label>'+
+   '<button type="button" class="nvc-btn" id="nvcSaveSiteScan">Save Site Data</button></div>'+
    '<div class="nvc-panel" id="nvcPanel-report" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Total Report Excel</h3>'+
    '<button type="button" class="nvc-btn" id="nvcTotalReport">Total Report Excel (.xlsx) download</button>'+
@@ -1520,8 +1674,6 @@ function buildPage(){
    '<div class="nvc-panel" id="nvcPanel-sites" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Site Portal</h3>'+
    '<label class="nvc-field">Search site<input id="nvcSiteSearch" placeholder="Type site name"></label>'+
-   '<label class="nvc-field">Save current data as site<input id="nvcSiteName" placeholder="e.g. Dar Al Buteen"></label>'+
-   '<button type="button" class="nvc-btn" id="nvcSaveSite">Save Site Data</button>'+
    '<div id="nvcSitesList"></div></div>'+
    '<div class="nvc-panel" id="nvcPanel-clear" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Clear Data</h3>'+
@@ -1530,6 +1682,9 @@ function buildPage(){
    '<div class="nvc-panel" id="nvcPanel-sitedetail" style="display:none">'+
    '<button type="button" class="nvc-back" id="nvcPortalBack">&larr; Back to Site Portal</button>'+
    '<h3 class="nvc-page-title">Site Details</h3><div id="nvcSiteDetail"></div></div>'+
+   '<div class="nvc-panel" id="nvcPanel-siteedit" style="display:none">'+
+   '<button type="button" class="nvc-back" id="nvcEditBack">&larr; Back to Site Portal</button>'+
+   '<h3 class="nvc-page-title">Edit Site</h3><div id="nvcSiteEdit"></div></div>'+
    '<div id="nvcView-detail" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button>'+
    '<h3 class="nvc-page-title" id="nvcDetailTitle">Total Camera</h3>'+
@@ -1567,7 +1722,14 @@ function buildPage(){
   el('nvcSaveSite').onclick=function(){
     if(saveSite(el('nvcSiteName').value))el('nvcSiteName').value='';
   };
+  el('nvcSaveSiteCollect').onclick=function(){saveSite(el('nvcSite').value);};
+  el('nvcSaveSiteScan').onclick=function(){
+    if(saveSite(el('nvcSiteNameScan').value))el('nvcSiteNameScan').value='';
+  };
   el('nvcSiteSearch').oninput=renderSites;
+  el('nvcEditBack').onclick=function(){
+    state.page='sites';render();renderSites();window.scrollTo(0,0);
+  };
   el('nvcPortalBack').onclick=function(){
     state.page='sites';render();renderSites();window.scrollTo(0,0);
   };
@@ -1663,7 +1825,6 @@ function buildPage(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPage);
 else buildPage();
 })();
-
 """;
     }
 }
