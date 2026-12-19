@@ -6,6 +6,6 @@
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView.apk",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView.exe",
-  "notes": "AinView v1.5.12.29: AinV Ai proper answer pipeline (intent, exact site search, no irrelevant list), empty vault entry plain message, no Walaikum without salam, mobile scan card layout.",
+  "notes": "AinView v1.5.12.29: AinV Ai proper answer pipeline (intent, exact site search, no irrelevant list), empty vault entry plain message, no Walaikum without salam, mobile scan card layout. Laptop build included.",
   "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView-Setup.exe"
 }
