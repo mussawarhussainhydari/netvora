@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.29",
-  "version_code": 291,
-  "versionCode": 291,
+  "version": "1.5.12.30",
+  "version_code": 292,
+  "versionCode": 292,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView.exe",
-  "notes": "AinView v1.5.12.29: AinV Ai proper answer pipeline (intent, exact site search, no irrelevant list), empty vault entry plain message, no Walaikum without salam, mobile scan card layout. Laptop build included.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.29/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.30/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.30/AinView.exe",
+  "notes": "AinView v1.5.12.30: NVR Compare cards and detail pages, duplicate camera NVR list, Collect Data from NVR, Total Report Excel, Temporary Mode with PIN and data wipe. Laptop build included.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.30/AinView-Setup.exe"
 }
