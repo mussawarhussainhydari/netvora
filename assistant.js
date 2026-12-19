@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.28 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.29 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -51,6 +51,7 @@ function detectLang(text){
 }
 function cleanFinalText(txt){
  txt=String(txt||'');
+ try{if(!/salam|assalam/i.test((typeof CTX!=='undefined'&&CTX.lastUserText)||''))txt=txt.replace(/^\s*(walaikum|wa alaikum|waalaikum)[^.!\n]*[.!]?\s*/i,'');}catch(e){}
  txt=txt.replace(/<think>[\s\S]*?<\/think>/gi,' ');
  txt=txt.replace(/^\s*(thinking|thought|reasoning)\s*:[^\n]*\n?/gim,' ');
  txt=txt.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1');
@@ -359,7 +360,7 @@ function liveConnect(model){
   ws.send(JSON.stringify({setup:{model:'models/'+model,
    generationConfig:{responseModalities:['AUDIO'],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
-   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo.'}]},
+   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Walaikum Assalam SIRF tab bolo jab user ne khud salam kiya ho; baghair salam ke kabhi mat bolo. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo.'}]},
    inputAudioTranscription:{},outputAudioTranscription:{}}}));
  };
  ws.onmessage=liveOnMessage;
@@ -589,7 +590,7 @@ function offlineContext(){
 }
 function geminiCall(model,text,useSearch,ctx){
  var body={
-  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' Greeting waisa hi do jaisa user ne diya: Hi/Hello ka jawab Hi/Hello, Salam/Assalam-o-Alaikum ka jawab Walaikum Assalam; ghalat greeting kabhi mat do. Short, saaf aur practical jawab do. Pichli baat ka context samjho, sawal ka seedha jawab pehle do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. '+ctx}]},
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. '+ctx}]},
   contents:CTX.history.slice(-4).concat([{role:'user',parts:[{text:text}]}])
  };
  if(useSearch)body.tools=[{google_search:{}}];
@@ -805,12 +806,24 @@ function prefillVaultSearch(q){
    try{window.NetvoraVaultUI.renderEntries(q);}catch(e){}
  }
 }
-var VAULT_STOP={site:1,vault:1,mein:1,check:1,karke:1,karo:1,batao:1,password:1,username:1,user:1,kya:1,hai:1,ka:1,ki:1,ke:1,dhundo:1,search:1,find:1,dikhao:1,kholo:1,open:1,app:1,andar:1,nvr:1,dvr:1,camera:1,cam:1,device:1,ip:1,address:1,aur:1,bhi:1,ye:1,wo:1,is:1,us:1,wala:1,wali:1,please:1};
+var VAULT_STOP={site:1,vault:1,mein:1,men:1,main:1,check:1,karke:1,karo:1,kar:1,k:1,batao:1,btao:1,bata:1,password:1,pasword:1,passward:1,pwd:1,pass:1,username:1,user:1,uname:1,kya:1,kia:1,hai:1,hen:1,hain:1,ka:1,ki:1,ke:1,dhundo:1,dhondo:1,search:1,find:1,dikhao:1,kholo:1,open:1,app:1,andar:1,nvr:1,dvr:1,camera:1,cam:1,device:1,ip:1,address:1,aur:1,or:1,bhi:1,ye:1,wo:1,is:1,us:1,wala:1,wali:1,wale:1,please:1,mujhe:1,mere:1,mera:1,chahiye:1,do:1,de:1,dedo:1,show:1,tell:1,give:1,what:1,the:1,of:1,for:1,login:1,detail:1,details:1,info:1};
 function extractVaultQuery(t){
- return t.split(/\s+/).filter(function(w){return w&&!VAULT_STOP[w];}).join(' ').trim();
+ return t.split(/\s+/).filter(function(w){return w&&w.length>1&&!VAULT_STOP[w];}).join(' ').trim();
+}
+function cleanCred(v){
+ var s=String(v==null?'':v).trim();
+ if(!s||s==='-'||s==='—'||s==='–'||/^n\/?a$/i.test(s)||/^none$/i.test(s)||/^null$/i.test(s))return '';
+ return s;
+}
+function entryUser(e){return cleanCred(e.username||e.user||e.login||e.uname||e.userName);}
+function entryPass(e){
+ var p=cleanCred(e.password||e.pass||e.pwd||e.passwd);
+ if(p)return p;
+ if(Array.isArray(e.passwords))return e.passwords.map(cleanCred).filter(Boolean).join(' / ');
+ return '';
 }
 function entryHay(e){
- return [e.site,e.location,e.deviceType,e.deviceName,e.username,e.ip,e.notes].filter(Boolean).join(' ').toLowerCase();
+ return [e.site,e.location,e.deviceType,e.deviceName,entryUser(e),e.ip,e.notes].filter(Boolean).join(' ').toLowerCase();
 }
 function vaultMatches(q,t){
  var st=vaultState();if(!st||!st.pin)return null;
@@ -818,32 +831,41 @@ function vaultMatches(q,t){
  var dev=/\bnvr\b/.test(t)?'nvr':/\bdvr\b/.test(t)?'dvr':/\b(camera|cam)\b/.test(t)?'camera':'';
  var scored=[];
  (st.entries||[]).forEach(function(e){
-   var hay=entryHay(e),site=String(e.site||'').toLowerCase(),score=0;
-   if(q&&site.indexOf(q)>=0)score+=10;
-   tokens.forEach(function(tok){if(hay.indexOf(tok)>=0)score+=3;else if(tok.length>3&&hay.indexOf(tok.slice(0,tok.length-1))>=0)score+=1;});
-   if(tokens.length&&score===0)return;
+   var hay=entryHay(e),site=String(e.site||'').toLowerCase(),score=0,hit=0;
+   if(q&&site===q)score+=100;
+   else if(q&&site.indexOf(q)>=0)score+=50;
+   tokens.forEach(function(tok){
+     if(site.split(/[^a-z0-9]+/).indexOf(tok)>=0){score+=12;hit++;}
+     else if(hay.indexOf(tok)>=0){score+=5;hit++;}
+   });
+   if(tokens.length&&hit===0)return;
+   if(tokens.length>1&&hit<tokens.length&&score<50)return;
    if(dev&&hay.indexOf(dev)>=0)score+=4;
    scored.push({e:e,score:score});
  });
- scored.sort(function(a,b){return b.score-a.score;});
- if(scored.length&&tokens.length){
+ scored.sort(function(x,y){return y.score-x.score;});
+ if(scored.length>1){
    var top=scored[0].score;
-   scored=scored.filter(function(x){return x.score>=Math.max(3,top-4);});
+   if(top>=50)scored=scored.filter(function(x){return x.score>=top-10;});
  }
- return scored.map(function(x){return x.e;});
+ return scored.slice(0,8).map(function(x){return x.e;});
 }
 function entryAnswer(e){
  CTX.lastEntry=e;
+ var user=entryUser(e),pass=entryPass(e);
  var html='<b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'')+'<br>';
  if(e.deviceName)html+='Device: '+esc(e.deviceName)+'<br>';
  if(e.location)html+='Location: '+esc(e.location)+'<br>';
  if(e.ip)html+='IP: <b>'+esc(e.ip)+'</b><br>';
- if(e.username)html+='Username: <b>'+esc(e.username)+'</b><br>';
- if(e.password){
+ if(user)html+='Username: <b>'+esc(user)+'</b><br>';
+ if(pass){
    html+='Password: <b class="ainvPw">••••••••</b> '
      +'<button type="button" class="ainvChip" data-ainv-show="1">Show</button>'
      +'<button type="button" class="ainvChip" data-ainv-copy="1">Copy Password</button>';
  }
+ if(!user&&!pass)html+='Is entry mein username/password save nahi hai Mussawar. Site Vault mein is entry ko khol kar username/password likh kar save kar do, phir main yahin bata dungi.';
+ else if(!pass)html+='Is entry mein password save nahi hai.';
+ else if(!user)html+='<br>Is entry mein username save nahi hai.';
  return html;
 }
 function wireEntryButtons(){
@@ -853,7 +875,7 @@ function wireEntryButtons(){
    b.setAttribute('data-wired','1');
    b.onclick=function(){
      var span=b.parentNode.querySelector('.ainvPw');
-     if(span&&CTX.lastEntry){var hidden=span.textContent.indexOf('•')>=0;span.textContent=hidden?CTX.lastEntry.password:'••••••••';b.textContent=hidden?'Hide':'Show';}
+     if(span&&CTX.lastEntry){var hidden=span.textContent.indexOf('•')>=0;span.textContent=hidden?entryPass(CTX.lastEntry):'••••••••';b.textContent=hidden?'Hide':'Show';}
    };
  });
  var copies=log.querySelectorAll('[data-ainv-copy]:not([data-wired])');
@@ -861,7 +883,7 @@ function wireEntryButtons(){
    b.setAttribute('data-wired','1');
    b.onclick=function(){
      if(!CTX.lastEntry)return;
-     var v=CTX.lastEntry.password;
+     var v=entryPass(CTX.lastEntry);
      if(window.Android&&Android.copyText)Android.copyText(v);
      else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v);
      b.textContent='Copy ho gaya';
@@ -878,20 +900,22 @@ function vaultLookup(t){
    return 'Vault locked hai, PIN se kholo phir bataungi. Site Vault khol diya hai'+(q?' aur "'+esc(q)+'" search laga di hai':'')+'. Vault khulne ke baad yahi sawal dobara poochh lena, jawab chat mein dungi.';
  }
  if(!q){
-   return 'Kis site ka check karun? Naam batao, maslan: "site vault mein al ghurair dhundo" ya "bcg ka password batao". Vault mein '+(st.entries||[]).length+' entries hain.';
+   return 'Kis site ka check karun? Naam batao, maslan: "bcg sharjah camp password batao". Vault mein '+(st.entries||[]).length+' entries hain.';
  }
  prefillVaultSearch(q);
  var matches=vaultMatches(q,t)||[];
  CTX.lastMatches=matches;
  if(!matches.length){
-   return 'Vault mein "'+esc(q)+'" nahi mila. Naam ki spelling check karo, ya site ka koi aur lafz batao. Vault search mein "'+esc(q)+'" laga diya hai.';
+   var near=(st.entries||[]).filter(function(e){return String(e.site||'').toLowerCase().indexOf(q.split(' ')[0])>=0;}).slice(0,5);
+   return 'Vault mein "'+esc(q)+'" nahi mila Mussawar.'+(near.length?'<br>Qareebi naam ye hain:<br>'+near.map(function(e){return '&bull; <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'');}).join('<br>')+'<br>In mein se konsi site hai, naam bol do.':' Site ka naam thoda aur saaf batao.');
  }
  if(matches.length===1){
    return 'Mil gaya:<br>'+entryAnswer(matches[0]);
  }
  return 'Vault mein "'+esc(q)+'" ki '+matches.length+' entries mili hain, konsi wali?<br>'
-   +matches.slice(0,8).map(function(e,i){
-     return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'')+(e.username?' — '+esc(e.username):'')+(e.ip?' — '+esc(e.ip):'');
+   +matches.map(function(e,i){
+     var u=entryUser(e);
+     return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'')+(u?' — '+esc(u):'')+(e.ip?' — '+esc(e.ip):'');
    }).join('<br>')
    +'<br>"pehla wala" ya number bol do, usi ka password bata dungi.';
 }
@@ -1283,7 +1307,21 @@ function resetPrefill(t,ip){
  if(rt&&rt.value)p.site=rt.value;
  return p;
 }
-function handle(raw,opts){
+/* Answer pipeline: 1 intent samjho 2 query saaf karo 3 offline data search+ranking+exact verify
+   4 data mein jawab hai to wahi do (Gemini ko mat bhejo, password kabhi nahi)
+   5 nahi mila to saaf bolo + qareebi naam 6 general sawal Gemini, seedha jawab pehle,
+   feminine grammar, salam sirf jab user ne salam kiya ho. */
+function classifyIntent(t){
+ t=String(t||'').toLowerCase();
+ if(/^(assalam|salam|asalam)/.test(t))return 'greeting-salam';
+ if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you)/.test(t))return 'greeting';
+ if(/password|username|vault/.test(t)&&extractVaultQuery(t))return 'site-password';
+ if(/(total|kitne|kitni|count)/.test(t)&&/(saved|device|camera|nvr|dvr)/.test(t))return 'device-count';
+ if(/camera kitne|kitne camera/.test(t))return 'device-count';
+ if(/scan|saved|dhundo|search/.test(t))return 'device-search';
+ return 'general';
+}
+function handle(raw,opts){CTX.lastUserText=String(raw||'');
  var text=String(raw||'').trim();if(!text)return;
  if(!(opts&&opts.voice))userSay(text);
  VOICE_REPLY=!!(opts&&opts.voice);
@@ -1310,6 +1348,9 @@ function handle(raw,opts){
  var laptopAns=laptopRoute(t,text);
  if(laptopAns!==null){if(laptopAns)done(laptopAns);return;}
  if(/^(help|madad|kya kar sakti|commands?)\b/.test(t)||t==='?'){done(helpText());return;}
+ if(/^(assalam|salam|asalam)/.test(t)&&t.length<40){done('Walaikum Assalam Mussawar! Main theek hun, batao kya kaam hai?');return;}
+ if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you|hal batao)/.test(t)){done('Main theek hun Mussawar. Batao, site par kya kaam hai?');return;}
+ if(/^(hi|hello|hey)\b/.test(t)&&t.length<20){done('Hi Mussawar! Batao kya kaam hai?');return;}
  var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\s*:?\s*(.+?)\s*=\s*(.+)$/i);
  if(teach){
    var list=learnedList();
@@ -1876,5 +1917,5 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,vaultMatches:vaultMatches,classifyIntent:classifyIntent,savedBreakdownText:savedBreakdownText,entryAnswer:entryAnswer,entryUser:entryUser,entryPass:entryPass,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();

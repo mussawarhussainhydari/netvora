@@ -8,7 +8,7 @@ for src in (a,nt,j):
     assert "Sun rahi hun... bolen." not in src  # purana chat bubble; Live status label theek hai
     assert "AinVVoice" in src and "ainvVoiceStatus" in src and "Recording " in src
     assert "Android.startVoice" in src and "interimResults=true" in src
-    assert "Assalam-o-Alaikum ka jawab Walaikum Assalam" in src
+    assert "GREETING RULE SAKHT" in src
     assert "Hi/Hello ka jawab Hi/Hello" in src
 assert "RECORD_AUDIO" in mf and "RecognitionService" in mf
 assert "SpeechRecognizer.createSpeechRecognizer" in m

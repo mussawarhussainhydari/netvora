@@ -11,7 +11,7 @@ for p in ["app.py", "android/app/src/main/java/com/netvora/app/MainActivity.java
     assert "Hanwha Vision brand (formerly Samsung Techwin)" in s, p
     assert "Aditya Infotech supplier" in s, p
 vj = json.load(open("version.json", encoding="utf-8"))
-assert vj["version"] == "1.5.12.27" and vj["versionCode"] == 289, vj
+assert vj["version"] == "1.5.12.28" and vj["versionCode"] == 290, vj
 js = """
 const api = require("./scanner_table.js");
 const devices = [

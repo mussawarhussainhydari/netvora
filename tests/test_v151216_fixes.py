@@ -34,6 +34,6 @@ console.log('bw math ok');
 """],cwd=ROOT,capture_output=True,text=True)
 assert out.returncode==0, out.stdout+out.stderr
 vj=json.loads(read("version.json"))
-assert vj["version"]=="1.5.12.27" and vj["version_code"] == 289
-assert "v1.5.12.27/" in vj["exe_url"] and "v1.5.12.27/" in vj["apk_url"]
+assert vj["version"]=="1.5.12.28" and vj["version_code"] == 290
+assert "v1.5.12.28/" in vj["exe_url"] and "v1.5.12.28/" in vj["apk_url"]
 print("PASS v1.5.12.26 fixes static + bandwidth math")
