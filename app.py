@@ -26,11 +26,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.27"
+VERSION = "1.5.12.28"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 289
+VERSION_CODE = 290
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -91,6 +91,7 @@ def db():
     CREATE TABLE IF NOT EXISTS sites(id INTEGER PRIMARY KEY, name TEXT, location TEXT, notes TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS devices(id INTEGER PRIMARY KEY, site_id INTEGER, name TEXT, type TEXT, brand TEXT, model TEXT, ip TEXT, mac TEXT, location TEXT, status TEXT, notes TEXT, updated TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS faults(id INTEGER PRIMARY KEY, site_id INTEGER, device_id INTEGER, title TEXT, detail TEXT, solution TEXT, status TEXT DEFAULT 'open', created TEXT DEFAULT CURRENT_TIMESTAMP, closed TEXT);
+    CREATE TABLE IF NOT EXISTS device_groups(id INTEGER PRIMARY KEY, name TEXT, ips TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP, updated TEXT DEFAULT CURRENT_TIMESTAMP);
     """)
     try:
         rows=[dict(r) for r in c.execute("SELECT * FROM devices WHERE ip IS NOT NULL AND ip<>''")]
@@ -734,7 +735,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.27</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.28</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -747,7 +748,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.27</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.28</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -2515,14 +2516,102 @@ function tab(id,btn){let target=document.getElementById(id);if(!target){id='home
 function devKey(d){return String(d.mac||d.serial||d.ip||'').toLowerCase()}
 function isSaved(d){let k=devKey(d);return (window.SAVED||[]).some(x=>devKey(x)===k||(d.ip&&x.ip===d.ip))}
 function deviceLabel(d){let h=String(d.hostname||d.name||'').trim();if(h&&h!==d.ip)return h;if(String(d.ip||'').endsWith('.1'))return 'Gateway';return d.type||'Device'}
-function deviceCard(d,i,src){let model=modelFromSerial(d.serial,d.model);let saved=isSaved(d);let rows=[['Hostname',deviceLabel(d)],['Type',d.type||d.device_type],['Brand',d.brand],['Model',model],['Serial',d.serial],['MAC',d.mac],['Ports',(d.ports||d.open_ports||[]).join(', ')||d.port],['Status',d.status||d.activation||'online']].filter(r=>r[1]&&String(r[1]).trim()&&String(r[1]).trim()!=='-');return `<article class=device-card><h4>${esc(d.ip||'No IP')} <small>${esc(deviceLabel(d))}</small></h4>`+rows.map(r=>`<p><b>${r[0]}:</b> ${esc(r[1])}</p>`).join('')+`<button class="savebtn${saved?' saved':''}" ${saved?'disabled':''} onclick="saveDevice(${i},'${src}',this)">${saved?'Saved':'Save'}</button></article>`}
-function render(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=((typeof DEV!=="undefined"?DEV:window.DEV)||[]).map((d,i)=>[d,i]).filter(([d])=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('scanOut');if(out)out.innerHTML='<h3>Online devices ('+list.length+' / '+((typeof DEV!=="undefined"?DEV:window.DEV)||[]).length+')</h3><div class=device-grid>'+list.map(([d,i])=>deviceCard(d,i,'scan')).join('')+'</div>';let f=document.getElementById('freeOut');if(f)f.innerHTML='<h3>Free IPs ('+(window.FREE||[]).length+')</h3><p>'+(window.FREE||[]).map(esc).join(', ')+'</p>'}
+window.SCAN_SEL=window.SCAN_SEL||{};window.SCAN_SAVE_OPEN=false;
+function scanSelRows(){return ((typeof DEV!=="undefined"?DEV:window.DEV)||[]).filter(d=>window.SCAN_SEL[String(d.ip||'').toLowerCase()])}
+function toggleScanSel(ip){let k=String(ip||'').toLowerCase();if(window.SCAN_SEL[k])delete window.SCAN_SEL[k];else window.SCAN_SEL[k]=1;render()}
+function openSaveScanSelected(){if(!scanSelRows().length){alert('Pehle device select karein.');return}window.SCAN_SAVE_OPEN=true;window.SAVED_SAVE_OPEN=true;render();let i=document.getElementById('scanGroupName');if(i)i.focus()}
+async function confirmSaveScanSelected(){let rows=scanSelRows();if(!rows.length){alert('Pehle device select karein.');return}
+ let name=(document.getElementById('scanGroupName')?.value||window.SAVED_SAVE_NAME||'').trim();
+ let r=await saveGroupNamed(name,rows);window.SCAN_SAVE_OPEN=false;window.SAVED_SAVE_OPEN=false;window.SAVED_SAVE_NAME='';
+ window.SAVED_SAVE_MSG='✓ '+r.count+' device "'+r.name+'" mein save ho gaye.';render();if(typeof renderSaved==='function')renderSaved()}
+function deviceCard(d,i,src){let model=modelFromSerial(d.serial,d.model);let saved=isSaved(d);let rows=[['Hostname',deviceLabel(d)],['Type',d.type||d.device_type],['Brand',d.brand],['Model',model],['Serial',d.serial],['MAC',d.mac],['Ports',(d.ports||d.open_ports||[]).join(', ')||d.port],['Status',d.status||d.activation||'online']].filter(r=>r[1]&&String(r[1]).trim()&&String(r[1]).trim()!=='-');let selBox=(src==='scan')?`<label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type=checkbox class=scanSelBox ${window.SCAN_SEL[String(d.ip||'').toLowerCase()]?'checked':''} onclick="toggleScanSel('${esc(d.ip)}')" style="width:22px;height:22px"> Select</label>`:'';
+return `<article class=device-card>${selBox}<h4>${esc(d.ip||'No IP')} <small>${esc(deviceLabel(d))}</small></h4>`+rows.map(r=>`<p><b>${r[0]}:</b> ${esc(r[1])}</p>`).join('')+`<button class="savebtn${saved?' saved':''}" ${saved?'disabled':''} onclick="saveDevice(${i},'${src}',this)">${saved?'Saved':'Save'}</button></article>`}
+function render(){let q=(document.getElementById('search')?.value||'').toLowerCase();let list=((typeof DEV!=="undefined"?DEV:window.DEV)||[]).map((d,i)=>[d,i]).filter(([d])=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('scanOut');if(out){let sn=scanSelRows().length;out.innerHTML='<h3>Online devices ('+list.length+' / '+((typeof DEV!=="undefined"?DEV:window.DEV)||[]).length+')</h3>'
+ +(sn?'<div class="scanSelBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0"><b>'+sn+' selected</b><button class=btn id=saveScanSelectedBtn style="background:#18a058;color:#fff;font-weight:800;padding:10px 22px" onclick=openSaveScanSelected()>💾 Save Selected</button><button class=btn onclick="window.SCAN_SEL={};render()">Clear</button></div>':'')
+ +(window.SAVED_SAVE_MSG?'<p class="savedSaveMsg" style="color:#15803d;font-weight:700">'+esc(window.SAVED_SAVE_MSG)+'</p>':'')
+ +(sn&&window.SCAN_SAVE_OPEN?saveSelPanelHtml('scanGroupName','confirmSaveScanSelected'):'')
+ +'<div class=device-grid>'+list.map(([d,i])=>deviceCard(d,i,'scan')).join('')+'</div>'}let f=document.getElementById('freeOut');if(f)f.innerHTML='<h3>Free IPs ('+(window.FREE||[]).length+')</h3><p>'+(window.FREE||[]).map(esc).join(', ')+'</p>'}
 async function saveDevice(i,src,btn){let d=(src==='sadp'?window.SADP:window.DEV)[i];if(!d||isSaved(d))return;let payload={...d,model:modelFromSerial(d.serial,d.model)};try{let r=await fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error(r.status)}catch(e){let all=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));if(!all.some(x=>devKey(x)===devKey(payload)))all.push(payload);localStorage.setItem('netvora_saved',JSON.stringify(all))}window.SAVED.push(payload);if(btn){btn.textContent='Saved';btn.disabled=true;btn.classList.add('saved')}render();if(src==='sadp'&&typeof renderDiscovery==='function')renderDiscovery()}
-async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[]}catch(e){window.SAVED=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}))}let local=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));local.forEach(d=>{if(!window.SAVED.some(x=>x.ip===d.ip))window.SAVED.push(d)});
+async function loadSaved(){try{let r=await fetch('/api/all');let j=await r.json();window.SAVED=j.saved?.devices||j.saved||j.devices||[];if(j.groups)window.SAVED_GROUPS=j.groups}catch(e){window.SAVED=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}))}let local=[].concat(JSON.parse(localStorage.getItem('netvora_devices')||'[]'),JSON.parse(localStorage.getItem('netvora_saved')||'[]'),JSON.parse(localStorage.getItem('netvoraSavedIps')||'[]').map(function(ip){return typeof ip==='string'?{ip:ip,name:ip,type:'Device'}:ip;}));local.forEach(d=>{if(!window.SAVED.some(x=>x.ip===d.ip))window.SAVED.push(d)});
 let _seen={},_clean=[];(window.SAVED||[]).forEach(d=>{if(!d||!d.ip)return;let k=String(d.ip).toLowerCase();if(_seen[k]){let o=_seen[k];Object.keys(d).forEach(f=>{let v=d[f];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;if(f==='brand'&&(o.brand==='Other'||!o.brand)){o.brand=v;return;}if(f==='model'&&String(v).length>String(o.model||'').length){o.model=v;return;}if(!o[f]||(Array.isArray(o[f])&&!o[f].length))o[f]=v;});}else{_seen[k]=d;_clean.push(d);}});
 window.SAVED=_clean;try{localStorage.setItem('netvora_devices',JSON.stringify(_clean));localStorage.setItem('netvora_saved','[]');localStorage.setItem('netvoraSavedIps','[]');}catch(e){}
 renderSaved();render()}
-function renderSaved(){let q=(document.getElementById('savedSearch')?.value||'').toLowerCase();let list=(window.SAVED||[]).filter(d=>!q||JSON.stringify(d).toLowerCase().includes(q));let out=document.getElementById('savedOut');if(!out)return;let cell=v=>esc(v&&String(v).trim()?v:'—');out.innerHTML='<p>'+list.length+' saved device(s)</p>'+(list.length?'<div style="overflow:auto;border:1px solid #cfe3d8;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#0e3b2e;color:#fff"><th style="text-align:left;padding:8px">IP</th><th style="text-align:left;padding:8px">Name</th><th style="text-align:left;padding:8px">Type</th><th style="text-align:left;padding:8px">Brand</th><th style="text-align:left;padding:8px">Model</th><th style="text-align:left;padding:8px">Serial</th><th style="text-align:left;padding:8px">MAC</th><th style="text-align:left;padding:8px">Ports</th><th style="text-align:left;padding:8px">Status</th></tr></thead><tbody>'+list.map((d,ri)=>'<tr style="border-top:1px solid #d7e3ef;background:'+(ri%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px"><a href="http://'+cell(d.ip)+'" data-open-ip="'+cell(d.ip)+'" title="Browser mein kholein" style="color:#0b5ed7;font-weight:700;text-decoration:underline">'+cell(d.ip)+'</a></td><td style="padding:7px 8px">'+cell(deviceLabel(d))+'</td><td style="padding:7px 8px">'+cell(d.type)+'</td><td style="padding:7px 8px">'+cell(d.brand)+'</td><td style="padding:7px 8px">'+cell(modelFromSerial(d.serial,d.model))+'</td><td style="padding:7px 8px">'+cell(d.serial)+'</td><td style="padding:7px 8px">'+cell(d.mac)+'</td><td style="padding:7px 8px">'+cell((d.ports||d.open_ports||[]).join(', '))+'</td><td style="padding:7px 8px">'+cell(d.status||'Saved')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No saved devices yet. Scan kar ke Save dabayein.</p>')}
+function savedKind(d){let t=((d.type||'')+' '+(d.category||'')+' '+(d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')).toLowerCase();if(/\bnvr\b/.test(t))return 'NVR';if(/\b(dvr|xvr)\b/.test(t))return 'DVR';if(/camera|ipc|ipcam|cctv/.test(t))return 'Camera';if(/zkteco|\bzk\b/.test(t))return 'ZK';if(/router|switch|gateway/.test(t))return 'Router/Switch';return 'Other';}
+/*SAVED_SELECT_START*/
+window.SAVED_SEL=window.SAVED_SEL||{};window.SAVED_FILTERED=[];window.SAVED_LAST_IDX=-1;
+window.SAVED_GROUPS=window.SAVED_GROUPS||[];window.SAVED_SAVE_OPEN=false;window.SAVED_SAVE_MSG='';window.SAVED_SAVE_NAME='';
+try{let _lg=JSON.parse(localStorage.getItem('ainview_saved_groups')||'[]');if(Array.isArray(_lg)&&_lg.length&&!window.SAVED_GROUPS.length)window.SAVED_GROUPS=_lg}catch(e){}
+function persistSavedGroups(){try{localStorage.setItem('ainview_saved_groups',JSON.stringify(window.SAVED_GROUPS||[]))}catch(e){}}
+async function saveGroupNamed(name,rows){name=String(name||'').trim()||'Saved Group';let ips=[];rows.forEach(d=>{if(d&&d.ip&&ips.indexOf(d.ip)<0)ips.push(d.ip)});
+ try{let r=await fetch('/api/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,devices:rows})});if(r.ok){let j=await r.json();if(j&&j.name)name=j.name;if(j&&j.ips)ips=j.ips}}catch(e){}
+ window.SAVED_GROUPS=(window.SAVED_GROUPS||[]).filter(g=>String(g.name||'').toLowerCase()!==name.toLowerCase());
+ window.SAVED_GROUPS.unshift({name:name,ips:ips});persistSavedGroups();
+ rows.forEach(d=>{if(d&&d.ip&&!(window.SAVED||[]).some(x=>String(x.ip).toLowerCase()===String(d.ip).toLowerCase()))window.SAVED.push(d)});
+ return {name:name,count:ips.length}}
+function saveSelPanelHtml(inputId,confirmFn){return '<div class="saveSelPanel" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:10px;border:2px solid #18a058;border-radius:10px;background:#ecfdf5">'
+ +'<b>Save Selected:</b><input id='+inputId+' placeholder="Site / group ka naam (maslan Dar Al Buteen)" value="'+esc(window.SAVED_SAVE_NAME||'')+'" oninput="window.SAVED_SAVE_NAME=this.value" style="flex:1;min-width:200px;padding:9px;border-radius:8px;border:1px solid #94a3b8">'
+ +'<button class=btn style="background:#18a058;color:#fff;font-weight:800;padding:10px 22px" onclick='+confirmFn+'()>Save</button>'
+ +'<button class=btn onclick="window.SAVED_SAVE_OPEN=false;renderSaved();if(typeof render===\'function\')render()">Cancel</button></div>'}
+function openSaveSelected(){if(!selectedSaved().length){alert('Pehle device select karein.');return}window.SAVED_SAVE_OPEN=true;window.SAVED_SAVE_MSG='';renderSaved();let i=document.getElementById('savedGroupName');if(i)i.focus()}
+async function confirmSaveSelected(){let rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return}
+ let name=(document.getElementById('savedGroupName')?.value||window.SAVED_SAVE_NAME||'').trim();
+ let r=await saveGroupNamed(name,rows);window.SAVED_SAVE_OPEN=false;window.SAVED_SAVE_NAME='';
+ window.SAVED_SAVE_MSG='✓ '+r.count+' device "'+r.name+'" mein save ho gaye.';renderSaved()}
+function openSavedGroup(i){let g=(window.SAVED_GROUPS||[])[i];if(!g)return;let sel=document.getElementById('savedGroupFilter');if(sel)sel.value=g.name;
+ window.SAVED_SEL={};(g.ips||[]).forEach(ip=>{window.SAVED_SEL[String(ip).toLowerCase()]=1});window.SAVED_SAVE_MSG='Group "'+g.name+'" khul gaya: '+(g.ips||[]).length+' device.';renderSaved()}
+function savedGroupsBar(){let gs=window.SAVED_GROUPS||[];if(!gs.length)return '';
+ return '<div class="savedGroupsBar" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0"><b>Saved Groups:</b>'
+ +gs.map((g,i)=>'<button class=btn onclick=openSavedGroup('+i+')>'+esc(g.name)+' ('+(g.ips||[]).length+')</button>').join('')
+ +'<button class=btn onclick="let s=document.getElementById(\'savedGroupFilter\');if(s)s.value=\'\';renderSaved()">All Devices</button></div>'}
+function savedSelKey(d){return String((d&&d.ip)||'').toLowerCase()}
+function selectedSaved(){return (window.SAVED||[]).filter(d=>window.SAVED_SEL[savedSelKey(d)])}
+function savedSelCount(){return selectedSaved().length}
+function toggleSavedSel(ip,ev,idx){let k=String(ip||'').toLowerCase();let on=!window.SAVED_SEL[k];
+ if(ev&&ev.shiftKey&&window.SAVED_LAST_IDX>=0&&typeof idx==='number'){let a=Math.min(window.SAVED_LAST_IDX,idx),b=Math.max(window.SAVED_LAST_IDX,idx);
+  for(let i=a;i<=b;i++){let d=window.SAVED_FILTERED[i];if(d){if(on)window.SAVED_SEL[savedSelKey(d)]=1;else delete window.SAVED_SEL[savedSelKey(d)]}}}
+ else{if(on)window.SAVED_SEL[k]=1;else delete window.SAVED_SEL[k]}
+ if(typeof idx==='number')window.SAVED_LAST_IDX=idx;renderSaved()}
+function selectAllSaved(){(window.SAVED_FILTERED||[]).forEach(d=>{window.SAVED_SEL[savedSelKey(d)]=1});renderSaved()}
+function clearSavedSel(){window.SAVED_SEL={};window.SAVED_LAST_IDX=-1;renderSaved()}
+function savedSelToolbar(list){let n=savedSelCount();let dis=n?'':' disabled';
+ return '<div class="savedSelBar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0">'
+ +'<button class=btn onclick=selectAllSaved()>Select All ('+list.length+' shown)</button>'
+ +'<button class=btn onclick=clearSavedSel()'+dis+'>Clear</button>'
+ +'<b class=savedSelCount>'+n+' selected</b>'
+ +(n?'<button class=btn id=saveSelectedBtn style="background:#18a058;color:#fff;font-weight:800;padding:10px 22px" onclick=openSaveSelected()>💾 Save Selected</button>':'')
+ +'<button class=btn onclick=copySelectedIps()'+dis+'>Copy IPs</button>'
+ +'<button class=btn onclick=exportSelectedCsv()'+dis+'>Export CSV</button>'
+ +'<button class=btn onclick=openSelectedIps()'+dis+'>Open IPs</button>'
+ +'<button class=btn style="background:#b91c1c;color:#fff" onclick=deleteSelectedSaved()'+dis+'>Delete Selected</button>'
+ +'<span class=muted>Shift+click = range select</span></div>'
+ +(window.SAVED_SAVE_MSG?'<p class="savedSaveMsg" style="color:#15803d;font-weight:700">'+esc(window.SAVED_SAVE_MSG)+'</p>':'')
+ +(n&&window.SAVED_SAVE_OPEN?saveSelPanelHtml('savedGroupName','confirmSaveSelected'):'')}
+function copyTextFallback(t){let ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove()}
+function copySelectedIps(){let ips=selectedSaved().map(d=>d.ip);if(!ips.length){alert('Pehle device select karein.');return}
+ let t=ips.join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(()=>copyTextFallback(t));else copyTextFallback(t);
+ alert(ips.length+' IP copy ho gaye.')}
+function savedCsv(rows){let q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+ let head=['IP','Name','Type','Brand','Model','Serial','MAC','Ports','Status'];
+ return head.join(',')+'\n'+rows.map(d=>[d.ip,deviceLabel(d),d.type||'',d.brand||d.vendor||'',modelFromSerial(d.serial,d.model),d.serial||'',d.mac||'',(d.ports||d.open_ports||[]).join(' ')||d.port||'',d.status||'Saved'].map(q).join(',')).join('\n')}
+function exportSelectedCsv(){let rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return}
+ let blob=new Blob(['\ufeff'+savedCsv(rows)],{type:'text/csv'});let a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='ainview-selected-devices.csv';document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function openSelectedIps(){let rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return}
+ if(rows.length>5&&!confirm(rows.length+' device page khulenge. Theek hai?'))return;
+ rows.forEach(d=>{fetch('/api/open-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:d.ip})}).catch(()=>window.open('http://'+d.ip,'_blank'))})}
+async function deleteSelectedSaved(){let rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return}
+ if(!confirm(rows.length+' selected device Saved Devices se delete kar dun? Ye wapas nahi ayenge.'))return;
+ let ips=rows.map(d=>String(d.ip).toLowerCase());
+ try{await fetch('/api/devices/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ips:ips,confirm:true})})}catch(e){}
+ window.SAVED=(window.SAVED||[]).filter(d=>ips.indexOf(savedSelKey(d))<0);
+ try{localStorage.setItem('netvora_devices',JSON.stringify(window.SAVED))}catch(e){}
+ window.SAVED_SEL={};window.SAVED_LAST_IDX=-1;renderSaved();if(typeof render==='function')render();
+ alert(rows.length+' device delete ho gaye.')}
+/*SAVED_SELECT_END*/
+function renderSaved(){let q=(document.getElementById('savedSearch')?.value||'').toLowerCase();let tf=document.getElementById('savedTypeFilter')?.value||'';let bf=document.getElementById('savedBrandFilter')?.value||'';let sf=document.getElementById('savedStatusFilter')?.value||'';let gsel=document.getElementById('savedGroupFilter');let gf=gsel?gsel.value:'';
+if(gsel){gsel.innerHTML='<option value="">All Groups / Sites</option>'+(window.SAVED_GROUPS||[]).map(g=>'<option'+(g.name===gf?' selected':'')+'>'+esc(g.name)+'</option>').join('');gf=gsel.value;}
+let gips=null;if(gf){let g=(window.SAVED_GROUPS||[]).find(x=>x.name===gf);gips={};(g&&g.ips||[]).forEach(ip=>{gips[String(ip).toLowerCase()]=1});}let bsel=document.getElementById('savedBrandFilter');if(bsel){let brands=[...new Set((window.SAVED||[]).map(d=>d.brand||d.vendor).filter(Boolean))].sort();let cur=bsel.value;bsel.innerHTML='<option value="">All Brands</option>'+brands.map(b=>'<option'+(b===cur?' selected':'')+'>'+esc(b)+'</option>').join('');bf=bsel.value;}let list=(window.SAVED||[]).filter(d=>{if(gips&&!gips[String(d.ip||'').toLowerCase()])return false;if(q&&!JSON.stringify(d).toLowerCase().includes(q))return false;if(tf&&savedKind(d)!==tf)return false;if(bf&&(d.brand||d.vendor||'')!==bf)return false;let st=String(d.status||'').toLowerCase();if(sf==='online'&&!/online|up|reachable/.test(st))return false;if(sf==='offline'&&!/offline|down|unreachable/.test(st))return false;return true;});window.SAVED_FILTERED=list;let out=document.getElementById('savedOut');if(!out)return;let cell=v=>esc(v&&String(v).trim()?v:'—');out.innerHTML='<p>'+list.length+' / '+(window.SAVED||[]).length+' saved device(s)</p>'+savedGroupsBar()+savedSelToolbar(list)+(list.length?'<div style="overflow:auto;border:1px solid #cfe3d8;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#0e3b2e;color:#fff"><th style="text-align:left;padding:8px"><input type=checkbox title="Select all shown" onclick=selectAllSaved()></th><th style="text-align:left;padding:8px">IP</th><th style="text-align:left;padding:8px">Name</th><th style="text-align:left;padding:8px">Type</th><th style="text-align:left;padding:8px">Brand</th><th style="text-align:left;padding:8px">Model</th><th style="text-align:left;padding:8px">Serial</th><th style="text-align:left;padding:8px">MAC</th><th style="text-align:left;padding:8px">Ports</th><th style="text-align:left;padding:8px">Status</th></tr></thead><tbody>'+list.map((d,ri)=>'<tr style="border-top:1px solid #d7e3ef;background:'+(window.SAVED_SEL[savedSelKey(d)]?'#d1fae5':(ri%2?'#f2f7fc':'#ffffff'))+'"><td style="padding:8px"><input type=checkbox class=savedSelBox data-ip="'+esc(d.ip)+'" '+(window.SAVED_SEL[savedSelKey(d)]?'checked ':'')+'onclick="toggleSavedSel(\''+esc(d.ip)+'\',event,'+ri+')"></td><td style="padding:8px"><a href="http://'+cell(d.ip)+'" data-open-ip="'+cell(d.ip)+'" title="Browser mein kholein" style="color:#0b5ed7;font-weight:700;text-decoration:underline">'+cell(d.ip)+'</a></td><td style="padding:7px 8px">'+cell(deviceLabel(d))+'</td><td style="padding:7px 8px">'+cell(d.type)+'</td><td style="padding:7px 8px">'+cell(d.brand)+'</td><td style="padding:7px 8px">'+cell(modelFromSerial(d.serial,d.model))+'</td><td style="padding:7px 8px">'+cell(d.serial)+'</td><td style="padding:7px 8px">'+cell(d.mac)+'</td><td style="padding:7px 8px">'+cell((d.ports||d.open_ports||[]).join(', '))+'</td><td style="padding:7px 8px">'+cell(d.status||'Saved')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No saved devices yet. Scan kar ke Save dabayein.</p>')}
 document.addEventListener('click',e=>{let a=e.target.closest?e.target.closest('[data-open-ip]'):null;if(a&&a.closest('#savedOut')){e.preventDefault();let ip=a.getAttribute('data-open-ip');fetch('/api/open-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}).catch(()=>window.open('http://'+ip,'_blank'));}});
 document.addEventListener('DOMContentLoaded',()=>{let scan=document.getElementById('scanTab');let out=document.getElementById('scanOut'),free=document.getElementById('freeOut');let sadp=[...scan.querySelectorAll('.card')].find(c=>/SADP|Discovery/i.test(c.textContent));if(sadp&&out){scan.insertBefore(out,sadp);if(free)scan.insertBefore(free,sadp)}let tools=document.getElementById('netvoraScanTools');if(tools&&scan&&!scan.contains(tools))scan.appendChild(tools);document.querySelectorAll('body > .card, body > section:not(.tab)').forEach(el=>{if(scan&&/Scan tools|confidence/i.test(el.textContent))scan.appendChild(el)});let seen={};document.querySelectorAll('nav button').forEach(b=>{let k=(b.dataset.tab||b.dataset.page||'')+'|'+b.textContent.trim().replace(/^[^A-Za-z]+/,'');let txt=b.textContent.trim().replace(/^[^A-Za-z]+/,'');if(seen[k]||seen['txt:'+txt])b.remove();seen[k]=1;seen['txt:'+txt]=1});tab('home');loadSaved()});
 </script>"""
@@ -2714,7 +2803,14 @@ class H(BaseHTTPRequestHandler):
             self.send_json({"lines": traceroute_lines(q.get("host", [""])[0])}); return
         if u.path == "/api/all":
             c = db(); data = {t:[dict(r) for r in c.execute("SELECT * FROM %s ORDER BY id DESC" % t)]
-                              for t in ("sites","devices","faults")}; c.close()
+                              for t in ("sites","devices","faults")}
+            data["groups"] = []
+            for r in c.execute("SELECT * FROM device_groups ORDER BY id DESC"):
+                g = dict(r)
+                try: g["ips"] = json.loads(g.get("ips") or "[]")
+                except Exception: g["ips"] = []
+                data["groups"].append(g)
+            c.close()
             self.send_json(data); return
         self.send_json({"error":"not found"},404)
     def do_POST(self):
@@ -2784,6 +2880,55 @@ class H(BaseHTTPRequestHandler):
                     if u.path == "/api/laptop/fc/action":
                         self.send_json(full_control.execute(data.get("action") or {}, data.get("confirm") is True)); return
                 self.send_json({"error":"not found"},404); return
+            if u.path == "/api/groups":
+                # Save Selected: named group/site list of devices, persisted.
+                # Devices are upserted into Saved Devices too (scan selection
+                # becomes saved), already-saved devices can still be grouped.
+                name = str(data.get("name") or "").strip()[:80] or "Saved Group"
+                rows = [d for d in (data.get("devices") or []) if isinstance(d, dict) and d.get("ip")]
+                if not rows:
+                    self.send_json({"ok":False,"error":"pehle device select karein"},400); return
+                c = db()
+                try:
+                    ips = []
+                    for d in rows:
+                        ip = str(d["ip"]).strip()
+                        if ip.lower() not in [x.lower() for x in ips]: ips.append(ip)
+                        ex = c.execute("SELECT id FROM devices WHERE lower(ip)=lower(?)", (ip,)).fetchone()
+                        if ex:
+                            c.execute("UPDATE devices SET name=COALESCE(NULLIF(?,''),name),type=COALESCE(NULLIF(?,''),type),brand=CASE WHEN ? NOT IN ('','Other') THEN ? ELSE brand END,model=CASE WHEN length(COALESCE(?,''))>length(COALESCE(model,'')) THEN ? ELSE model END,mac=COALESCE(NULLIF(?,''),mac),status=COALESCE(NULLIF(?,''),status) WHERE id=?",
+                                (d.get("name"),d.get("type"),d.get("brand") or "",d.get("brand"),d.get("model"),d.get("model"),d.get("mac"),d.get("status"),ex[0]))
+                        else:
+                            c.execute("INSERT INTO devices(site_id,name,type,brand,model,ip,mac,location,status,notes) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                                (d.get("site_id"),d.get("name") or d.get("hostname"),d.get("type"),d.get("brand"),d.get("model"),ip,d.get("mac"),d.get("location"),d.get("status") or "Saved",d.get("notes")))
+                    g = c.execute("SELECT id FROM device_groups WHERE lower(name)=lower(?)", (name,)).fetchone()
+                    if g:
+                        c.execute("UPDATE device_groups SET ips=?,updated=CURRENT_TIMESTAMP WHERE id=?", (json.dumps(ips), g[0])); gid = g[0]
+                    else:
+                        gid = c.execute("INSERT INTO device_groups(name,ips) VALUES(?,?)", (name, json.dumps(ips))).lastrowid
+                    c.commit()
+                finally: c.close()
+                self.send_json({"ok":True,"id":gid,"name":name,"count":len(ips),"ips":ips}); return
+            if u.path == "/api/devices/delete":
+                # Multi-select delete: only with explicit confirm from UI.
+                if data.get("confirm") is not True:
+                    self.send_json({"ok":False,"error":"confirm chahiye"},400); return
+                ips = [str(x).strip() for x in (data.get("ips") or []) if str(x).strip()]
+                c = db(); deleted = 0
+                try:
+                    for ip in ips:
+                        cur = c.execute("DELETE FROM devices WHERE lower(ip)=lower(?)", (ip,))
+                        deleted += cur.rowcount or 0
+                    low = [x.lower() for x in ips]
+                    for gr in c.execute("SELECT id,ips FROM device_groups").fetchall():
+                        try: gips = json.loads(gr[1] or "[]")
+                        except Exception: gips = []
+                        kept = [x for x in gips if str(x).lower() not in low]
+                        if len(kept) != len(gips):
+                            c.execute("UPDATE device_groups SET ips=? WHERE id=?", (json.dumps(kept), gr[0]))
+                    c.commit()
+                finally: c.close()
+                self.send_json({"ok":True,"deleted":deleted}); return
             if u.path == "/api/shared-prefs":
                 self.send_json({"ok": True, "prefs": shared_prefs_set(data.get("prefs") or {})}); return
             if u.path == "/api/ai/startup":

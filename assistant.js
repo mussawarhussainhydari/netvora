@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.27 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.28 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -359,7 +359,7 @@ function liveConnect(model){
   ws.send(JSON.stringify({setup:{model:'models/'+model,
    generationConfig:{responseModalities:['AUDIO'],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
-   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo.'}]},
+   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo.'}]},
    inputAudioTranscription:{},outputAudioTranscription:{}}}));
  };
  ws.onmessage=liveOnMessage;
@@ -584,13 +584,13 @@ function keyStatus(){
 }
 function offlineContext(){
  return savedDevices().then(function(list){
-   return 'Offline data summary (passwords kabhi share nahi hote): saved devices '+list.length+', sikhaye hue jawab '+learnedList().length+'.';
+   return 'Offline data summary (passwords kabhi share nahi hote): '+savedBreakdownText(list)+', sikhaye hue jawab '+learnedList().length+'.';
  }).catch(function(){return '';});
 }
 function geminiCall(model,text,useSearch,ctx){
  var body={
-  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' Greeting waisa hi do jaisa user ne diya: Hi/Hello ka jawab Hi/Hello, Salam/Assalam-o-Alaikum ka jawab Walaikum Assalam; ghalat greeting kabhi mat do. Short, saaf aur practical jawab do. Pichli baat ka context samjho, sawal ka seedha jawab pehle do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. '+ctx}]},
-  contents:CTX.history.slice(-6).concat([{role:'user',parts:[{text:text}]}])
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' Greeting waisa hi do jaisa user ne diya: Hi/Hello ka jawab Hi/Hello, Salam/Assalam-o-Alaikum ka jawab Walaikum Assalam; ghalat greeting kabhi mat do. Short, saaf aur practical jawab do. Pichli baat ka context samjho, sawal ka seedha jawab pehle do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. '+ctx}]},
+  contents:CTX.history.slice(-4).concat([{role:'user',parts:[{text:text}]}])
  };
  if(useSearch)body.tools=[{google_search:{}}];
  return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
@@ -601,34 +601,71 @@ function geminiCall(model,text,useSearch,ctx){
    return r.json().catch(function(){return {};}).then(function(j){return {status:r.status,json:j};});
  });
 }
+function geminiWait(ms){return new Promise(function(r){setTimeout(r,ms);});}
+/* Quota guard: ek waqt mein ek hi Gemini request, aur do requeston ke
+   beech kam az kam 2.5 second ka gap - per-minute limit burst se bachta hai.
+   App-data sawal (saved/vault/scan) pehle hi offline jawab dete hain,
+   Gemini sirf asal online sawal par call hoti hai. */
+var GEMINI_QUEUE=Promise.resolve(),GEMINI_LAST=0,GEMINI_GAP_MS=2500;
+function geminiQueued(fn){
+ var run=GEMINI_QUEUE.then(function(){
+   var wait=Math.max(0,GEMINI_GAP_MS-(Date.now()-GEMINI_LAST));
+   return geminiWait(wait).then(function(){GEMINI_LAST=Date.now();return fn();});
+ });
+ GEMINI_QUEUE=run.then(function(){},function(){});
+ return run;
+}
 function askGemini(text){
  if(!geminiKey()){
    return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Sidebar mein Settings page par apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
  }
  if(typeof navigator!=='undefined'&&navigator.onLine===false){
-   return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakta. Offline commands try karein, ya internet on karke dobara poochhein.');
+   return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakti. Offline commands try karein, ya internet on karke dobara poochhein.');
  }
- var useSearch=/search|latest|naya|new|price|qeemat|news|online|model|firmware|update/.test(norm(text));
+ var useSearch=/\b(search|latest|news|price|qeemat|firmware)\b/.test(norm(text));
  return offlineContext().then(function(ctx){
-  var model=geminiModel();
-  return geminiCall(model,text,useSearch,ctx).then(function(res){
-   if((res.status===400||res.status===404)&&useSearch)return geminiCall(model,text,false,ctx);
-   if(res.status===404&&model!=='gemini-3.8-flash')return geminiCall('gemini-3.8-flash',text,false,ctx);
-   return res;
-  }).then(function(res){
-   if(res.status===200){
-     var c=res.json&&res.json.candidates&&res.json.candidates[0];
-     var parts=c&&c.content&&c.content.parts||[];
-     var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
-     if(out)return esc(out).replace(/\n/g,'<br>');
-     return 'Gemini se khaali jawab aaya. Dobara try karein.';
+  /* Free models (checked 2026-12-19, teeno free tier): selected pehle,
+     phir baqi. 429 ek model ki limit hoti hai, doosra model chal sakta hai.
+     503 server busy hai, limit khatam nahi - retry + fallback. */
+  var chain=[];[geminiModel(),'gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.6-flash'].forEach(function(m){if(chain.indexOf(m)<0)chain.push(m);});
+  var saw429=false,saw503=false,lastStatus=0;
+  function attempt(i,retried){
+   if(i>=chain.length){
+     if(saw429&&!saw503)return 'Free limit is waqt full hai Mussawar, saare free model busy/limit par hain. Ek minute ruk kar dobara poochho, aksar minute wali limit hoti hai. Offline kaam (scan, saved, vault) phir bhi chalega.';
+     if(saw503)return 'Google ka server is waqt busy hai (503), ye limit khatam nahi hai. Maine doosre free model se bhi try kiya. Thodi dair baad dobara poochho; offline kaam phir bhi chalega.';
+     return 'Online AI se jawab nahi aaya (error '+lastStatus+'). Internet check karke dobara try karein.';
    }
-   if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings page mein key dobara check karke dalen.';
-   if(res.status===429)return 'Aaj ki free limit khatam ho gayi hai. Kal dobara try karein, ya AI Studio mein quota check karein.';
-   return 'Online AI se jawab nahi aaya (error '+res.status+'). Internet check karke dobara try karein.';
-  });
+   var model=chain[i];GEMINI_LAST=Date.now();
+   return geminiCall(model,text,useSearch,ctx).then(function(res){
+    lastStatus=res.status;
+    if(res.status===200){
+      var c=res.json&&res.json.candidates&&res.json.candidates[0];
+      var parts=c&&c.content&&c.content.parts||[];
+      var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
+      if(out)return esc(out).replace(/\n/g,'<br>');
+      return attempt(i+1,false);
+    }
+    if((res.status===400||res.status===404)&&useSearch){
+      useSearch=false;return attempt(i,false);
+    }
+    if(res.status===404)return attempt(i+1,false);
+    if(res.status===429){saw429=true;return attempt(i+1,false);}
+    if(res.status===503||res.status===500||res.status===502){
+      saw503=true;
+      if(!retried)return geminiWait(1200).then(function(){return attempt(i,true);});
+      return attempt(i+1,false);
+    }
+    if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings page mein key dobara check karke dalen.';
+    return attempt(i+1,false);
+   }).catch(function(){
+     lastStatus=0;
+     if(!retried)return geminiWait(1000).then(function(){return attempt(i,true);});
+     return attempt(i+1,false);
+   });
+  }
+  return geminiQueued(function(){return attempt(0,false);});
  }).catch(function(){
-   return 'Internet tak nahi pohanch saka. Connection check karein; offline commands phir bhi chalte rahenge.';
+   return 'Internet tak nahi pohanch saki. Connection check karein; offline commands phir bhi chalte rahenge.';
  });
 }
 /* Voice note samajhna: transcript pehle, na mile to Gemini audio (apni key). */
@@ -695,6 +732,59 @@ function savedDevices(){
  try{var s=JSON.parse(localStorage.getItem('netvora_saved')||'[]');if(Array.isArray(s)&&s.length)return Promise.resolve(s);}catch(e){}
  if(!isAndroid&&window.fetch)return fetch('/api/all').then(function(r){return r.json();}).then(function(j){return j.devices||[];}).catch(function(){return [];});
  return Promise.resolve([]);
+}
+function deviceKind(d){
+ var t=((d.type||'')+' '+(d.category||'')+' '+(d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')).toLowerCase();
+ if(/\bnvr\b|network video/.test(t))return 'NVR';
+ if(/\b(dvr|xvr)\b/.test(t))return 'DVR';
+ if(/camera|ipc|ipcam|cctv/.test(t))return 'Camera';
+ if(/zkteco|\bzk\b|attendance|access/.test(t))return 'ZK';
+ if(/router|switch|gateway/.test(t))return 'Router/Switch';
+ if(/mobile|phone/.test(t))return 'Mobile';
+ if(/laptop|desktop|\bpc\b/.test(t))return 'Laptop/PC';
+ return 'Other';
+}
+function deviceBrand(d){
+ var b=String(d.brand||d.vendor||'').trim();if(b)return b;
+ var t=((d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')+' '+(d.type||'')).toLowerCase();
+ var pairs=[['hikvision','Hikvision'],['dahua','Dahua'],['imou','Dahua'],['uniview','UNV'],['unv','UNV'],['wisenet','Wisenet'],['hanwha','Wisenet'],['cp plus','CP Plus'],['cpplus','CP Plus'],['zkteco','ZKTeco'],['ezviz','EZVIZ']];
+ for(var i=0;i<pairs.length;i++)if(t.indexOf(pairs[i][0])>=0)return pairs[i][1];
+ return 'Unknown brand';
+}
+function savedBreakdown(list){
+ var kinds={},brands={},online=0,offline=0;
+ (list||[]).forEach(function(d){
+   var k=deviceKind(d);kinds[k]=(kinds[k]||0)+1;
+   var b=deviceBrand(d);brands[b]=(brands[b]||0)+1;
+   var st=String(d.status||'').toLowerCase();
+   if(/online|up|reachable/.test(st))online++;else if(/offline|down|unreachable/.test(st))offline++;
+ });
+ return {total:(list||[]).length,kinds:kinds,brands:brands,online:online,offline:offline};
+}
+function savedBreakdownText(list){
+ var b=savedBreakdown(list);
+ function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' '+o[k];}).join(', ');}
+ return 'saved devices total '+b.total+(b.total?' ('+part(b.kinds)+'; brand: '+part(b.brands)+')':'');
+}
+function savedAnswer(t){
+ return savedDevices().then(function(list){
+  CTX.lastSaved=list;
+  var b=savedBreakdown(list);
+  if(!b.total)return 'Saved Devices mein abhi koi device nahi hai Mussawar. Scan karke Save dabao, phir main gin kar bata dungi.';
+  function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' <b>'+o[k]+'</b>';}).join(', ');}
+  var want=/\bnvr\b/.test(t)?'NVR':/\b(dvr|xvr)\b/.test(t)?'DVR':/camera|cam\b/.test(t)?'Camera':'';
+  var brandWant='';Object.keys(b.brands).forEach(function(br){if(t.indexOf(br.toLowerCase())>=0)brandWant=br;});
+  var head='Total saved device <b>'+b.total+'</b> hain Mussawar.<br>Type: '+part(b.kinds)+'.<br>Brand: '+part(b.brands)+'.';
+  if(b.online||b.offline)head+='<br>Online <b>'+b.online+'</b>, Offline <b>'+b.offline+'</b>.';
+  var match=list.filter(function(d){return (!want||deviceKind(d)===want)&&(!brandWant||deviceBrand(d)===brandWant);});
+  if((want||brandWant)&&match.length){
+    head+='<br><br>'+(want||brandWant)+' wale <b>'+match.length+'</b>:<br>'+match.slice(0,16).map(function(d){
+      return '&bull; <b>'+esc(d.name||d.hostname||d.ip||'Device')+'</b> '+esc(d.ip||'')+' '+esc(deviceBrand(d))+(d.model?' '+esc(d.model):'');
+    }).join('<br>');
+  }
+  head+='<br>Saved Devices page par filter bhi laga diye hain: All / Camera / NVR / DVR / Brand / Online / Offline, search ke saath.';
+  return head;
+ });
 }
 function searchSaved(q){
  return savedDevices().then(function(list){
@@ -1276,10 +1366,21 @@ function handle(raw,opts){
    return;
  }
  if(ip&&/(search|dhundo|find|saved|dikhao)/.test(t)){searchSaved(ip).then(done);return;}
+ if(/whatsapp/.test(t)&&/(type|bhejo|send|likho|msg|message)/.test(t)){
+   done('WhatsApp par main khud message type/send nahi kar sakti Mussawar, Android ijazat nahi deta. Tum batao kya kehna hai, main ready message likh dungi, tum copy karke bhej dena.');
+   return;
+ }
+ if(/filter/.test(t)&&/(saved|device|search|app)/.test(t)){
+   openPage('saved');
+   savedAnswer(t).then(function(r){done('Filters bana diye hain Mussawar, Saved Devices khol diya hai.<br>'+r);});
+   return;
+ }
+ var savedCountIntent=(/(saved|device)/.test(t)&&/(total|kitne|kitni|count|breakdown|camera|nvr|dvr|brand|online|offline)/.test(t))||(/^(un men se|unme se|in men se|inme se)/.test(t)&&/(camera|nvr|dvr|kitne|kitni)/.test(t))||(/camera kitne|kitne camera|nvr kitne|kitne nvr/.test(t));
+ if(savedCountIntent){savedAnswer(t).then(done);return;}
  if(/saved/.test(t)){
-   var q2=t.replace(/.*saved(?:\s+devices?)?\s*/,'').replace(/\b(dikhao|search karo|search|dhundo|kholo|open)\b/g,'').trim();
+   var q2=t.replace(/.*saved(?:\s+devices?)?\s*/,'').replace(/\b(dikhao|search karo|search|dhundo|kholo|open|btao|batao|bata|total|kitne|kitni|hen|hain|hai|device|devices)\b/g,'').trim();
    if(q2&&q2.length>1){searchSaved(q2).then(done);}
-   else{openPage('saved');done('Saved Devices khol diye hain.');}
+   else{openPage('saved');savedAnswer(t).then(done);}
    return;
  }
  if(/(dhundo|search karo)$/.test(t)||/\bdhundo\b/.test(t)){

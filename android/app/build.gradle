@@ -10,8 +10,8 @@ android {
         applicationId "com.netvora.app"
         minSdk 24
         targetSdk 34
-        versionCode 289 // v1.5.12.27
-        versionName "1.5.12.27"
+        versionCode 290 // v1.5.12.28
+        versionName "1.5.12.28"
     }
 
     signingConfigs {

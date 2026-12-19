@@ -80,7 +80,7 @@ assert parsed["1.3.6.1.2.1.2.2.1.10.1"] == 123456, parsed
 v = json.load(open(os.path.join(ROOT, "version.json")))
 assert v["version"] == "1.5.12.27" and v["version_code"] == 289, v
 import app
-assert app.VERSION == "1.5.12.27" and app.VERSION_CODE == 289
+assert app.VERSION == "1.5.12.28" and app.VERSION_CODE == 290
 html = app.HTML.replace("/*netvora-extra-marker*/", app.EXTRA_JS)
 assert "NetvoraBandwidth" in html and "Bandwidth / Load" in html
 print("bandwidth_load tests ok")

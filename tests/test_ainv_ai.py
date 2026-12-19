@@ -7,7 +7,7 @@ def test_version_23():
     import json
     d = json.loads(read("version.json"))
     assert d["version"] == "1.5.12.27" and d["version_code"] == 289
-    assert "1.5.12.27" in read("app.py")
+    assert "1.5.12.28" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")

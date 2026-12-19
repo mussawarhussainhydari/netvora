@@ -46,6 +46,6 @@ const v=JSON.parse(read('version.json'));
 assert.equal(v.version,'1.5.12.27');
 assert.equal(v.versionCode,289);
 assert.equal(v.version_code,289);
-assert.match(read('android/app/build.gradle'),/versionCode 289/);
-assert.match(read('android/app/build.gradle'),/versionName "1.5.12.27"/);
+assert.match(read('android/app/build.gradle'),/versionCode 290/);
+assert.match(read('android/app/build.gradle'),/versionName "1.5.12.28"/);
 });
