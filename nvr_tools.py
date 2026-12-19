@@ -217,3 +217,327 @@ def test_camera_login(brand, ip, port, user, password):
     code, _ = http_auth_get(f'http://{ip}:{port or 80}{path}', user, password)
     return {'ok': code == 200,
             'message': 'camera accepted the login (HTTP 200).' if code == 200 else f'HTTP {code} from camera.'}
+
+
+# ---------------------------------------------------------------------------
+# Collect Data from NVR (v1.5.12.30): device info, channels, HDD health and
+# recording backup-days estimate for PPM/CRM reports. Official APIs only.
+# The admin password is used for these requests only: never saved, never
+# logged, never included in the returned snapshot. Camera passwords that an
+# NVR might return are deliberately NOT copied into the snapshot.
+# ---------------------------------------------------------------------------
+from datetime import datetime, timezone
+
+
+def http_auth_post(url, user, password, body, content_type='application/xml'):
+    mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+    mgr.add_password(None, url, user, password)
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPDigestAuthHandler(mgr),
+        urllib.request.HTTPBasicAuthHandler(mgr),
+    )
+    req = urllib.request.Request(url, data=body.encode('utf-8'), method='POST',
+                                 headers={'Content-Type': content_type})
+    try:
+        with opener.open(req, timeout=10) as r:
+            return r.status, r.read().decode('utf-8', 'ignore')
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode('utf-8', 'ignore')
+    except Exception as e:
+        return 0, str(e)
+
+
+def _blocks(xml, tag):
+    return re.findall(r'<' + tag + r'\b[^>]*>(.*?)</' + tag + r'>', xml or '', re.I | re.S)
+
+
+def _num(v, default=0.0):
+    try:
+        return float(str(v).strip())
+    except Exception:
+        return default
+
+
+def parse_hik_device_info(xml):
+    return {
+        'name': _tag(xml, 'deviceName'),
+        'model': _tag(xml, 'model'),
+        'serial': _tag(xml, 'serialNumber'),
+        'firmware': _tag(xml, 'firmwareVersion'),
+        'mac': _tag(xml, 'macAddress').upper(),
+        'type': _tag(xml, 'deviceType'),
+    }
+
+
+def parse_hik_channels(channels_xml, status_xml=''):
+    status = {}
+    for block in _blocks(status_xml, 'InputProxyChannelStatus'):
+        cid = _tag(block, 'id')
+        online = _tag(block, 'online').lower()
+        if cid:
+            status[cid] = 'Online' if online in ('true', '1', 'online') else (
+                'Offline' if online in ('false', '0', 'offline') else 'Unknown')
+    channels = []
+    for block in _blocks(channels_xml, 'InputProxyChannel'):
+        cid = _tag(block, 'id')
+        ip = _tag(block, 'ipAddress')
+        if not cid and not ip:
+            continue
+        channels.append({
+            'channel': cid or str(len(channels) + 1),
+            'name': _tag(block, 'name'),
+            'ip': ip,
+            'model': _tag(block, 'model') or _tag(block, 'deviceType'),
+            'serial': _tag(block, 'serialNumber'),
+            'status': status.get(cid, 'Unknown'),
+        })
+    channels.sort(key=lambda c: int(c['channel']) if str(c['channel']).isdigit() else 999)
+    return channels
+
+
+def _hdd_health(status):
+    s = str(status or '').strip().lower()
+    if s in ('ok', 'normal', 'healthy', 'good', 'online'):
+        return 'Healthy'
+    if s in ('error', 'abnormal', 'bad', 'failed', 'fault', 'offline', 'unformatted'):
+        return 'Problem (' + str(status) + ')'
+    return str(status or 'Unknown')
+
+
+def parse_hik_storage(xml):
+    disks = []
+    for block in _blocks(xml, 'hdd'):
+        capacity_mb = _num(_tag(block, 'capacity'))
+        free_mb = _num(_tag(block, 'freeSpace'))
+        if not capacity_mb and not _tag(block, 'status'):
+            continue
+        capacity_gb = round(capacity_mb / 1024, 1)
+        free_gb = round(free_mb / 1024, 1)
+        disks.append({
+            'id': _tag(block, 'id'),
+            'name': _tag(block, 'hddName') or ('HDD ' + (_tag(block, 'id') or str(len(disks) + 1))),
+            'type': _tag(block, 'hddType') or _tag(block, 'property'),
+            'status': _tag(block, 'status'),
+            'health': _hdd_health(_tag(block, 'status')),
+            'capacityGB': capacity_gb,
+            'freeGB': free_gb,
+            'usedPercent': round((1 - free_mb / capacity_mb) * 100) if capacity_mb else 0,
+        })
+    return disks
+
+
+def parse_hik_search_earliest(xml):
+    """Earliest recording startTime in a CMSearchResult, or ''."""
+    times = re.findall(r'<startTime>([^<]+)</startTime>', xml or '', re.I)
+    times = [t.strip() for t in times if t.strip()]
+    return min(times) if times else ''
+
+
+def _parse_iso(v):
+    v = str(v or '').strip().replace('Z', '+00:00')
+    try:
+        return datetime.fromisoformat(v)
+    except Exception:
+        return None
+
+
+def backup_days_from(earliest_iso, now=None):
+    start = _parse_iso(earliest_iso)
+    if not start:
+        return None
+    end = now or datetime.now(timezone.utc)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    days = (end - start).total_seconds() / 86400
+    return round(days, 1) if days >= 0 else None
+
+
+def _hik_search_body(track_ids, end_iso):
+    tracks = ''.join('<trackID>%d</trackID>' % t for t in track_ids)
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<CMSearchDescription><searchID>%s</searchID>'
+            '<trackIDList>%s</trackIDList>'
+            '<timeSpanList><timeSpan><startTime>2020-01-01T00:00:00Z</startTime>'
+            '<endTime>%s</endTime></timeSpan></timeSpanList>'
+            '<maxResults>5</maxResults><searchResultPostion>0</searchResultPostion>'
+            '<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>'
+            '</CMSearchDescription>' % (uuid.uuid4(), tracks, end_iso))
+
+
+def parse_dahua_kv(body):
+    out = {}
+    for line in (body or '').splitlines():
+        if '=' in line:
+            k, v = line.split('=', 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def parse_dahua_storage(body):
+    """Best-effort: storageDevice getDeviceAllInfo key=value variants."""
+    disks = []
+    groups = {}
+    for line in (body or '').splitlines():
+        m = re.match(r'(?:list|table\.StorageDevice|StorageDevice)\[(\d+)\]\.(?:Detail\[0\]\.)?(\w+)=(.*)',
+                     line.strip(), re.I)
+        if m:
+            groups.setdefault(int(m.group(1)), {})[m.group(2).lower()] = m.group(3).strip()
+    for idx in sorted(groups):
+        g = groups[idx]
+        capacity = _num(g.get('totalbytes') or g.get('capacity') or g.get('totalspace'))
+        free = _num(g.get('remainbytes') or g.get('freespace') or g.get('remainspace'))
+        # Dahua reports bytes in most firmwares; small values are already GB.
+        div = 1024 ** 3 if capacity > 100000 else 1
+        status = g.get('state') or g.get('status') or g.get('health') or ''
+        if not capacity and not status:
+            continue
+        disks.append({
+            'id': str(idx + 1),
+            'name': g.get('name') or ('HDD %d' % (idx + 1)),
+            'type': g.get('type') or '',
+            'status': status,
+            'health': _hdd_health(status),
+            'capacityGB': round(capacity / div, 1),
+            'freeGB': round(free / div, 1),
+            'usedPercent': round((1 - free / capacity) * 100) if capacity else 0,
+        })
+    return disks
+
+
+def collect_nvr(brand, ip, port, user, password, site='', label='',
+                http_get=None, http_post=None, now=None):
+    """Collect a PPM snapshot directly from an NVR. Password is used only
+    for the requests below and is never returned, saved or logged."""
+    http_get = http_get or http_auth_get
+    http_post = http_post or http_auth_post
+    brand = str(brand or '').strip()
+    ip = str(ip or '').strip()
+    collected = (now or datetime.now(timezone.utc)).isoformat()
+    snap = {
+        'ok': False, 'brand': brand, 'site': str(site or '').strip(),
+        'nvrName': str(label or '').strip() or 'NVR 1', 'ip': ip,
+        'collectedAt': collected,
+        'device': {'name': '', 'model': '', 'serial': '', 'firmware': '', 'mac': '', 'type': ''},
+        'channels': [], 'storage': [], 'backupDays': None,
+        'backupNote': 'Backup days API se nahi mila.',
+        'message': '', 'warnings': [],
+    }
+    if not ip or not user or not password:
+        snap['message'] = 'NVR IP, username aur admin password teeno chahiye.'
+        return snap
+    base = 'http://%s:%s' % (ip, port or 80)
+
+    if brand == 'Hikvision':
+        code, body = http_get(base + '/ISAPI/System/deviceInfo', user, password)
+        if code == 401:
+            snap['message'] = 'Login fail. NVR username/password aur HTTP port check karein.'
+            return snap
+        if code != 200:
+            snap['message'] = ('Hikvision ISAPI jawab nahi de raha (HTTP %s). '
+                               'IP, HTTP port aur ISAPI enable check karein.' % code)
+            return snap
+        snap['device'] = parse_hik_device_info(body)
+        code, channels_xml = http_get(base + '/ISAPI/ContentMgmt/InputProxy/channels', user, password)
+        if code != 200:
+            snap['warnings'].append('Channels API HTTP %s' % code)
+            channels_xml = ''
+        code_s, status_xml = http_get(base + '/ISAPI/ContentMgmt/InputProxy/channels/status', user, password)
+        if code_s != 200:
+            snap['warnings'].append('Channel status API HTTP %s, online/offline Unknown rahega.' % code_s)
+            status_xml = ''
+        snap['channels'] = parse_hik_channels(channels_xml, status_xml)
+        code_h, hdd_xml = http_get(base + '/ISAPI/ContentMgmt/Storage/hdd', user, password)
+        if code_h == 200:
+            snap['storage'] = parse_hik_storage(hdd_xml)
+        if not snap['storage']:
+            snap['warnings'].append('HDD health/capacity API se nahi mili (HTTP %s).' % code_h)
+        # Backup days: earliest recording found by content search (estimate).
+        end = now or datetime.now(timezone.utc)
+        end_iso = end.strftime('%Y-%m-%dT%H:%M:%SZ')
+        track_ids = []
+        for c in snap['channels'][:32]:
+            if str(c['channel']).isdigit():
+                track_ids.append(int(c['channel']) * 100 + 1)
+        if not track_ids:
+            track_ids = [101]
+        try:
+            code_r, search_xml = http_post(base + '/ISAPI/ContentMgmt/search', user, password,
+                                           _hik_search_body(track_ids, end_iso))
+        except Exception:
+            code_r, search_xml = 0, ''
+        earliest = parse_hik_search_earliest(search_xml) if code_r == 200 else ''
+        days = backup_days_from(earliest, end) if earliest else None
+        if days is not None:
+            snap['backupDays'] = days
+            snap['backupNote'] = ('Estimate: sab se purani recording %s mili, '
+                                  'lagbhag %s din backup.' % (earliest, days))
+        else:
+            snap['backupNote'] = ('Backup days API se nahi mila (recording search '
+                                  'HTTP %s / koi purani recording nahi mili).' % code_r)
+        snap['ok'] = True
+        snap['message'] = 'NVR se data collect ho gaya: %d channel, %d HDD.' % (
+            len(snap['channels']), len(snap['storage']))
+        return snap
+
+    if brand in ('Dahua', 'CP Plus'):
+        code, body = http_get(base + '/cgi-bin/magicBox.cgi?action=getSystemInfo', user, password)
+        if code == 401:
+            snap['message'] = 'Login fail. NVR username/password aur HTTP port check karein.'
+            return snap
+        if code != 200:
+            snap['message'] = ('Dahua CGI jawab nahi de raha (HTTP %s). '
+                               'IP, HTTP port check karein.' % code)
+            return snap
+        info = parse_dahua_kv(body)
+        snap['device'] = {
+            'name': info.get('deviceName', ''),
+            'model': info.get('deviceType', ''),
+            'serial': info.get('serialNumber', ''),
+            'firmware': info.get('version', ''),
+            'mac': info.get('macAddress', '').upper(),
+            'type': info.get('deviceType', ''),
+        }
+        code_v, ver_body = http_get(base + '/cgi-bin/magicBox.cgi?action=getSoftwareVersion', user, password)
+        if code_v == 200:
+            ver = parse_dahua_kv(ver_body)
+            snap['device']['firmware'] = ver.get('version') or snap['device']['firmware']
+        result = nvr_cameras(brand, ip, port, user, password) \
+            if http_get is http_auth_get else None
+        if result is None:
+            code_c, cfg = http_get(base + '/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice',
+                                   user, password)
+            found = {}
+            if code_c == 200:
+                for line in cfg.splitlines():
+                    m = re.match(r'table\.RemoteDevice\[(\d+)\]\.(\w+)=(.*)', line.strip())
+                    if m:
+                        c = found.setdefault(int(m.group(1)),
+                                             {'channel': int(m.group(1)) + 1, 'ip': '', 'name': '',
+                                              'model': '', 'serial': '', 'status': 'Unknown'})
+                        if m.group(2) == 'Address':
+                            c['ip'] = m.group(3).strip()
+                        elif m.group(2) in ('Name', 'DeviceName'):
+                            c['name'] = m.group(3).strip()
+            snap['channels'] = [found[k] for k in sorted(found) if found[k]['ip']]
+        else:
+            snap['channels'] = [{'channel': c.get('channel'), 'name': '', 'ip': c.get('ip', ''),
+                                 'model': '', 'serial': '', 'status': 'Unknown'}
+                                for c in result.get('cameras', [])]
+        code_h, hdd_body = http_get(base + '/cgi-bin/storageDevice.cgi?action=getDeviceAllInfo',
+                                    user, password)
+        if code_h == 200:
+            snap['storage'] = parse_dahua_storage(hdd_body)
+        if not snap['storage']:
+            snap['warnings'].append('HDD health/capacity Dahua API se nahi mili (HTTP %s).' % code_h)
+        snap['backupNote'] = 'Backup days Dahua API se nahi mila (best-effort collect).'
+        snap['ok'] = True
+        snap['message'] = 'NVR se data collect ho gaya (best-effort): %d channel, %d HDD.' % (
+            len(snap['channels']), len(snap['storage']))
+        return snap
+
+    snap['message'] = ('%s ke liye direct Collect abhi nahi hai. Hikvision ISAPI aur '
+                       'Dahua CGI support hai; is brand ke liye Excel/CSV import ya '
+                       'manufacturer tool use karein.' % (brand or 'Is brand'))
+    return snap

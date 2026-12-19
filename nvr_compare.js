@@ -1,0 +1,1376 @@
+/* AinView NVR Compare v1.5.12.30 (original code).
+   Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
+   columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
+   rows), keep it only on this device (localStorage), and compare it with
+   the latest network scan (serial first, MAC fallback, IP only when no
+   serial/MAC identity is available on one side).
+   Categories: Matched Online, IP Changed, On Network Not in NVR,
+   In NVR Not on Network, Duplicate (same serial/IP in 2+ NVR/channel).
+   Nothing is uploaded; the Excel file is parsed in the browser/app. */
+(function(){
+'use strict';
+function s(v){return v==null?'':String(v).trim();}
+function esc(v){return s(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function cleanCamName(v){var n=s(v).replace(/\s*[\(\[-]?\s*copy\s*[\)\]]?\s*$/i,'').trim();return n||s(v);}
+function normSerial(v){return s(v).toUpperCase().replace(/[^A-Z0-9]/g,'');}
+function normMac(v){
+  var h=s(v).toUpperCase().replace(/[^0-9A-F]/g,'');
+  if(h.length!==12||/^0+$/.test(h))return '';
+  return h.replace(/(..)(?=.)/g,'$1:');
+}
+function normIp(v){
+  var m=s(v).match(/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/);
+  if(!m)return '';
+  for(var i=1;i<=4;i++)if(Number(m[i])>255)return '';
+  return m[1]+'.'+m[2]+'.'+m[3]+'.'+m[4];
+}
+var CATEGORIES=['Matched Online','IP Changed','On Network Not in NVR','In NVR Not on Network','Duplicate'];
+
+/* ---------------- import parsing (Excel rows / CSV / paste) ---------------- */
+function headerField(cell){
+  var h=s(cell).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  if(!h)return '';
+  var map={'no':'channel','channel':'channel','ch':'channel','s no':'channel','sr no':'channel',
+    'status':'status','state':'status','online':'status',
+    'ip':'ip','ip address':'ip','camera ip':'ip','host':'ip',
+    'name':'name','camera name':'name','device name':'name','camera':'name',
+    'model':'model','device model':'model','type':'model',
+    'serial number':'serial','serial':'serial','serial no':'serial','sn':'serial','s n':'serial',
+    'mac':'mac','mac address':'mac','brand':'brand',
+    'nvr':'nvr','nvr name':'nvr','recorder':'nvr'};
+  return map[h]||'';
+}
+function cleanEntry(e,fallbackNvr,idx){
+  var out={nvr:s(e.nvr)||s(fallbackNvr)||'NVR 1',
+    channel:s(e.channel)||String(idx+1),status:s(e.status),ip:normIp(e.ip),
+    name:s(e.name),model:s(e.model),serial:s(e.serial),mac:normMac(e.mac),brand:s(e.brand)};
+  if(!out.ip&&!normSerial(out.serial)&&!out.mac&&!out.name)return null;
+  if(/^(no|channel|status|ip|name|model|serial)/i.test(out.name)&&!out.ip)return null;
+  return out;
+}
+/* rows: array of cell arrays from one sheet / one delimited block. */
+function rowsToEntries(rows,sheetName){
+  rows=(rows||[]).filter(function(r){return r&&r.some(function(c){return s(c)!=='';});});
+  if(!rows.length)return [];
+  var headerIdx=-1,fields=null;
+  for(var i=0;i<Math.min(rows.length,12);i++){
+    var f=rows[i].map(headerField);
+    var known=f.filter(Boolean);
+    if(known.length>=3&&known.indexOf('ip')>=0&&(known.indexOf('serial')>=0||known.indexOf('name')>=0||known.indexOf('model')>=0)){
+      headerIdx=i;fields=f;break;
+    }
+  }
+  var out=[],currentNvr=s(sheetName),perNvr={};
+  var start=headerIdx>=0?headerIdx+1:0;
+  for(var r=start;r<rows.length;r++){
+    var row=rows[r];
+    var nonEmpty=row.filter(function(c){return s(c)!=='';});
+    if(nonEmpty.length===1&&/^nvr\s*\d+/i.test(s(nonEmpty[0]))){currentNvr=s(nonEmpty[0]);continue;}
+    var e={};
+    if(fields){
+      fields.forEach(function(fld,idx){if(fld&&!e[fld])e[fld]=s(row[idx]);});
+    }else{
+      /* No | Status | IP | Name | Model | Serial Number (positional) */
+      var pos=['channel','status','ip','name','model','serial','mac'];
+      pos.forEach(function(fld,idx){e[fld]=s(row[idx]);});
+      if(!normIp(e.ip)&&normIp(e.status)){ /* IP-first paste: IP|Name|Model|Serial|MAC */
+        e={ip:s(row[0]),name:s(row[1]),model:s(row[2]),serial:s(row[3]),mac:s(row[4])};
+      }
+    }
+    var nvrName=s(e.nvr)||currentNvr||'NVR 1';
+    perNvr[nvrName]=(perNvr[nvrName]||0)+1;
+    var entry=cleanEntry(e,nvrName,perNvr[nvrName]-1);
+    if(entry)out.push(entry);
+  }
+  return out;
+}
+function splitDelimitedLine(line){
+  var delim='\t';
+  if(line.indexOf('\t')<0){
+    var counts={',':(line.match(/,/g)||[]).length,';':(line.match(/;/g)||[]).length,'|':(line.match(/\|/g)||[]).length};
+    delim=',';[';','|'].forEach(function(d){if(counts[d]>counts[delim])delim=d;});
+  }
+  if(delim!==',')return line.split(delim).map(function(c){return s(c).replace(/^"|"$/g,'');});
+  var out=[],cur='',q=false;
+  for(var i=0;i<line.length;i++){
+    var ch=line[i];
+    if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;
+    else if(ch===','){out.push(s(cur));cur='';}
+    else cur+=ch;
+  }
+  out.push(s(cur));
+  return out;
+}
+function parseDelimited(text,defaultNvr){
+  var rows=s(text).split(/\r\n|\r|\n/).filter(function(l){return s(l)!=='';}).map(splitDelimitedLine);
+  return rowsToEntries(rows,s(defaultNvr)||'NVR 1');
+}
+/* Manual / simulated scan paste: IP,Serial,MAC,Name,Model (header optional). */
+function parseScanText(text){
+  var rows=s(text).split(/\r\n|\r|\n/).filter(function(l){return s(l)!=='';}).map(splitDelimitedLine);
+  var out=[];
+  rows.forEach(function(row){
+    var f=row.map(headerField);
+    if(f.indexOf('ip')>=0&&f.filter(Boolean).length>=2)return; /* header */
+    var d={};
+    if(f.filter(Boolean).length>=2){f.forEach(function(fld,idx){if(fld)d[fld]=s(row[idx]);});}
+    else{d={ip:s(row[0]),serial:s(row[1]),mac:s(row[2]),name:s(row[3]),model:s(row[4])};}
+    var ip=normIp(d.ip);
+    if(!ip)return;
+    out.push({ip:ip,serial:s(d.serial),mac:normMac(d.mac),name:s(d.name),hostname:s(d.name),
+      model:s(d.model),brand:s(d.brand),status:'Online',source:'manual'});
+  });
+  return out;
+}
+
+/* ---------------- minimal .xlsx parser (zip + sheet XML) ---------------- */
+function decodeUtf8(bytes){
+  var t=new TextDecoder('utf-8').decode(bytes);
+  return t.charCodeAt(0)===0xfeff?t.slice(1):t;
+}
+function inflateRaw(bytes){
+  if(typeof DecompressionStream==='undefined')return Promise.reject(new Error('Excel kholne ke liye naya browser/app update chahiye (DecompressionStream nahi mila). CSV/paste use karein.'));
+  var stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Response(stream).arrayBuffer().then(function(b){return new Uint8Array(b);});
+}
+function unzipEntries(buf){
+  var bytes=new Uint8Array(buf),view=new DataView(buf);
+  if(bytes.length<22||bytes[0]!==0x50||bytes[1]!==0x4b)return Promise.reject(new Error('Ye Excel (.xlsx) file nahi lagti.'));
+  var eocd=-1;
+  for(var i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){
+    if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0)return Promise.reject(new Error('Excel file kharab hai (zip end record nahi mila).'));
+  var count=view.getUint16(eocd+10,true),offset=view.getUint32(eocd+16,true),entries=[];
+  for(var n=0;n<count;n++){
+    if(view.getUint32(offset,true)!==0x02014b50)break;
+    var nameLen=view.getUint16(offset+28,true),extraLen=view.getUint16(offset+30,true),
+        commentLen=view.getUint16(offset+32,true);
+    entries.push({method:view.getUint16(offset+10,true),
+      compSize:view.getUint32(offset+20,true),size:view.getUint32(offset+24,true),
+      localOffset:view.getUint32(offset+42,true),
+      name:decodeUtf8(bytes.slice(offset+46,offset+46+nameLen))});
+    offset+=46+nameLen+extraLen+commentLen;
+  }
+  function readOne(e){
+    if(e.size>20971520)return Promise.reject(new Error('Excel sheet bohat bari hai (20 MB se zyada).'));
+    var lo=e.localOffset;
+    if(view.getUint32(lo,true)!==0x04034b50)return Promise.reject(new Error('Excel file kharab hai.'));
+    var start=lo+30+view.getUint16(lo+26,true)+view.getUint16(lo+28,true);
+    var data=bytes.slice(start,start+e.compSize);
+    if(e.method===0)return Promise.resolve(data);
+    if(e.method===8)return inflateRaw(data);
+    return Promise.reject(new Error('Excel compression type support nahi: '+e.method));
+  }
+  var chain=Promise.resolve();
+  entries.forEach(function(e){chain=chain.then(function(){return readOne(e).then(function(d){e.data=d;});});});
+  return chain.then(function(){return entries;});
+}
+function xmlEntities(v){
+  return s(v).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&apos;/g,"'").replace(/&#x([0-9a-fA-F]+);/g,function(m,h){return String.fromCharCode(parseInt(h,16));})
+    .replace(/&#(\d+);/g,function(m,d){return String.fromCharCode(parseInt(d,10));})
+    .replace(/&amp;/g,'&');
+}
+function xmlAttr(tag,name){
+  var m=new RegExp(name.replace(':','\\:')+'\\s*=\\s*"([^"]*)"').exec(tag)||
+        new RegExp(name.replace(':','\\:')+"\\s*=\\s*'([^']*)'").exec(tag);
+  return m?xmlEntities(m[1]):'';
+}
+function sharedStrings(xml){
+  var out=[],re=/<si\b[^>]*>([\s\S]*?)<\/si>/g,m;
+  while((m=re.exec(xml||''))!==null){
+    var parts=[],tre=/<t\b[^>]*>([\s\S]*?)<\/t>/g,t;
+    while((t=tre.exec(m[1]))!==null)parts.push(xmlEntities(t[1]));
+    out.push(parts.join(''));
+  }
+  return out;
+}
+function columnIndex(ref){
+  var m=/^[A-Z]+/i.exec(ref||'');
+  if(!m)return -1;
+  var n=0,letters=m[0].toUpperCase();
+  for(var i=0;i<letters.length;i++)n=n*26+(letters.charCodeAt(i)-64);
+  return n-1;
+}
+function sheetRows(xml,shared){
+  var rows=[],rowRe=/<row\b[^>]*>([\s\S]*?)<\/row>/g,rm;
+  while((rm=rowRe.exec(xml||''))!==null){
+    var row=[],cellRe=/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g,cm;
+    while((cm=cellRe.exec(rm[1]))!==null){
+      var idx=columnIndex(xmlAttr(cm[1],'r'));
+      if(idx<0)idx=row.length;
+      var type=xmlAttr(cm[1],'t'),inner=cm[2]||'',value='';
+      if(type==='inlineStr'||/<is\b/.test(inner)){
+        var parts=[],tre=/<t\b[^>]*>([\s\S]*?)<\/t>/g,t;
+        while((t=tre.exec(inner))!==null)parts.push(xmlEntities(t[1]));
+        value=parts.join('');
+      }else{
+        var vm=/<v\b[^>]*>([\s\S]*?)<\/v>/.exec(inner);
+        if(vm)value=xmlEntities(vm[1]);
+        if(type==='s')value=shared[parseInt(value,10)]||'';
+        else if(type==='b')value=value==='1'?'TRUE':'FALSE';
+        else if(/^\d+\.0+$/.test(value))value=value.replace(/\.0+$/,'');
+      }
+      row[idx]=s(value);
+    }
+    if(row.some(function(c){return s(c)!=='';}))rows.push(row);
+  }
+  return rows;
+}
+/* Returns Promise<entries>. Sheets named like "NVR 1".."NVR 5" are used;
+   if no sheet name matches, every sheet is tried. */
+function parseXlsxBuffer(buf){
+  return unzipEntries(buf).then(function(zip){
+    var byName={};
+    zip.forEach(function(e){byName[e.name.toLowerCase()]=e;});
+    function textOf(name){var e=byName[name.toLowerCase()];return e?decodeUtf8(e.data):'';}
+    var shared=sharedStrings(textOf('xl/sharedStrings.xml'));
+    var relMap={},relRe=/<Relationship\b[^>]*>/g,rel,relsXml=textOf('xl/_rels/workbook.xml.rels');
+    while((rel=relRe.exec(relsXml))!==null)relMap[xmlAttr(rel[0],'Id')]=xmlAttr(rel[0],'Target');
+    var sheets=[],sheetRe=/<sheet\b[^>]*>/g,sm,workbookXml=textOf('xl/workbook.xml');
+    while((sm=sheetRe.exec(workbookXml))!==null){
+      var target=relMap[xmlAttr(sm[0],'r:id')]||relMap[xmlAttr(sm[0],'id')]||'';
+      if(!target)continue;
+      target=target.replace(/^\//,'').replace(/^xl\//,'').replace(/^(\.\.\/)+/,'');
+      sheets.push({name:xmlAttr(sm[0],'name'),path:'xl/'+target});
+    }
+    if(!sheets.length){
+      sheets=zip.filter(function(e){return /^xl\/worksheets\/[^\/]+\.xml$/i.test(e.name);})
+        .sort(function(a,b){return a.name.localeCompare(b.name);})
+        .map(function(e){return {name:'',path:e.name};});
+    }
+    var nvrSheets=sheets.filter(function(sh){return /nvr/i.test(sh.name);});
+    var use=nvrSheets.length?nvrSheets:sheets;
+    var all=[];
+    use.forEach(function(sh){
+      var xml=textOf(sh.path);
+      if(xml)all=all.concat(rowsToEntries(sheetRows(xml,shared),sh.name||'NVR 1'));
+    });
+    if(!all.length)throw new Error('Excel mein NVR camera list nahi mili. Sheets "NVR 1".."NVR 5" aur columns No | Status | IP | Name | Model | Serial Number check karein.');
+    return all;
+  });
+}
+
+/* ---------------- compare engine ---------------- */
+function normDevice(d){
+  d=d||{};
+  return {ip:normIp(d.ip||d.ipv4||d.address||d.host),serial:s(d.serial||d.serial_number||d.sn),
+    mac:normMac(d.mac||d.mac_address),name:s(d.hostname||d.name),model:s(d.model),
+    brand:s(d.brand||d.vendor||d.manufacturer),status:s(d.status)||'Online'};
+}
+function compare(nvrEntries,networkDevices){
+  var entries=(nvrEntries||[]).map(function(e,i){return cleanEntry(e,e&&e.nvr,i);}).filter(Boolean);
+  var devices=(networkDevices||[]).map(normDevice).filter(function(d){return d.ip||normSerial(d.serial)||d.mac;});
+  var bySerial={},byMac={},byIp={};
+  devices.forEach(function(d){
+    var ser=normSerial(d.serial);
+    if(ser&&!bySerial[ser])bySerial[ser]=d;
+    if(d.mac&&!byMac[d.mac])byMac[d.mac]=d;
+    if(d.ip&&!byIp[d.ip])byIp[d.ip]=d;
+  });
+  var rows=[],matchedDevices={};
+  function devKey(d){return d.ip+'|'+normSerial(d.serial)+'|'+d.mac;}
+  entries.forEach(function(e){
+    var ser=normSerial(e.serial),dev=null,matchBy='';
+    if(ser&&bySerial[ser]){dev=bySerial[ser];matchBy='serial';}
+    else if(e.mac&&byMac[e.mac]){dev=byMac[e.mac];matchBy='MAC';}
+    else if(e.ip&&byIp[e.ip]){
+      var cand=byIp[e.ip];
+      /* IP-only match only when identity is missing on one side; if both
+         serials exist and differ it is a different camera on that IP. */
+      if((!ser&&!e.mac)||(!normSerial(cand.serial)&&!cand.mac)){dev=cand;matchBy='IP (serial/MAC nahi mila)';}
+    }
+    if(dev){
+      matchedDevices[devKey(dev)]=true;
+      var changed=!!(e.ip&&dev.ip&&e.ip!==dev.ip);
+      rows.push({category:changed?'IP Changed':'Matched Online',nvr:e.nvr,channel:e.channel,
+        name:cleanCamName(e.name||dev.name),model:e.model||dev.model,serial:e.serial||dev.serial,
+        mac:dev.mac||e.mac,oldIp:e.ip,newIp:dev.ip,ip:dev.ip,status:e.status||dev.status,
+        matchBy:matchBy,
+        detail:changed?('IP badal gaya: '+e.ip+' -> '+dev.ip+' ('+e.nvr+' channel '+e.channel+')')
+                       :('Online hai, '+matchBy+' se match ('+e.nvr+' channel '+e.channel+')')});
+    }else{
+      rows.push({category:'In NVR Not on Network',nvr:e.nvr,channel:e.channel,name:cleanCamName(e.name),
+        model:e.model,serial:e.serial,mac:e.mac,oldIp:e.ip,newIp:'',ip:e.ip,status:e.status,
+        matchBy:'',detail:'NVR list mein hai, network scan mein nahi mila ('+e.nvr+' channel '+e.channel+')'});
+    }
+  });
+  devices.forEach(function(d){
+    if(matchedDevices[devKey(d)])return;
+    rows.push({category:'On Network Not in NVR',nvr:'',channel:'',name:cleanCamName(d.name),model:d.model,
+      serial:d.serial,mac:d.mac,oldIp:'',newIp:d.ip,ip:d.ip,status:d.status,matchBy:'',
+      detail:'Network par online hai, kisi NVR list mein nahi'});
+  });
+  /* Duplicates inside the NVR list: same serial or same IP on 2+ channels. */
+  var dupGroups=[];
+  function dupScan(keyFn,kind,label){
+    var groups={};
+    entries.forEach(function(e){
+      var k=keyFn(e);
+      if(!k)return;
+      (groups[k]=groups[k]||[]).push(e);
+    });
+    Object.keys(groups).forEach(function(k){
+      var g=groups[k];
+      if(g.length<2)return;
+      var where=g.map(function(e){return e.nvr+' Ch '+e.channel;});
+      var nvrCount={};g.forEach(function(e){nvrCount[e.nvr]=1;});
+      nvrCount=Object.keys(nvrCount).length;
+      var line=nvrCount>1?('Ye camera '+nvrCount+' NVR mein hai: '+where.join(', '))
+        :('Ye camera ek hi NVR mein '+g.length+' channel par hai: '+where.join(', '));
+      var camName='';g.forEach(function(e){if(!camName&&s(e.name))camName=cleanCamName(e.name);});
+      dupGroups.push({kind:kind,value:kind==='serial'?g[0].serial:g[0].ip,where:where,
+        line:line,nvrCount:nvrCount,name:camName,entries:g});
+      rows.push({category:'Duplicate',nvr:g.map(function(e){return e.nvr;}).join(' + '),
+        channel:g.map(function(e){return e.channel;}).join(' + '),
+        name:camName,locations:where.join(', '),nvrCount:nvrCount,
+        model:g[0].model,serial:kind==='serial'?g[0].serial:(g[0].serial||''),
+        mac:g[0].mac||'',oldIp:kind==='ip'?g[0].ip:'',newIp:'',ip:g[0].ip,status:'',
+        matchBy:'',detail:line});
+    });
+  }
+  dupScan(function(e){return normSerial(e.serial);},'serial','Serial');
+  dupScan(function(e){return e.ip;},'ip','IP');
+  var totals={network:devices.length,nvr:entries.length,matched:0,ipChanged:0,
+    notInNvr:0,notOnNetwork:0,duplicate:dupGroups.length};
+  rows.forEach(function(r){
+    if(r.category==='Matched Online')totals.matched++;
+    else if(r.category==='IP Changed')totals.ipChanged++;
+    else if(r.category==='On Network Not in NVR')totals.notInNvr++;
+    else if(r.category==='In NVR Not on Network')totals.notOnNetwork++;
+  });
+  var order={};CATEGORIES.forEach(function(c,i){order[c]=i;});
+  rows.sort(function(a,b){return order[a.category]-order[b.category]||
+    s(a.nvr).localeCompare(s(b.nvr))||(parseInt(a.channel,10)||0)-(parseInt(b.channel,10)||0)||
+    s(a.ip).localeCompare(s(b.ip));});
+  return {totals:totals,rows:rows,duplicates:dupGroups,entries:entries,devices:devices};
+}
+function summaryText(result){
+  if(!result||(!result.totals.nvr&&!result.totals.network)){
+    return 'NVR Compare khol diya hai. Pehle NVR list Excel (NVR 1..5 sheets) ya CSV/paste import karein, phir latest scan se compare hoga.';
+  }
+  var t=result.totals;
+  return 'NVR Compare: Network par '+t.network+' device, NVR list mein '+t.nvr+
+    ' channel. Matched Online '+t.matched+', IP Changed '+t.ipChanged+
+    ', On Network Not in NVR '+t.notInNvr+', In NVR Not on Network '+t.notOnNetwork+
+    ', Duplicate '+t.duplicate+'. Poori list NVR Compare page par hai.';
+}
+function csvCell(v){
+  var x=s(v);
+  return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;
+}
+function toCsv(result){
+  var lines=['Category,NVR,Channel,Name,Model,Serial Number,MAC,Old IP,New/Network IP,Status,Match By,Detail'];
+  ((result&&result.rows)||[]).forEach(function(r){
+    lines.push([r.category,r.nvr,r.channel,r.name,r.model,r.serial,r.mac,r.oldIp,
+      r.newIp||r.ip,r.status,r.matchBy,r.detail].map(csvCell).join(','));
+  });
+  return lines.join('\n')+'\n';
+}
+function filterRows(rows,category,query){
+  var q=s(query).toLowerCase();
+  return (rows||[]).filter(function(r){
+    if(category&&category!=='All'&&r.category!==category)return false;
+    if(!q)return true;
+    var hay=[r.category,r.nvr,r.channel,r.name,r.model,r.serial,r.mac,r.oldIp,r.newIp,r.ip,r.detail].join(' ').toLowerCase();
+    return q.split(/\s+/).every(function(w){return hay.indexOf(w)>=0;});
+  });
+}
+/* Clearly-labelled simulated sample (test/demo only, not site data). */
+function simulatedData(){
+  var entries=[
+    {nvr:'NVR 1',channel:'1',status:'Online',ip:'192.168.1.101',name:'Gate Camera',model:'DS-2CD2043G2-I',serial:'DS2CD2043G2I20240101AA001',mac:''},
+    {nvr:'NVR 1',channel:'2',status:'Online',ip:'192.168.1.102',name:'Parking Camera',model:'DS-2CD2143G2-I',serial:'DS2CD2143G2I20240101AA002',mac:''},
+    {nvr:'NVR 1',channel:'3',status:'Offline',ip:'192.168.1.103',name:'Store Camera',model:'IPC-HFW2431S',serial:'DHIPC20240101BB003',mac:''},
+    {nvr:'NVR 2',channel:'1',status:'Online',ip:'192.168.1.104',name:'Gate Camera',model:'DS-2CD2043G2-I',serial:'DS2CD2043G2I20240101AA001',mac:''},
+    {nvr:'NVR 2',channel:'2',status:'Online',ip:'192.168.1.105',name:'Office Camera',model:'IPC3245',serial:'UNV20240101CC005',mac:'6C:F1:7E:00:00:05'}
+  ];
+  var scan=[
+    {ip:'192.168.1.101',serial:'DS2CD2043G2I20240101AA001',mac:'94:E1:AC:00:00:01',name:'Gate Camera',model:'DS-2CD2043G2-I',brand:'Hikvision',status:'Online'},
+    {ip:'192.168.1.150',serial:'DS2CD2143G2I20240101AA002',mac:'94:E1:AC:00:00:02',name:'Parking Camera',model:'DS-2CD2143G2-I',brand:'Hikvision',status:'Online'},
+    {ip:'192.168.1.105',serial:'',mac:'6C:F1:7E:00:00:05',name:'Office Camera',model:'IPC3245',brand:'UNV',status:'Online'},
+    {ip:'192.168.1.180',serial:'DS2CD2387G2L20240101DD009',mac:'94:E1:AC:00:00:09',name:'New Camera',model:'DS-2CD2387G2-L',brand:'Hikvision',status:'Online'}
+  ];
+  return {entries:entries,scan:scan,simulated:true};
+}
+/* ---------------- Collect Data from NVR + PPM/CRM report ---------------- */
+function normalizeSnapshot(snap){
+  snap=snap||{};
+  var d=snap.device||{};
+  return {ok:!!snap.ok,brand:s(snap.brand),site:s(snap.site),
+    nvrName:s(snap.nvrName)||'NVR 1',ip:normIp(snap.ip)||s(snap.ip),
+    collectedAt:s(snap.collectedAt)||new Date().toISOString(),
+    device:{name:s(d.name),model:s(d.model),serial:s(d.serial),firmware:s(d.firmware),
+      mac:normMac(d.mac),type:s(d.type)},
+    channels:(snap.channels||[]).map(function(c,i){
+      return {channel:s(c.channel)||String(i+1),name:s(c.name),ip:normIp(c.ip)||s(c.ip),
+        model:s(c.model),serial:s(c.serial),
+        status:/online/i.test(s(c.status))?'Online':(/offline/i.test(s(c.status))?'Offline':'Unknown')};
+    }),
+    storage:(snap.storage||[]).map(function(h,i){
+      return {id:s(h.id)||String(i+1),name:s(h.name)||('HDD '+(i+1)),type:s(h.type),
+        status:s(h.status),health:s(h.health)||s(h.status)||'Unknown',
+        capacityGB:Number(h.capacityGB)||0,freeGB:Number(h.freeGB)||0,
+        usedPercent:Number(h.usedPercent)||0};
+    }),
+    backupDays:(snap.backupDays==null?null:Number(snap.backupDays)),
+    backupNote:s(snap.backupNote),message:s(snap.message),
+    warnings:(snap.warnings||[]).map(s),simulated:!!snap.simulated};
+}
+function snapshotKey(snap){
+  snap=normalizeSnapshot(snap);
+  return (snap.site||'site').toLowerCase()+'|'+(normSerial(snap.device.serial)||snap.ip||snap.nvrName.toLowerCase());
+}
+function channelsToEntries(snap){
+  snap=normalizeSnapshot(snap);
+  return snap.channels.map(function(c){
+    return {nvr:snap.nvrName,channel:c.channel,status:c.status,ip:c.ip,name:c.name,
+      model:c.model,serial:c.serial,mac:'',brand:snap.brand};
+  }).filter(function(e){return e.ip||normSerial(e.serial)||e.name;});
+}
+function channelKey(c){
+  return normSerial(c.serial)||('ch'+s(c.channel))||s(c.ip);
+}
+function compareSnapshots(prev,curr){
+  var out={newOffline:[],ipChanged:[],newCameras:[],backOnline:[],removed:[]};
+  if(!prev||!curr)return out;
+  var p=normalizeSnapshot(prev),c=normalizeSnapshot(curr);
+  var prevByKey={},prevByChannel={};
+  p.channels.forEach(function(ch){prevByKey[channelKey(ch)]=ch;prevByChannel[s(ch.channel)]=ch;});
+  var seen={};
+  c.channels.forEach(function(ch){
+    var old=prevByKey[channelKey(ch)]||prevByChannel[s(ch.channel)];
+    if(!old){out.newCameras.push(ch);return;}
+    seen[s(old.channel)]=1;
+    if(old.status==='Online'&&ch.status==='Offline')out.newOffline.push(ch);
+    if(old.status==='Offline'&&ch.status==='Online')out.backOnline.push(ch);
+    if(old.ip&&ch.ip&&old.ip!==ch.ip)out.ipChanged.push({channel:ch.channel,name:ch.name,oldIp:old.ip,newIp:ch.ip});
+  });
+  p.channels.forEach(function(ch){if(!seen[s(ch.channel)])out.removed.push(ch);});
+  return out;
+}
+function snapshotTotals(snap){
+  snap=normalizeSnapshot(snap);
+  var online=snap.channels.filter(function(c){return c.status==='Online';}).length;
+  var offline=snap.channels.filter(function(c){return c.status==='Offline';}).length;
+  return {total:snap.channels.length,online:online,offline:offline,
+    unknown:snap.channels.length-online-offline};
+}
+function ppmReportRows(snap,diff){
+  snap=normalizeSnapshot(snap);
+  var t=snapshotTotals(snap);
+  var rows=[
+    ['PPM / CRM Report',''],
+    ['Site',snap.site||'—'],
+    ['Date',snap.collectedAt],
+    ['NVR',snap.nvrName+' ('+snap.ip+')'],
+    ['Brand',snap.brand],
+    ['NVR Model',snap.device.model||'—'],
+    ['NVR Serial',snap.device.serial||'—'],
+    ['Firmware',snap.device.firmware||'—'],
+    ['Total Cameras',t.total],
+    ['Online',t.online],
+    ['Offline',t.offline],
+    ['Unknown Status',t.unknown],
+    ['Backup Days',snap.backupDays==null?'Not available':snap.backupDays],
+    ['Backup Note',snap.backupNote||'']
+  ];
+  snap.storage.forEach(function(h){
+    rows.push(['HDD '+h.id+' Health',h.health+' | Capacity '+h.capacityGB+' GB | Free '+h.freeGB+' GB | Used '+h.usedPercent+'%']);
+  });
+  if(!snap.storage.length)rows.push(['HDD Health','Not available from NVR API']);
+  rows.push(['',''],['Channel','Name','IP','Model','Serial Number','Status']);
+  snap.channels.forEach(function(c){
+    rows.push([c.channel,c.name,c.ip,c.model,c.serial,c.status]);
+  });
+  var offline=snap.channels.filter(function(c){return c.status==='Offline';});
+  rows.push(['',''],['Offline List','Channel','Name','IP']);
+  if(offline.length)offline.forEach(function(c){rows.push(['',c.channel,c.name,c.ip]);});
+  else rows.push(['','None','','']);
+  if(diff){
+    rows.push(['',''],['Changes Since Previous Snapshot','']);
+    rows.push(['New Offline',diff.newOffline.map(function(c){return 'Ch '+c.channel+' '+(c.name||c.ip);}).join('; ')||'None']);
+    rows.push(['IP Changed',diff.ipChanged.map(function(c){return 'Ch '+c.channel+' '+c.oldIp+' -> '+c.newIp;}).join('; ')||'None']);
+    rows.push(['New Cameras',diff.newCameras.map(function(c){return 'Ch '+c.channel+' '+(c.name||c.ip);}).join('; ')||'None']);
+    rows.push(['Back Online',diff.backOnline.map(function(c){return 'Ch '+c.channel+' '+(c.name||c.ip);}).join('; ')||'None']);
+  }
+  if(snap.simulated)rows.unshift(['SIMULATED DATA','Test sample — asal site data nahi']);
+  return rows;
+}
+function ppmReportCsv(snap,diff){
+  return ppmReportRows(snap,diff).map(function(r){return r.map(csvCell).join(',');}).join('\n')+'\n';
+}
+function ppmReportExcel(snap,diff){
+  /* SpreadsheetML (.xls) — Excel mein khulta hai, koi library nahi chahiye. */
+  function cell(v){
+    var x=esc(v);
+    return '<Cell><Data ss:Type="'+(typeof v==='number'?'Number':'String')+'">'+x+'</Data></Cell>';
+  }
+  var rows=ppmReportRows(snap,diff).map(function(r){
+    return '<Row>'+r.map(cell).join('')+'</Row>';
+  }).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n'+
+    '<?mso-application progid="Excel.Sheet"?>\n'+
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '+
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
+    '<Worksheet ss:Name="PPM Report"><Table>'+rows+'</Table></Worksheet></Workbook>\n';
+}
+function snapshotSummary(snap,diff){
+  snap=normalizeSnapshot(snap);
+  var t=snapshotTotals(snap);
+  var hdd=snap.storage.length?snap.storage.map(function(h){
+    return h.name+' '+h.health+' ('+h.capacityGB+' GB, free '+h.freeGB+' GB)';}).join('; ')
+    :'HDD health API se nahi mili';
+  var txt=(snap.site?snap.site+' — ':'')+snap.nvrName+' '+(snap.device.model||snap.brand)+
+    ': total '+t.total+', online '+t.online+', offline '+t.offline+
+    '. HDD: '+hdd+'. Backup days: '+(snap.backupDays==null?'not available':snap.backupDays)+'.';
+  if(diff&&(diff.newOffline.length||diff.ipChanged.length||diff.newCameras.length)){
+    txt+=' Pichli snapshot se: new offline '+diff.newOffline.length+
+      ', IP changed '+diff.ipChanged.length+', new camera '+diff.newCameras.length+'.';
+  }
+  return txt;
+}
+function simulatedCollect(){
+  var prev={ok:true,brand:'Hikvision',site:'SIMULATED Site',nvrName:'NVR 1',ip:'192.168.1.200',
+    collectedAt:'2026-12-01T10:00:00Z',simulated:true,
+    device:{name:'NVR',model:'DS-7732NI-K4',serial:'DS7732NI20240101SIM001',firmware:'V4.74.210',mac:'94:E1:AC:00:02:00',type:'NVR'},
+    channels:[
+      {channel:'1',name:'Gate Camera',ip:'192.168.1.101',model:'DS-2CD2043G2-I',serial:'DS2CD2043G2I20240101AA001',status:'Online'},
+      {channel:'2',name:'Parking Camera',ip:'192.168.1.102',model:'DS-2CD2143G2-I',serial:'DS2CD2143G2I20240101AA002',status:'Online'},
+      {channel:'3',name:'Store Camera',ip:'192.168.1.103',model:'IPC-HFW2431S',serial:'DHIPC20240101BB003',status:'Online'}
+    ],
+    storage:[{id:'1',name:'HDD 1',type:'SATA',status:'ok',health:'Healthy',capacityGB:3726,freeGB:410,usedPercent:89}],
+    backupDays:18.5,backupNote:'Estimate (SIMULATED).',message:'',warnings:[]};
+  var curr=JSON.parse(JSON.stringify(prev));
+  curr.collectedAt=new Date().toISOString();
+  curr.channels[1].ip='192.168.1.150';
+  curr.channels[2].status='Offline';
+  curr.channels.push({channel:'4',name:'Office Camera',ip:'192.168.1.105',model:'IPC3245',serial:'UNV20240101CC005',status:'Online'});
+  curr.backupDays=21.5;
+  curr.backupNote='Estimate: sab se purani recording mili (SIMULATED).';
+  curr.message='SIMULATED collect — test sample hai, asal NVR data nahi.';
+  return {previous:prev,current:curr};
+}
+/* ---------------- Total Report workbook (.xlsx, real Excel file) ----------------
+   Minimal xlsx writer: stored (uncompressed) zip entries + sheet XML with
+   inline strings. Same code laptop + Android, koi library nahi. */
+var CRC_TABLE=null;
+function crc32(bytes){
+  if(!CRC_TABLE){
+    CRC_TABLE=[];
+    for(var n=0;n<256;n++){
+      var c=n;
+      for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);
+      CRC_TABLE[n]=c>>>0;
+    }
+  }
+  var crc=0xFFFFFFFF;
+  for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&0xFF]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+  /* files: [{name, data:Uint8Array}] -> Uint8Array zip (stored, no compression) */
+  var enc=new TextEncoder(),chunks=[],central=[],offset=0;
+  function u16(v){return [v&255,(v>>8)&255];}
+  function u32(v){return [v&255,(v>>8)&255,(v>>16)&255,(v>>24)&255];}
+  files.forEach(function(f){
+    var nameBytes=enc.encode(f.name),crc=crc32(f.data),size=f.data.length;
+    var local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),
+      u16(0),u16(0x21),u32(crc),u32(size),u32(size),u16(nameBytes.length),u16(0)));
+    chunks.push(local,nameBytes,f.data);
+    var cen=new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),
+      u16(0),u16(0x21),u32(crc),u32(size),u32(size),u16(nameBytes.length),
+      u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset)));
+    central.push(cen,nameBytes);
+    offset+=local.length+nameBytes.length+size;
+  });
+  var centralSize=central.reduce(function(a,c){return a+c.length;},0);
+  var end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),
+    u16(files.length),u32(centralSize),u32(offset),u16(0)));
+  var all=chunks.concat(central,[end]);
+  var total=all.reduce(function(a,c){return a+c.length;},0);
+  var out=new Uint8Array(total),pos=0;
+  all.forEach(function(c){out.set(c,pos);pos+=c.length;});
+  return out;
+}
+function xmlEsc(v){
+  return s(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+function colName(i){
+  var name='';i+=1;
+  while(i>0){var r=(i-1)%26;name=String.fromCharCode(65+r)+name;i=Math.floor((i-1)/26);}
+  return name;
+}
+function sheetXml(rows){
+  var out=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
+  (rows||[]).forEach(function(row,ri){
+    out.push('<row r="'+(ri+1)+'">');
+    (row||[]).forEach(function(val,ci){
+      if(val==null||val==='')return;
+      var ref=colName(ci)+(ri+1);
+      if(typeof val==='number'&&isFinite(val)){
+        out.push('<c r="'+ref+'"><v>'+val+'</v></c>');
+      }else{
+        out.push('<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+
+          xmlEsc(val)+'</t></is></c>');
+      }
+    });
+    out.push('</row>');
+  });
+  out.push('</sheetData></worksheet>');
+  return out.join('');
+}
+function buildXlsx(sheets){
+  /* sheets: [{name, rows:[[cell,...],...]}] -> Uint8Array .xlsx */
+  var enc=new TextEncoder();
+  var used={},clean=sheets.map(function(sh,i){
+    var name=s(sh.name).replace(/[\\\/\?\*\[\]:]/g,' ').trim().slice(0,31)||('Sheet '+(i+1));
+    var base=name,n=2;
+    while(used[name.toLowerCase()]){name=(base.slice(0,28)+' '+n);n++;}
+    used[name.toLowerCase()]=1;
+    return {name:name,rows:sh.rows||[]};
+  });
+  var contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'+
+    '<Default Extension="xml" ContentType="application/xml"/>'+
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+
+    clean.map(function(sh,i){
+      return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" '+
+        'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    }).join('')+'</Types>';
+  var rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '+
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
+    clean.map(function(sh,i){
+      return '<sheet name="'+xmlEsc(sh.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';
+    }).join('')+'</sheets></workbook>';
+  var workbookRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+    clean.map(function(sh,i){
+      return '<Relationship Id="rId'+(i+1)+'" '+
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '+
+        'Target="worksheets/sheet'+(i+1)+'.xml"/>';
+    }).join('')+'</Relationships>';
+  var files=[
+    {name:'[Content_Types].xml',data:enc.encode(contentTypes)},
+    {name:'_rels/.rels',data:enc.encode(rels)},
+    {name:'xl/workbook.xml',data:enc.encode(workbook)},
+    {name:'xl/_rels/workbook.xml.rels',data:enc.encode(workbookRels)}
+  ];
+  clean.forEach(function(sh,i){
+    files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(sheetXml(sh.rows))});
+  });
+  return zipStore(files);
+}
+/* Total report data: latest snapshot per NVR (collect) and/or imported
+   entries grouped by NVR. compareResult rows feed Duplicate/IP-Changed. */
+function totalReportSheets(snapshots,entries,compareResult,meta){
+  meta=meta||{};
+  var snaps=(snapshots||[]).map(normalizeSnapshot).filter(function(x){return x.channels.length||x.device.model;});
+  var byNvr={};
+  snaps.forEach(function(snap){byNvr[snap.nvrName]=snap;});
+  var entryGroups={};
+  (entries||[]).forEach(function(e){
+    var nvr=s(e.nvr)||'NVR 1';
+    (entryGroups[nvr]=entryGroups[nvr]||[]).push(e);
+  });
+  var nvrNames={};
+  Object.keys(byNvr).forEach(function(k){nvrNames[k]=1;});
+  Object.keys(entryGroups).forEach(function(k){nvrNames[k]=1;});
+  var names=Object.keys(nvrNames).sort();
+  var site=meta.site||(snaps[0]&&snaps[0].site)||'';
+  var date=meta.date||new Date().toISOString();
+  var simulated=!!meta.simulated||snaps.some(function(x){return x.simulated;});
+  var summary=[];
+  if(simulated)summary.push(['SIMULATED DATA','Test sample — asal site data nahi']);
+  summary.push(['Total Report',''],['Site',site||'—'],['Date',date],[''],
+    ['NVR','Brand','Model','Serial','Firmware / Version','IP','Total','Online','Offline',
+     'HDD Health','HDD Capacity (GB)','HDD Free (GB)','Backup Days','Collected At']);
+  var sheets=[{name:'Summary',rows:summary}];
+  var offlineRows=[['NVR','No','Status','Name','IP','Model','Serial Number']];
+  var offlineSeen={};
+  function addOffline(nvr,c){
+    var key=nvr+'|'+s(c.channel)+'|'+s(c.ip)+'|'+normSerial(c.serial);
+    if(offlineSeen[key])return;offlineSeen[key]=1;
+    offlineRows.push([nvr,c.channel,'Offline',c.name||'',c.ip||'',c.model||'',c.serial||'']);
+  }
+  names.forEach(function(name){
+    var snap=byNvr[name];
+    var channels,total,online,offline;
+    if(snap){
+      channels=snap.channels;
+      var t=snapshotTotals(snap);total=t.total;online=t.online;offline=t.offline;
+      var hddHealth=snap.storage.length?snap.storage.map(function(h){
+        return h.name+': '+h.health;}).join('; '):'Not available';
+      var hddCap=snap.storage.reduce(function(a,h){return a+(h.capacityGB||0);},0);
+      var hddFree=snap.storage.reduce(function(a,h){return a+(h.freeGB||0);},0);
+      summary.push([name,snap.brand,snap.device.model||'—',snap.device.serial||'—',
+        snap.device.firmware||'—',snap.ip,total,online,offline,hddHealth,
+        snap.storage.length?Math.round(hddCap*10)/10:'—',
+        snap.storage.length?Math.round(hddFree*10)/10:'—',
+        snap.backupDays==null?'Not available':snap.backupDays,snap.collectedAt]);
+    }else{
+      channels=(entryGroups[name]||[]).map(function(e){
+        return {channel:e.channel,status:e.status||'Unknown',ip:e.ip,name:e.name,
+          model:e.model,serial:e.serial};
+      });
+      total=channels.length;
+      online=channels.filter(function(c){return /online/i.test(c.status);}).length;
+      offline=channels.filter(function(c){return /offline/i.test(c.status);}).length;
+      summary.push([name,'','—','—','—','',total,online,offline,
+        'Not available (Collect nahi hua)','—','—','Not available','']);
+    }
+    var rows=[['No','Status','IP','Name','Model','Serial Number']];
+    channels.forEach(function(c){
+      rows.push([isNaN(parseInt(c.channel,10))?c.channel:parseInt(c.channel,10),
+        c.status||'Unknown',c.ip||'',c.name||'',c.model||'',c.serial||'']);
+      if(/offline/i.test(c.status||''))addOffline(name,c);
+    });
+    sheets.push({name:name,rows:rows});
+  });
+  if(compareResult&&compareResult.rows){
+    compareResult.rows.forEach(function(r){
+      if(r.category==='In NVR Not on Network'){
+        addOffline(r.nvr||'',{channel:r.channel,name:r.name,ip:r.oldIp||r.ip,
+          model:r.model,serial:r.serial});
+      }
+    });
+  }
+  if(offlineRows.length===1)offlineRows.push(['None','','','','','','']);
+  sheets.push({name:'Offline',rows:offlineRows});
+  var dupRows=[['Type','NVR / Channel','Name','Old IP','New IP','Serial Number','Detail']];
+  if(compareResult&&compareResult.rows){
+    compareResult.rows.forEach(function(r){
+      if(r.category==='Duplicate'||r.category==='IP Changed'){
+        dupRows.push([r.category,r.locations||((r.nvr||'')+(r.channel?' / Ch '+r.channel:'')),
+          cleanCamName(r.name||''),r.oldIp||'',r.newIp||'',r.serial||'',r.detail||'']);
+      }
+    });
+  }
+  if(dupRows.length===1)dupRows.push(['None','','','','','','Duplicate ya IP Changed koi nahi']);
+  sheets.push({name:'Duplicate-IP Changed',rows:dupRows});
+  return sheets;
+}
+function buildTotalReportXlsx(snapshots,entries,compareResult,meta){
+  return buildXlsx(totalReportSheets(snapshots,entries,compareResult,meta));
+}
+var api={CATEGORIES:CATEGORIES,normSerial:normSerial,normMac:normMac,normIp:normIp,
+  rowsToEntries:rowsToEntries,parseDelimited:parseDelimited,parseScanText:parseScanText,
+  parseXlsxBuffer:parseXlsxBuffer,compare:compare,summaryText:summaryText,toCsv:toCsv,
+  filterRows:filterRows,simulatedData:simulatedData,cleanCamName:cleanCamName,
+  normalizeSnapshot:normalizeSnapshot,snapshotKey:snapshotKey,channelsToEntries:channelsToEntries,
+  compareSnapshots:compareSnapshots,snapshotTotals:snapshotTotals,ppmReportRows:ppmReportRows,
+  ppmReportCsv:ppmReportCsv,ppmReportExcel:ppmReportExcel,snapshotSummary:snapshotSummary,
+  simulatedCollect:simulatedCollect,crc32:crc32,zipStore:zipStore,buildXlsx:buildXlsx,
+  totalReportSheets:totalReportSheets,buildTotalReportXlsx:buildTotalReportXlsx};
+if(typeof module!=='undefined'&&module.exports){module.exports=api;}
+if(typeof document==='undefined')return;
+window.AinViewNvrCompare=api;
+
+/* ---------------- UI ---------------- */
+var STORE_KEY='ainview_nvr_compare_v1';
+var state={entries:[],manualScan:null,simulated:false,importedName:'',result:null,scanSource:'latest scan',view:{kind:'total',value:''},panel:'',page:'main'};
+try{
+  var saved=JSON.parse(localStorage.getItem(STORE_KEY)||'null');
+  if(saved&&Array.isArray(saved.entries)){
+    state.entries=saved.entries;state.manualScan=saved.manualScan||null;
+    state.simulated=!!saved.simulated;state.importedName=saved.importedName||'';
+  }
+}catch(e){}
+function el(id){return document.getElementById(id);}
+function persist(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify({entries:state.entries,
+    manualScan:state.manualScan,simulated:state.simulated,importedName:state.importedName}));}catch(e){}
+}
+function latestScanDevices(){
+  var lists=[];
+  if(Array.isArray(window.DEV))lists.push(window.DEV);
+  if(Array.isArray(window.SCAN)&&window.SCAN!==window.DEV)lists.push(window.SCAN);
+  if(Array.isArray(window.scanResultsData))lists.push(window.scanResultsData);
+  if(Array.isArray(window.lastDiscoveryDevices))lists.push(window.lastDiscoveryDevices);
+  var seen={},out=[];
+  lists.forEach(function(list){list.forEach(function(d){
+    var n=normDevice(d);
+    if(!n.ip&&!normSerial(n.serial)&&!n.mac)return;
+    var k=n.ip+'|'+normSerial(n.serial)+'|'+n.mac;
+    if(seen[k]){ /* merge identity from discovery into scan row */
+      var ex=seen[k];
+      if(!ex.serial&&n.serial)ex.serial=n.serial;
+      if(!ex.mac&&n.mac)ex.mac=n.mac;
+      if(!ex.model&&n.model)ex.model=n.model;
+      if(!ex.name&&n.name)ex.name=n.name;
+      return;
+    }
+    seen[k]=n;out.push(n);
+  });});
+  /* second pass: same IP rows from different sources merge */
+  var byIp={},merged=[];
+  out.forEach(function(d){
+    if(d.ip&&byIp[d.ip]){
+      var ex=byIp[d.ip];
+      if(!ex.serial&&d.serial)ex.serial=d.serial;
+      if(!ex.mac&&d.mac)ex.mac=d.mac;
+      if(!ex.model&&d.model)ex.model=d.model;
+      if(!ex.name&&d.name)ex.name=d.name;
+      return;
+    }
+    if(d.ip)byIp[d.ip]=d;
+    merged.push(d);
+  });
+  return merged;
+}
+function currentScan(){
+  if(state.manualScan)return state.manualScan;
+  return latestScanDevices();
+}
+function setStatus(msg,ok){
+  var n=el('nvcStatus');
+  if(n)n.innerHTML='<span style="color:'+(ok===false?'#f87171':'#22c55e')+'">'+esc(msg)+'</span>';
+}
+function badge(cat){
+  var colors={'Matched Online':'#14532d;color:#bbf7d0','IP Changed':'#713f12;color:#fde68a',
+    'On Network Not in NVR':'#1e3a5f;color:#bfdbfe','In NVR Not on Network':'#7f1d1d;color:#fecaca',
+    'Duplicate':'#581c87;color:#e9d5ff'};
+  return '<span style="background:'+(colors[cat]||'#334155;color:#e2e8f0')+';padding:2px 8px;border-radius:8px;font-size:11px;white-space:nowrap">'+esc(cat)+'</span>';
+}
+function liveOffline(result,scan){
+  /* Live/Offline: scan ho to compare result, warna NVR status. */
+  var byKey={};
+  result.rows.forEach(function(r){
+    if(r.nvr&&r.channel)byKey[r.nvr+'|'+r.channel]=r.category;
+  });
+  var map={};
+  state.entries.forEach(function(e){
+    var k=e.nvr+'|'+e.channel,cat=byKey[k],st='Unknown';
+    if(scan.length&&cat){
+      st=(cat==='Matched Online'||cat==='IP Changed')?'Live':'Offline';
+    }else if(/online/i.test(e.status||''))st='Live';
+    else if(/offline/i.test(e.status||''))st='Offline';
+    map[k]=st;
+  });
+  return map;
+}
+function detailItems(result,scan){
+  var stMap=liveOffline(result,scan),v=state.view;
+  if(v.kind==='category'){
+    return result.rows.filter(function(r){return r.category===v.value;}).map(function(r){
+      return {name:r.name,model:r.model,serial:r.serial,mac:r.mac,
+        ip:r.category==='IP Changed'?(r.oldIp+' -> '+r.newIp):(r.newIp||r.ip),
+        where:r.nvr?(r.nvr+(r.channel?' / Ch '+r.channel:'')):'Network',
+        note:r.category==='Duplicate'?r.detail:'',tag:r.category};
+    });
+  }
+  var rowByKey={};
+  result.rows.forEach(function(r){if(r.nvr&&r.channel)rowByKey[r.nvr+'|'+r.channel]=r;});
+  return state.entries.filter(function(e){
+    var st=stMap[e.nvr+'|'+e.channel];
+    if(v.kind==='live')return st==='Live';
+    if(v.kind==='offline')return st==='Offline';
+    if(v.kind==='nvr')return e.nvr===v.value;
+    return true;
+  }).map(function(e){
+    var r=rowByKey[e.nvr+'|'+e.channel]||{},st=stMap[e.nvr+'|'+e.channel];
+    return {name:e.name||r.name,model:e.model||r.model,serial:e.serial||r.serial,mac:r.mac||e.mac,
+      ip:(r.category==='IP Changed')?(r.oldIp+' -> '+r.newIp):(r.newIp||e.ip),
+      where:e.nvr+' / Ch '+e.channel,tag:st};
+  });
+}
+function viewTitle(){
+  var v=state.view;
+  if(v.kind==='total')return 'Total Camera';
+  if(v.kind==='live')return 'Live Camera';
+  if(v.kind==='offline')return 'Offline Camera';
+  if(v.kind==='nvr')return v.value+' Camera';
+  return v.value;
+}
+function render(){
+  var box=el('nvcResults'),tot=el('nvcTotals'),per=el('nvcPerNvr'),banner=el('nvcSimBanner');
+  if(!box)return;
+  var scan=currentScan();
+  state.result=compare(state.entries,scan);
+  var t=state.result.totals,stMap=liveOffline(state.result,scan);
+  var live=0,offline=0,perNvr={};
+  state.entries.forEach(function(e){
+    var st=stMap[e.nvr+'|'+e.channel];
+    if(st==='Live')live++;else if(st==='Offline')offline++;
+    var g=perNvr[e.nvr]=perNvr[e.nvr]||{total:0,live:0,offline:0};
+    g.total++;if(st==='Live')g.live++;else if(st==='Offline')g.offline++;
+  });
+  if(banner)banner.style.display=state.simulated?'block':'none';
+  /* panels: sirf chuna hua option khula */
+  ['import','collect','scan','report'].forEach(function(name){
+    var p=el('nvcPanel-'+name);
+    if(p)p.style.display=state.page===name?'block':'none';
+  });
+  var mainView=el('nvcView-main'),detailView=el('nvcView-detail');
+  if(mainView)mainView.style.display=state.page==='main'?'block':'none';
+  if(detailView)detailView.style.display=state.page==='detail'?'block':'none';
+  function card(kind,value,label,val,cls){
+    var on=state.view.kind===kind&&state.view.value===value;
+    return '<button type="button" class="nvc-card '+cls+(on?' nvc-card-on':'')+
+      '" data-nvc-kind="'+kind+'" data-nvc-value="'+esc(value)+'">'+
+      '<span class="nvc-card-num">'+val+'</span><span class="nvc-card-lb">'+esc(label)+'</span></button>';
+  }
+  if(tot){
+    tot.innerHTML=
+      card('total','','Total Camera',state.entries.length,'nvc-c-total')+
+      card('live','','Live',live,'nvc-c-live')+
+      card('offline','','Offline',offline,'nvc-c-off')+
+      card('category','Duplicate','Duplicate',t.duplicate,'nvc-c-dup')+
+      card('category','IP Changed','IP Changed',t.ipChanged,'nvc-c-ip')+
+      card('category','On Network Not in NVR','Not in NVR',t.notInNvr,'nvc-c-net')+
+      card('category','In NVR Not on Network','Not on Network',t.notOnNetwork,'nvc-c-miss');
+  }
+  if(per){
+    var names=Object.keys(perNvr).sort();
+    per.innerHTML=names.length?names.map(function(name){
+      var g=perNvr[name],on=state.view.kind==='nvr'&&state.view.value===name;
+      return '<button type="button" class="nvc-nvr'+(on?' nvc-card-on':'')+
+        '" data-nvc-kind="nvr" data-nvc-value="'+esc(name)+'">'+
+        '<span class="nvc-nvr-name">'+esc(name)+'</span>'+
+        '<span class="nvc-nvr-num">Camera '+g.total+'</span>'+
+        '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+'</span></button>';
+    }).join(''):'';
+  }
+  document.querySelectorAll('[data-nvc-kind]').forEach(function(b){
+    b.onclick=function(){
+      state.view={kind:b.getAttribute('data-nvc-kind'),value:b.getAttribute('data-nvc-value')||''};
+      state.page='detail';render();window.scrollTo(0,0);
+    };
+  });
+  var head=el('nvcDetailTitle');
+  var q=el('nvcSearch')?s(el('nvcSearch').value).toLowerCase():'';
+  var items=detailItems(state.result,scan);
+  if(q)items=items.filter(function(it){
+    return [it.name,it.ip,it.serial,it.model,it.where,it.note,it.tag].join(' ').toLowerCase().indexOf(q)>=0;
+  });
+  if(head)head.textContent=viewTitle()+' ('+items.length+')';
+  if(!state.entries.length&&!scan.length){
+    box.innerHTML='<p class="nvc-empty">Upar se Import Excel ya Collect from NVR chunein.</p>';
+    return;
+  }
+  if(!items.length){box.innerHTML='<p class="nvc-empty">Is section mein koi camera nahi.</p>';return;}
+  var cell=function(v){return esc(s(v)||'—');};
+  box.innerHTML=items.map(function(it){
+    var tagCls=it.tag==='Live'?'nvc-tag-live':(it.tag==='Offline'||it.tag==='In NVR Not on Network')?'nvc-tag-off':
+      it.tag==='Duplicate'?'nvc-tag-dup':'nvc-tag-mid';
+    return '<div class="nvc-item"><div class="nvc-item-top"><b>'+cell(it.name)+'</b>'+
+      '<span class="nvc-tag '+tagCls+'">'+esc(it.tag)+'</span></div>'+
+      '<div class="nvc-line"><span>IP</span><b>'+cell(it.ip)+'</b></div>'+
+      '<div class="nvc-line"><span>Serial</span><b class="nvc-serial">'+cell(it.serial)+'</b></div>'+
+      '<div class="nvc-line"><span>Model</span>'+cell(it.model)+'</div>'+
+      (it.note?'<div class="nvc-dup-line">'+esc(it.note)+'</div>'
+        :'<div class="nvc-line"><span>NVR</span>'+cell(it.where)+'</div>')+'</div>';
+  }).join('');
+}
+api.render=render;
+api.summary=function(){return summaryText(compare(state.entries,currentScan()));};
+api.open=function(){openCompare();return api.summary();};
+api.reportSummary=function(){return lastSnapshot?snapshotSummary(lastSnapshot,lastDiff):'';};
+function openCompare(){
+  var sec=el('page-nvrcompare')||el('nvrCompareTab');
+  if(sec&&sec.id==='page-nvrcompare'&&typeof window.Android!=='undefined'&&typeof window.go==='function'){
+    window.go('nvrcompare');
+  }else if(sec&&typeof window.tab==='function'){
+    window.tab(sec.id,document.querySelector('[data-tab="'+sec.id+'"]'));
+    if(sec.style.display==='none')sec.style.display='block';
+  }else if(sec){
+    document.querySelectorAll('section.page,section.tab').forEach(function(x){x.style.display='none';});
+    sec.style.display='block';
+  }
+  state.page='main';render();
+}
+function importEntries(entries,name){
+  if(!entries.length){setStatus('Koi NVR entry nahi mili. Columns check karein: No | Status | IP | Name | Model | Serial Number.',false);return;}
+  state.entries=entries;state.importedName=name||'';state.simulated=false;state.panel='';state.page='main';state.view={kind:'total',value:''};
+  persist();render();
+  var nvrs={};entries.forEach(function(e){nvrs[e.nvr]=1;});
+  setStatus(entries.length+' channel import ho gaye ('+Object.keys(nvrs).join(', ')+'). List sirf is device par save hai.');
+}
+function readFile(file){
+  if(!file)return;
+  setStatus('File parh rahi hun: '+file.name+' ...');
+  var done=function(buf){
+    if(/\.xlsx$|\.xlsm$/i.test(file.name)){
+      parseXlsxBuffer(buf).then(function(entries){importEntries(entries,file.name);})
+        .catch(function(e){setStatus(e.message||'Excel import fail ho gaya.',false);});
+    }else{
+      var text=decodeUtf8(new Uint8Array(buf));
+      importEntries(parseDelimited(text,el('nvcNvrName')?el('nvcNvrName').value:'NVR 1'),file.name);
+    }
+  };
+  if(file.arrayBuffer){file.arrayBuffer().then(done).catch(function(){setStatus('File nahi parhi gayi.',false);});}
+  else{
+    var r=new FileReader();
+    r.onload=function(){done(r.result);};
+    r.onerror=function(){setStatus('File nahi parhi gayi.',false);};
+    r.readAsArrayBuffer(file);
+  }
+}
+function exportCsv(){
+  var result=compare(state.entries,currentScan());
+  var csv=toCsv(result);
+  var blob=new Blob([csv],{type:'text/csv'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='ainview-nvr-compare-report.csv';
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  setStatus('CSV report download ho gayi ('+result.rows.length+' rows).');
+}
+/* ---- Collect from NVR UI: snapshot store + encrypted password ---- */
+var SNAP_KEY='ainview_nvr_snapshots_v1';
+var PW_KEY='ainview_nvc_pw_v1';
+var DEVICE_KEY='ainview_nvc_device_key_v1';
+var lastSnapshot=null,lastDiff=null;
+function loadSnapshots(){
+  try{var o=JSON.parse(localStorage.getItem(SNAP_KEY)||'{}');return o&&typeof o==='object'?o:{};}
+  catch(e){return {};}
+}
+function saveSnapshot(snap){
+  var all=loadSnapshots(),key=snapshotKey(snap);
+  var list=Array.isArray(all[key])?all[key]:[];
+  var prev=list.length?list[list.length-1]:null;
+  list.push(snap);list=list.slice(-10);all[key]=list;
+  try{localStorage.setItem(SNAP_KEY,JSON.stringify(all));}catch(e){}
+  return prev;
+}
+function b64encode(bytes){
+  var bin='';bytes.forEach(function(b){bin+=String.fromCharCode(b);});
+  return btoa(bin);
+}
+function b64decode(text){
+  var bin=atob(text),out=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+  return out;
+}
+function deviceCryptoKey(){
+  if(!window.crypto||!crypto.subtle)return Promise.resolve(null);
+  var raw=null;
+  try{raw=localStorage.getItem(DEVICE_KEY);}catch(e){}
+  if(!raw){
+    raw=b64encode(crypto.getRandomValues(new Uint8Array(32)));
+    try{localStorage.setItem(DEVICE_KEY,raw);}catch(e){}
+  }
+  return crypto.subtle.importKey('raw',b64decode(raw),'AES-GCM',false,['encrypt','decrypt'])
+    .catch(function(){return null;});
+}
+/* Password sirf is device par AES-GCM encrypted save hota hai (device key).
+   Chat, Gemini, logs ya repo mein kabhi nahi jata. */
+function rememberPassword(ip,user,pass){
+  if(!pass)return Promise.resolve(false);
+  return deviceCryptoKey().then(function(key){
+    if(!key)return false;
+    var iv=crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(pass))
+      .then(function(buf){
+        var all={};
+        try{all=JSON.parse(localStorage.getItem(PW_KEY)||'{}');}catch(e){}
+        all[ip+'|'+user]={iv:b64encode(iv),data:b64encode(new Uint8Array(buf))};
+        localStorage.setItem(PW_KEY,JSON.stringify(all));
+        return true;
+      }).catch(function(){return false;});
+  });
+}
+function forgetPassword(ip,user){
+  try{
+    var all=JSON.parse(localStorage.getItem(PW_KEY)||'{}');
+    delete all[ip+'|'+user];
+    localStorage.setItem(PW_KEY,JSON.stringify(all));
+  }catch(e){}
+}
+function recallPassword(ip,user){
+  var rec=null;
+  try{rec=(JSON.parse(localStorage.getItem(PW_KEY)||'{}'))[ip+'|'+user];}catch(e){}
+  if(!rec)return Promise.resolve('');
+  return deviceCryptoKey().then(function(key){
+    if(!key)return '';
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:b64decode(rec.iv)},key,b64decode(rec.data))
+      .then(function(buf){return new TextDecoder().decode(buf);})
+      .catch(function(){return '';});
+  });
+}
+function renderReportPreview(){
+  var box=el('nvcReport');
+  if(!box)return;
+  if(!lastSnapshot){box.innerHTML='';return;}
+  var snap=lastSnapshot,t=snapshotTotals(snap);
+  function row(k,v){return '<div class="nvc-line"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';}
+  var h='<div class="nvc-report"><b>PPM / CRM Report</b>'+
+    (snap.simulated?' <span class="nvc-tag nvc-tag-mid">SIMULATED DATA</span>':'')+
+    row('Site',snap.site||'—')+
+    row('NVR',snap.nvrName+' '+(snap.device.model||snap.brand)+' ('+snap.ip+')')+
+    row('Firmware',snap.device.firmware||'—')+
+    row('Camera','Total '+t.total+' • Live '+t.online+' • Offline '+t.offline)+
+    row('HDD',snap.storage.length?snap.storage.map(function(x){
+      return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; '):'Not available')+
+    row('Backup days',snap.backupDays==null?'Not available':snap.backupDays);
+  if(lastDiff&&(lastDiff.newOffline.length||lastDiff.ipChanged.length||lastDiff.newCameras.length)){
+    h+=row('Change','New offline '+lastDiff.newOffline.length+' • IP changed '+
+      lastDiff.ipChanged.length+' • New '+lastDiff.newCameras.length);
+  }
+  box.innerHTML=h+'</div>';
+}
+function applySnapshot(snap,prevOverride){
+  snap=normalizeSnapshot(snap);
+  var prev=(prevOverride!==undefined)?prevOverride:saveSnapshot(snap);
+  lastSnapshot=snap;
+  lastDiff=prev?compareSnapshots(prev,snap):null;
+  /* Collected channels feed NVR Compare directly (Excel ki zaroorat nahi). */
+  var entries=channelsToEntries(snap);
+  if(entries.length){
+    state.entries=state.entries.filter(function(e){return e.nvr!==snap.nvrName;}).concat(entries);
+    state.importedName='Collect: '+snap.nvrName+' ('+snap.ip+')';
+    state.simulated=!!snap.simulated;
+    state.panel='';state.page='report';state.view={kind:'nvr',value:snap.nvrName};
+    persist();
+  }
+  render();renderReportPreview();
+  return snap;
+}
+function collectRequest(payload){
+  if(window.Android&&typeof Android.collectNvr==='function'){
+    return new Promise(function(resolve,reject){
+      var done=false;
+      window.onNvrCollect=function(result){
+        if(done)return;done=true;
+        try{resolve(typeof result==='string'?JSON.parse(result):result);}
+        catch(e){reject(new Error('NVR collect jawab samajh nahi aaya.'));}
+      };
+      setTimeout(function(){if(!done){done=true;reject(new Error('NVR collect timeout. IP/port/network check karein.'));}},45000);
+      try{Android.collectNvr(payload.brand,payload.ip,String(payload.port||80),
+        payload.user,payload.password,payload.site||'',payload.label||'');}
+      catch(e){if(!done){done=true;reject(e);}}
+    });
+  }
+  return fetch('/api/nvr/collect',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)}).then(function(r){return r.json();});
+}
+function doCollect(){
+  var brand=el('nvcBrand').value,ip=s(el('nvcIp').value),port=parseInt(el('nvcPort').value,10)||80,
+      user=s(el('nvcUser').value),pass=el('nvcPass').value,
+      site=s(el('nvcSite').value),label=s(el('nvcLabel').value)||'NVR 1',
+      remember=el('nvcRemember').checked;
+  if(!ip||!user||!pass){setStatus('NVR IP, username aur admin password teeno likhein.',false);return;}
+  setStatus('NVR se data collect kar rahi hun ('+brand+' '+ip+')...');
+  el('nvcCollectBtn').disabled=true;
+  collectRequest({brand:brand,ip:ip,port:port,user:user,password:pass,site:site,label:label})
+    .then(function(result){
+      el('nvcCollectBtn').disabled=false;
+      if(!result||!result.ok){
+        setStatus((result&&result.message)||'Collect fail ho gaya.',false);
+        return;
+      }
+      if(remember){
+        rememberPassword(ip,user,pass).then(function(ok){
+          if(!ok)setStatus('Data collect ho gaya, lekin password encrypted save nahi ho saka (crypto available nahi).');
+        });
+      }else forgetPassword(ip,user);
+      el('nvcPass').value='';
+      var snap=applySnapshot(result);
+      setStatus(snapshotSummary(snap,lastDiff));
+    })
+    .catch(function(e){
+      el('nvcCollectBtn').disabled=false;
+      setStatus('Collect fail: '+(e&&e.message?e.message:e),false);
+    });
+}
+function downloadText(filename,text,mime){
+  var blob=new Blob([text],{type:mime||'text/plain'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+}
+function buildPage(){
+  if(el('nvrCompareTab')||el('page-nvrcompare'))return;
+  var android=!!document.querySelector('aside#sidebar')&&typeof window.Android!=='undefined';
+  var sec=document.createElement('section');
+  if(android){
+    if(typeof titles!=='undefined')titles.nvrcompare='NVR Compare';
+    var side=document.querySelector('aside#sidebar');
+    if(side&&!side.querySelector('[data-page="nvrcompare"]')){
+      var nb=document.createElement('button');
+      nb.className='nav';nb.setAttribute('data-page','nvrcompare');
+      nb.textContent='NVR Compare';nb.onclick=openCompare;
+      side.appendChild(nb);
+    }
+    sec.id='page-nvrcompare';sec.className='page';
+  }else{
+    var nav=document.querySelector('nav');
+    if(nav&&!nav.querySelector('[data-tab="nvrCompareTab"]')){
+      var b=document.createElement('button');
+      b.setAttribute('data-tab','nvrCompareTab');b.textContent='NVR Compare';
+      b.onclick=openCompare;
+      var anchor=nav.querySelector('[data-tab="nvrTab"]');
+      if(anchor&&anchor.nextSibling)nav.insertBefore(b,anchor.nextSibling);else nav.appendChild(b);
+    }
+    sec.id='nvrCompareTab';sec.className='tab';sec.style.display='none';
+  }
+  sec.innerHTML='<style>.nvc-wrap{max-width:980px;margin:0 auto}.nvc-sub{margin:2px 0 10px;opacity:.75;font-size:13px}.nvc-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}@media(min-width:700px){.nvc-opts{grid-template-columns:repeat(4,1fr)}}.nvc-opt{padding:13px 8px;border-radius:12px;border:1px solid #0e7490;background:#0e7490;color:#fff;font-weight:700;font-size:14px;cursor:pointer}.nvc-opt-on{background:#083344;outline:3px solid #22c55e}.nvc-panel{border:1px solid #cfe3d8;border-radius:14px;padding:14px;margin:8px 0;background:#fff;color:#10231b}.nvc-panel h3{margin:0 0 10px}.nvc-field{display:block;margin:0 0 10px;font-size:13px;font-weight:600}.nvc-field input,.nvc-field select,.nvc-field textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;background:#fff;color:#10231b}.nvc-btn{display:block;width:100%;box-sizing:border-box;padding:13px;margin:8px 0;border:0;border-radius:12px;background:#0e7a4f;color:#fff;font-weight:700;font-size:15px;cursor:pointer}.nvc-btn2{background:#e8f1ec;color:#0e3b2e;border:1px solid #b6c9bd}.nvc-check{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0}.nvc-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}@media(min-width:700px){.nvc-cards{grid-template-columns:repeat(4,1fr)}}.nvc-card{border:0;border-radius:14px;padding:14px 10px;color:#fff;cursor:pointer;text-align:left}.nvc-card-num{display:block;font-size:28px;font-weight:800;line-height:1.1}.nvc-card-lb{display:block;font-size:13px;font-weight:700;opacity:.95}.nvc-card-on{outline:3px solid #f59e0b;outline-offset:2px}.nvc-c-total{background:#0e3b2e}.nvc-c-live{background:#15803d}.nvc-c-off{background:#b91c1c}.nvc-c-dup{background:#7e22ce}.nvc-c-ip{background:#b45309}.nvc-c-net{background:#1d4ed8}.nvc-c-miss{background:#475569}.nvc-nvrs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}@media(min-width:700px){.nvc-nvrs{grid-template-columns:repeat(3,1fr)}}.nvc-nvr{border:1px solid #b6c9bd;border-radius:14px;padding:12px;background:#f2f8f4;color:#10231b;cursor:pointer;text-align:left}.nvc-nvr-name{display:block;font-weight:800;font-size:16px}.nvc-nvr-num{display:block;font-size:20px;font-weight:800;color:#0e7a4f}.nvc-nvr-sub{display:block;font-size:12px;opacity:.8}.nvc-search{width:100%;box-sizing:border-box;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;margin:6px 0 10px}.nvc-item{border:1px solid #d7e3ef;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff;color:#10231b}.nvc-item-top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px}.nvc-line{display:flex;gap:10px;padding:2px 0;font-size:13px;word-break:break-all}.nvc-line span{flex:0 0 62px;opacity:.65;font-weight:600}.nvc-serial{word-break:break-all}.nvc-tag{padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}.nvc-dup-line{margin-top:6px;padding:8px 10px;border-radius:9px;background:#f3e8ff;color:#581c87;font-size:13px;font-weight:700}.nvc-tag-live{background:#dcfce7;color:#166534}.nvc-tag-off{background:#fee2e2;color:#991b1b}.nvc-tag-dup{background:#f3e8ff;color:#6b21a8}.nvc-tag-mid{background:#fef3c7;color:#92400e}.nvc-empty{opacity:.75}.nvc-back{display:inline-block;padding:10px 16px;margin:0 0 10px;border:1px solid #0e7490;border-radius:10px;background:#fff;color:#0e7490;font-weight:800;font-size:15px;cursor:pointer}.nvc-page-title{margin:0 0 10px;font-size:22px}.nvc-report{border:1px solid #cfe3d8;border-radius:12px;padding:12px;background:#f8fbf9;color:#10231b;margin-top:10px}</style><div class="nvc-wrap"><h2>NVR Compare</h2>'+
+   '<div id="nvcSimBanner" style="display:none;background:#713f12;color:#fde68a;border-radius:10px;padding:8px 12px;margin:8px 0"><b>SIMULATED DATA</b> — test sample, asal data nahi.</div>'+
+   '<p id="nvcStatus"></p>'+
+   '<div id="nvcView-main">'+
+   '<div class="nvc-opts">'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-import">Import Excel</button>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-collect">Collect from NVR</button>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-scan">Scan Compare</button>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-report">Total Report Excel</button></div>'+
+   '<div class="nvc-cards" id="nvcTotals"></div>'+
+   '<div class="nvc-nvrs" id="nvcPerNvr"></div></div>'+
+   '<div class="nvc-panel" id="nvcPanel-import" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Import Excel</h3>'+
+   '<label class="nvc-field">Excel / CSV file<input type="file" id="nvcFile" accept=".xlsx,.xlsm,.csv,.txt"></label>'+
+   '<label class="nvc-field">NVR naam (CSV / paste)<input id="nvcNvrName" value="NVR 1"></label>'+
+   '<label class="nvc-field">Ya paste karein<textarea id="nvcPaste" rows="4" placeholder="No,Status,IP,Name,Model,Serial Number"></textarea></label>'+
+   '<button type="button" class="nvc-btn" id="nvcImportPaste">Import karein</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcClear">List saaf karein</button></div>'+
+   '<div class="nvc-panel" id="nvcPanel-collect" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Collect Data from NVR</h3>'+
+   '<label class="nvc-field">Site naam<input id="nvcSite" placeholder="Site / customer"></label>'+
+   '<label class="nvc-field">NVR naam<input id="nvcLabel" value="NVR 1"></label>'+
+   '<label class="nvc-field">Brand<select id="nvcBrand"><option>Hikvision</option><option>Dahua</option><option>CP Plus</option><option>UNV</option><option>Other</option></select></label>'+
+   '<label class="nvc-field">NVR IP<input id="nvcIp" placeholder="192.168.1.200" inputmode="decimal"></label>'+
+   '<label class="nvc-field">Port<input id="nvcPort" value="80" inputmode="numeric"></label>'+
+   '<label class="nvc-field">Username<input id="nvcUser" value="admin"></label>'+
+   '<label class="nvc-field">Password<input id="nvcPass" type="password" autocomplete="off"></label>'+
+   '<label class="nvc-check"><input type="checkbox" id="nvcRemember"> Password encrypted save karein (sirf is device par)</label>'+
+   '<button type="button" class="nvc-btn" id="nvcCollectBtn">Collect Data from NVR</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcSimCollect">Simulated test</button>'+
+   '</div>'+
+   '<div class="nvc-panel" id="nvcPanel-scan" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Scan Compare</h3>'+
+   '<button type="button" class="nvc-btn" id="nvcUseScan">Latest scan use karein</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcSimulated">Simulated sample (test)</button>'+
+   '<label class="nvc-field">Manual scan<textarea id="nvcManualScan" rows="4" placeholder="IP,Serial,MAC,Name,Model"></textarea></label>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcUseManual">Manual scan use karein</button></div>'+
+   '<div class="nvc-panel" id="nvcPanel-report" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Total Report Excel</h3>'+
+   '<button type="button" class="nvc-btn" id="nvcTotalReport">Total Report Excel (.xlsx) download</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcPpmCsv">PPM/CRM Report CSV</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcPpmExcel">PPM/CRM Report Excel</button>'+
+   '<button type="button" class="nvc-btn nvc-btn2" id="nvcExport">Export CSV report</button>'+
+   '<div id="nvcReport"></div></div>'+
+   '<div id="nvcView-detail" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button>'+
+   '<h3 class="nvc-page-title" id="nvcDetailTitle">Total Camera</h3>'+
+   '<input class="nvc-search" id="nvcSearch" placeholder="Search IP / serial / name">'+
+   '<div id="nvcResults"></div></div></div>';
+  (document.querySelector('main')||document.body).appendChild(sec);
+  el('nvcFile').onchange=function(){readFile(this.files&&this.files[0]);this.value='';};
+  el('nvcImportPaste').onclick=function(){
+    importEntries(parseDelimited(el('nvcPaste').value,el('nvcNvrName').value),'paste');
+  };
+  el('nvcClear').onclick=function(){
+    state.entries=[];state.manualScan=null;state.simulated=false;state.importedName='';
+    persist();render();setStatus('Imported NVR list saaf ho gayi.');
+  };
+  el('nvcUseScan').onclick=function(){
+    state.manualScan=null;state.simulated=false;state.panel='';state.page='main';state.view={kind:'total',value:''};persist();render();window.scrollTo(0,0);
+    setStatus('Latest scan use ho raha hai: '+latestScanDevices().length+' device. Scan purana hai to pehle Device Management mein naya scan karein.');
+  };
+  el('nvcSimulated').onclick=function(){
+    var sim=simulatedData();
+    state.entries=sim.entries;state.manualScan=sim.scan;state.simulated=true;
+    state.importedName='SIMULATED sample';state.panel='';state.page='main';state.view={kind:'total',value:''};persist();render();window.scrollTo(0,0);
+    setStatus('SIMULATED DATA load ho gaya — test sample hai, asal site data nahi.');
+  };
+  el('nvcUseManual').onclick=function(){
+    var rows=parseScanText(el('nvcManualScan').value);
+    if(!rows.length){setStatus('Manual scan mein koi device nahi mila. Format: IP,Serial,MAC,Name,Model',false);return;}
+    state.manualScan=rows;state.simulated=false;state.panel='';state.page='main';state.view={kind:'total',value:''};persist();render();window.scrollTo(0,0);
+    setStatus('Manual scan use ho raha hai: '+rows.length+' device.');
+  };
+  el('nvcExport').onclick=exportCsv;
+  el('nvcSearch').oninput=render;
+  ['import','collect','scan','report'].forEach(function(name){
+    el('nvcOpt-'+name).onclick=function(){
+      state.page=name;render();window.scrollTo(0,0);
+    };
+  });
+  document.querySelectorAll('[data-nvc-back]').forEach(function(b){
+    b.onclick=function(){state.page='main';render();window.scrollTo(0,0);};
+  });
+  el('nvcCollectBtn').onclick=doCollect;
+  el('nvcSimCollect').onclick=function(){
+    var sim=simulatedCollect();
+    saveSnapshot(sim.previous);
+    var snap=applySnapshot(sim.current);
+    setStatus('SIMULATED DATA collect ho gaya — test sample hai, asal NVR data nahi. '+snapshotSummary(snap,lastDiff));
+  };
+  el('nvcPpmCsv').onclick=function(){
+    if(!lastSnapshot){setStatus('Pehle NVR se Collect karein, phir PPM report export hogi.',false);return;}
+    downloadText('ainview-ppm-report.csv',ppmReportCsv(lastSnapshot,lastDiff),'text/csv');
+    setStatus('PPM/CRM CSV report download ho gayi.');
+  };
+  el('nvcPpmExcel').onclick=function(){
+    if(!lastSnapshot){setStatus('Pehle NVR se Collect karein, phir PPM report export hogi.',false);return;}
+    downloadText('ainview-ppm-report.xls',ppmReportExcel(lastSnapshot,lastDiff),'application/vnd.ms-excel');
+    setStatus('PPM/CRM Excel report download ho gayi.');
+  };
+  el('nvcTotalReport').onclick=function(){
+    var all=loadSnapshots(),snaps=[];
+    Object.keys(all).forEach(function(k){
+      var list=all[k];
+      if(Array.isArray(list)&&list.length)snaps.push(list[list.length-1]);
+    });
+    if(lastSnapshot&&!snaps.some(function(x){return snapshotKey(x)===snapshotKey(lastSnapshot);}))
+      snaps.push(lastSnapshot);
+    if(!snaps.length&&!state.entries.length){
+      setStatus('Pehle NVR se Collect karein ya NVR list import karein, phir Total Report banegi.',false);
+      return;
+    }
+    var result=compare(state.entries,currentScan());
+    var bytes=buildTotalReportXlsx(snaps,state.entries,result,
+      {site:lastSnapshot?lastSnapshot.site:'',simulated:state.simulated});
+    var blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='ainview-total-report-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+    setStatus('Total Report Excel download ho gayi: Summary + per-NVR sheets + Offline + Duplicate/IP-Changed'+
+      (state.simulated?' (SIMULATED DATA)':'')+'.');
+  };
+  var recall=function(){
+    recallPassword(s(el('nvcIp').value),s(el('nvcUser').value)).then(function(pw){
+      if(pw&&!el('nvcPass').value){el('nvcPass').value=pw;el('nvcRemember').checked=true;}
+    });
+  };
+  el('nvcIp').onchange=recall;el('nvcUser').onchange=recall;
+  renderReportPreview();
+  /* Home tile (Tools group), retry while home is still building. */
+  var tries=0;
+  (function addTile(){
+    tries++;
+    var groups=document.querySelectorAll('.nv-home-group'),done=false;
+    for(var i=0;i<groups.length;i++){
+      if(/Tools|Device/.test(groups[i].textContent)){
+        var grid=groups[i].querySelector('.nv-home-grid');
+        if(grid){
+          if(!grid.querySelector('[data-nvrcompare-tile]')){
+            var t=document.createElement('button');
+            t.className='nv-home-tile';t.setAttribute('data-nvrcompare-tile','1');
+            t.innerHTML='<span class="nv-home-ic" style="background:#0e7490"><svg viewBox="0 0 24 24"><path d="M8 7h13M8 12h13M8 17h13M3.5 7h.01M3.5 12h.01M3.5 17h.01"/></svg></span><span class="nv-home-lb">NVR Compare</span>';
+            t.onclick=openCompare;
+            grid.appendChild(t);
+          }
+          done=true;break;
+        }
+      }
+    }
+    if(!done&&tries<6)setTimeout(addTile,500);
+  })();
+  render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPage);
+else buildPage();
+})();

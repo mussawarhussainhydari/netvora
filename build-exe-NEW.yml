@@ -7,12 +7,14 @@ on:
     paths:
       - app.py
       - ainv_ai.py
+      - temporary_mode.py
       - full_control.py
       - laptop_tools.py
       - assistant.js
       - net_tools.py
       - nvr_tools.py
       - scanner_table.js
+      - nvr_compare.js
       - site_vault.js
       - version.json
       - assets/ainview-logo.b64
@@ -40,7 +42,7 @@ jobs:
           python-version: "3.12"
       - name: Check Python syntax and desktop shell
         run: |
-          python -m py_compile app.py ainv_ai.py full_control.py laptop_tools.py nvr_tools.py net_tools.py tools/make_icon.py
+          python -m py_compile app.py ainv_ai.py temporary_mode.py full_control.py laptop_tools.py nvr_tools.py net_tools.py tools/make_icon.py
           python tests/test_desktop_shell.py
           python -c "import app; assert 'AinView' in app.HTML; assert '<title>AinView</title>' in app.HTML; print('AinView branding OK')"
       - name: Install dependencies

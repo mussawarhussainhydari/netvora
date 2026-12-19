@@ -56,6 +56,12 @@ def quit_app():
     if _window is not None:
         try: _window.destroy()
         except Exception: pass
+    try:
+        import app as _ainview
+        if getattr(_ainview, "TEMPORARY", False):
+            _ainview._temp_mode.wipe_temp_dir(_ainview.TEMP_DIR)
+    except Exception:
+        pass
     os._exit(0)
 
 def _tray_icon_image():

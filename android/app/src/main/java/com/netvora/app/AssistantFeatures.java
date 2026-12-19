@@ -6,7 +6,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.29 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.30 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -24,6 +24,7 @@ var PAGES={
  saved:{a:'saved',d:'savedTab',label:'Saved Devices'},
  vault:{a:'vault',d:'vaultTab',label:'Site Vault'},
  bandwidth:{a:'bandwidth',d:'bandwidthTab',label:'Bandwidth / Load'},
+ nvrcompare:{a:'nvrcompare',d:'nvrCompareTab',label:'NVR Compare'},
  calculator:{a:'calculator',d:'calcTab',label:'Calculator'},
  batch:{a:'batch',d:'batchTab',label:'Batch IP Plan'},
  reset:{a:'reset',d:'resetTab',label:'Device Reset'},
@@ -38,6 +39,7 @@ function openPage(key){
  var p=PAGES[key];if(!p)return false;
  if(isAndroid){
    if(key==='bandwidth'&&!$('page-bandwidth')&&typeof window.tab==='function'){window.tab('bandwidthTab',document.querySelector('[data-tab=bandwidthTab]'));return true;}
+   if(key==='nvrcompare'&&!$('page-nvrcompare')&&typeof window.tab==='function'){window.tab('nvrCompareTab',document.querySelector('[data-tab=nvrCompareTab]'));return true;}
    if(typeof window.go==='function'&&$('page-'+p.a)){window.go(p.a);return true;}
    if(typeof window.tab==='function'&&$(p.d)){window.tab(p.d,document.querySelector('[data-tab='+p.d+']'));return true;}
  }else{
@@ -646,10 +648,6 @@ function askGemini(text){
    }
    var model=chain[i];GEMINI_LAST=Date.now();
    return geminiCall(model,text,useSearch,ctx).then(function(res){
-""";
-    }
-    private static String js2() {
-        return """
     lastStatus=res.status;
     if(res.status===200){
       var c=res.json&&res.json.candidates&&res.json.candidates[0];
@@ -733,6 +731,10 @@ var KB=[
  [/offline|band ho|nahi chal|no video|signal nahi/, 'Camera offline check, is tartib se:<br>1) PoE switch par port light aur camera ki power check karein.<br>2) Cable/connector test karein, doosri port par laga kar dekhein.<br>3) IP ping karein; reply na aaye to IP conflict ya cable masla hai.<br>4) NVR channel par IP, username, password aur protocol (ONVIF/manufacturer) dobara check karein.<br>5) AinView se scan karke dekhein camera network par nazar aata hai ya nahi.'],
  [/stutter|ruk ruk|slow|lag|freeze/, 'Camera ruk ruk kar chalna aam tor par bandwidth/uplink load hai. Har camera ka Mbps jama karein; total uplink capacity ke 70% se zyada ho to stutter hota hai. VLAN/IP series badalne se bandwidth nahi banti - rasta chaura karna padta hai: alag uplink, NVR core switch par, 10G ya LACP. AinView Bandwidth / Load page par total check karein.'],
  [/vlan|trunk|guest/, 'VLAN matlab ek switch ke andar alag alag network. AP par office + guest dono SSID hon to port <b>Trunk</b> rakhein taake dono VLAN ek cable par alag alag jayen. Guest ko camera tak rokne ke liye router/firewall par inter-VLAN block rule zaroor lagayen; sirf VLAN security nahi hai. Teen VLAN ke liye teen uplink nahi chahiye, ek trunk uplink sab le jata hai.'],
+""";
+    }
+    private static String js2() {
+        return """
  [/poe|power.*camera|camera.*power/, 'PoE mein do cheezein dekhein: per-port watt (aam camera 6-12W, PTZ zyada) aur switch ka total PoE budget. Total load budget se zyada ho to kuch port band ho jate hain. Maslan likhein: "16 camera poe" to main hisaab kar dungi.'],
  [/ip conflict|duplicate ip|same ip/, 'IP conflict ki nishani: camera kabhi aata hai kabhi jata hai, ping reply time badalta hai. Hal: scan karke duplicate IP dhundein, har camera ko static IP ya DHCP reservation dein, aur range ka record rakhein. AinView Batch IP Plan se saaf plan ban sakta hai.'],
  [/recording nahi|record nahi|not recording|playback/, 'NVR recording na kare to check karein: HDD status/health aur format, recording schedule on hai ya nahi, channel recording enable, date/time sahi, aur disk full par overwrite setting. Pehle live view confirm karein, phir playback.'],
@@ -933,7 +935,7 @@ function vaultLookup(t){
 }
 function searchVault(q){return vaultLookup('site vault mein '+q+' dhundo');}
 function helpText(){
- return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop slow hai check karo" / "chrome open nahi ho raha check karo" (laptop par)<br>&bull; "full control: Notepad kholo aur Salam likho" (laptop screen dekh kar control)<br>&bull; "vlc install karo" / "ye file delete karo" - pehle confirm karungi<br>&bull; Koi bhi CCTV/network sawal online poochhein';
+ return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "nvr compare karo" - NVR list vs network scan<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop slow hai check karo" / "chrome open nahi ho raha check karo" (laptop par)<br>&bull; "full control: Notepad kholo aur Salam likho" (laptop screen dekh kar control)<br>&bull; "vlc install karo" / "ye file delete karo" - pehle confirm karungi<br>&bull; Koi bhi CCTV/network sawal online poochhein';
 }
 /* Laptop control (desktop only): diagnose bina confirm, action confirm ke baad.
    Whitelist actions backend mein hain; Gemini output se kabhi command nahi chalti. */
@@ -1291,10 +1293,6 @@ function wireResetCard(id){
   var e=resetEmailDraft(d),f=resetFile(d);
   $(id+'Out').innerHTML='<b>Email draft</b><br>To: '+esc(e.to||'(support/distributor email upar likho)')
    +'<br>Subject: '+esc(e.subject)+'<br>Attach: '+esc(f.name)+(d.label?' + label photo':' (label photo abhi attach nahi)')
-""";
-    }
-    private static String js3() {
-        return """
    +'<pre style="white-space:pre-wrap;background:rgba(0,0,0,.25);padding:9px;border-radius:8px">'+esc(e.body)+'</pre>';
  };
  var bm=$(id+'Mail');
@@ -1413,12 +1411,29 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    done(CTX.lastEntry?entryAnswer(CTX.lastEntry):'Kis site ka password? Site ka naam batao, maslan: "al ghurair ka password batao". Vault mein dhund kar chat mein jawab dungi.');
    return;
  }
+ if(/nvr\\s*collect|collect\\s*data|ppm\\s*report|crm\\s*report/.test(t)){
+   openPage('nvrcompare');
+   var nvcRep=(window.AinViewNvrCompare&&AinViewNvrCompare.reportSummary)?AinViewNvrCompare.reportSummary():'';
+   done(nvcRep?esc(nvcRep):'NVR Compare khol diya hai. Collect Data from NVR form mein NVR IP, username aur password dein — password chat mein mat likhein, sirf form mein dein. Collect ke baad PPM/CRM report wahin se export ho jayegi.');
+   return;
+ }
+ if(/nvr\\s*compare|compare\\s*karo|compare\\s*kar|nvr.*compare|compare.*nvr/.test(t)){
+   var nvcSummary='';
+   if(window.AinViewNvrCompare&&AinViewNvrCompare.open){nvcSummary=AinViewNvrCompare.open();}
+   else openPage('nvrcompare');
+   done(nvcSummary?esc(nvcSummary):'NVR Compare khol diya hai. NVR list import karke latest scan se compare karein.');
+   return;
+ }
  if(/scan/.test(t)&&!/saved|vault/.test(t)){
    openPage('scanner');
    setTimeout(function(){
      var btn=$('nvScanBtn');
      if(btn){btn.click();say('Scanner khol kar scan shuru kar diya hai. Result isi page par aayega.');}
      else say('Scanner khol diya hai. Range check karke Scan dabayen.');
+""";
+    }
+    private static String js3() {
+        return """
    },450);
    return;
  }
@@ -1449,7 +1464,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  }
  var calc=calcAnswer(t);
  if(calc&&(/(bandwidth|mbps|disk|recording|storage|poe|tb|gb)/.test(t))){done(calc);return;}
- var pageMap=[[/bandwidth|load/,'bandwidth'],[/calculator|calc/,'calculator'],[/batch|ip plan/,'batch'],[/reset/,'reset'],[/nvr.*password|camera password/,'nvrpass'],[/site memory|memory/,'memory'],[/update/,'update'],[/vault/,'vault'],[/scanner|scan page/,'scanner'],[/home/,'home']];
+ var pageMap=[[/nvr compare|compare/,'nvrcompare'],[/bandwidth|load/,'bandwidth'],[/calculator|calc/,'calculator'],[/batch|ip plan/,'batch'],[/reset/,'reset'],[/nvr.*password|camera password/,'nvrpass'],[/site memory|memory/,'memory'],[/update/,'update'],[/vault/,'vault'],[/scanner|scan page/,'scanner'],[/home/,'home']];
  for(var i=0;i<pageMap.length;i++){
    if(pageMap[i][0].test(t)&&/(kholo|open|dikhao|jao|page|check)/.test(t)){
      var key=pageMap[i][1];
@@ -1471,7 +1486,7 @@ try{LANG=localStorage.getItem('ainv_lang')||'en';}catch(e){}
 if(['en','roman','ur'].indexOf(LANG)<0)LANG='en';
 var I18N=[
  ['Home','Home','ہوم'],['IP Scanner','IP Scanner','آئی پی اسکینر'],['Saved Devices','Saved Devices','محفوظ ڈیوائسز'],
- ['Site Vault','Site Vault','سائٹ والٹ'],['Bandwidth / Load','Bandwidth / Load','بینڈوڈتھ / لوڈ'],
+ ['Site Vault','Site Vault','سائٹ والٹ'],['Bandwidth / Load','Bandwidth / Load','بینڈوڈتھ / لوڈ'],['NVR Compare','NVR Compare','این وی آر موازنہ'],
  ['Calculator','Calculator','کیلکولیٹر'],['Batch IP Plan','Batch IP Plan','بیچ آئی پی پلان'],
  ['Device Reset','Device Reset','ڈیوائس ری سیٹ'],['NVR Camera Passwords','NVR Camera Passwords','این وی آر کیمرہ پاس ورڈ'],
  ['Site Memory','Site Memory','سائٹ میموری'],['Check Update','Check Update','اپڈیٹ چیک کریں'],

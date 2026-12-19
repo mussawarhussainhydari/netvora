@@ -6,6 +6,7 @@ on:
     paths:
       - "android/**"
       - "site_vault.js"
+      - "nvr_compare.js"
       - "app.py"
       - "version.json"
       - "assets/ainview-logo.b64"

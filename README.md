@@ -107,3 +107,14 @@ run it after editing the vault, then run the tests:
     python3 tests/check_embedded_vault.py
 
 AinV Ai v1.5.12.21: smart vault lookup in chat with context follow-ups.
+
+## Temporary Mode (colleague ke laptop par)
+
+`AinView.exe --temporary` (ya `AinView-Temporary.bat`) chalane se PIN lock
+lagta hai, saara data temporary folder mein rehta hai (normal Site Vault /
+saved data touch nahi hota), remember-password band rehta hai, aur band
+karne par data delete ho jata hai. Normal mode mein Home/Settings card se
+PIN pehle set kar sakte hain (sirf hash save hota hai); doosre laptop par
+pehli dafa session PIN set hota hai. "Band karke file bhi delete" helper
+.bat se band hone ke baad EXE delete karti hai, kyunke chal rahi EXE khud
+ko delete nahi kar sakti. Web/server wala login abhi nahi hai, baad mein.

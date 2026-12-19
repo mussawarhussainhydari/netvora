@@ -68,11 +68,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.29";
+    private static final String CURRENT_VERSION = "1.5.12.30";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 291;
+    private static final long CURRENT_VERSION_CODE = 292;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -826,6 +826,311 @@ public class MainActivity extends Activity {
     }
 
     private String macForIp(String ip){try{BufferedReader br=new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/net/arp")));String line;while((line=br.readLine())!=null){String[] p=line.trim().split(" +");if(p.length>=4&&p[0].equals(ip)&&p[3].contains(":")&&!p[3].equals("00:00:00:00:00:00")){br.close();return p[3].toUpperCase();}}br.close();}catch(Exception e){}return "";}private String md5(String s){try{java.security.MessageDigest md=java.security.MessageDigest.getInstance("MD5");byte[] d=md.digest(s.getBytes("UTF-8"));StringBuilder sb=new StringBuilder();for(byte b:d)sb.append(String.format("%02x",b));return sb.toString();}catch(Exception e){return "";}}private String headerParam(String h,String name){if(h==null)return "";String k=name+"=\"";int i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf('\"',s);if(e>s)return h.substring(s,e);}k=name+"=";i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf(',',s);if(e<0)e=h.length();return h.substring(s,e).trim();}return "";}private String authHeader;private String[] httpGetAuth(String url,String user,String pass){int code=0;String body="";try{for(int attempt=0;attempt<2;attempt++){HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(6000);if(attempt==1&&authHeader!=null)c.setRequestProperty("Authorization",authHeader);code=c.getResponseCode();java.io.InputStream in=code>=400?c.getErrorStream():c.getInputStream();StringBuilder sb=new StringBuilder();if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));String l;while((l=br.readLine())!=null)sb.append(l).append((char)10);br.close();}body=sb.toString();if(code==401&&attempt==0){String wa=c.getHeaderField("WWW-Authenticate");if(wa==null||wa.toLowerCase().contains("basic")){authHeader="Basic "+android.util.Base64.encodeToString((user+":"+pass).getBytes("UTF-8"),android.util.Base64.NO_WRAP);}else{String realm=headerParam(wa,"realm");String nonce=headerParam(wa,"nonce");String qop=headerParam(wa,"qop");String opaque=headerParam(wa,"opaque");String uri=new URL(url).getPath();String q=new URL(url).getQuery();if(q!=null)uri=uri+"?"+q;String ha1=md5(user+":"+realm+":"+pass);String ha2=md5("GET:"+uri);String nc="00000001";String cnonce=md5(String.valueOf(System.currentTimeMillis())).substring(0,8);String resp;StringBuilder ah=new StringBuilder();ah.append("Digest username=\"").append(user).append("\", realm=\"").append(realm).append("\", nonce=\"").append(nonce).append("\", uri=\"").append(uri).append("\"");if(qop.length()>0){String qv=qop.contains("auth")?"auth":qop;resp=md5(ha1+":"+nonce+":"+nc+":"+cnonce+":"+qv+":"+ha2);ah.append(", qop=").append(qv).append(", nc=").append(nc).append(", cnonce=\"").append(cnonce).append("\"");}else{resp=md5(ha1+":"+nonce+":"+ha2);}ah.append(", response=\"").append(resp).append("\"");if(opaque.length()>0)ah.append(", opaque=\"").append(opaque).append("\"");authHeader=ah.toString();}continue;}break;}}catch(Exception e){body=String.valueOf(e.getMessage());}return new String[]{String.valueOf(code),body};}private String xmlTag(String xml,String tag){String a="<"+tag+">";String b="</"+tag+">";int i=xml.indexOf(a);if(i<0)return "";int s=i+a.length();int e=xml.indexOf(b,s);if(e<0)return "";return xml.substring(s,e).trim().replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"");}private void collectUnv(Object o,org.json.JSONArray cams){try{if(o instanceof org.json.JSONObject){org.json.JSONObject j=(org.json.JSONObject)o;String ip=j.optString("IPAddress",j.optString("ipAddress",j.optString("IP","")));if(ip.length()>0){org.json.JSONObject c=new org.json.JSONObject();c.put("channel",cams.length()+1);c.put("ip",ip);c.put("port",80);c.put("username",j.optString("UserName",j.optString("username",j.optString("User","admin"))));c.put("password","");c.put("exposed",false);cams.put(c);}java.util.Iterator<String> it=j.keys();while(it.hasNext())collectUnv(j.get(it.next()),cams);}else if(o instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)o;for(int i=0;i<a.length();i++)collectUnv(a.get(i),cams);}}catch(Exception e){}}private void fetchNvrCamerasNative(final String brand,final String ip,final String port,final String user,final String pass){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray cams=new org.json.JSONArray();String msg="";try{String base="http://"+ip+":"+port;authHeader=null;if("Hikvision".equals(brand)){String[] r=httpGetAuth(base+"/ISAPI/ContentMgmt/InputProxy/channels",user,pass);if("200".equals(r[0])){String[] blocks=r[1].split("<InputProxyChannel");for(String b:blocks){String cip=xmlTag(b,"ipAddress");if(cip.length()==0)continue;org.json.JSONObject c=new org.json.JSONObject();c.put("channel",xmlTag(b,"id"));c.put("ip",cip);String mp=xmlTag(b,"managePortNo");try{c.put("port",mp.length()>0?Integer.parseInt(mp):80);}catch(Exception e){c.put("port",80);}c.put("username",xmlTag(b,"userName"));String pw=xmlTag(b,"password");c.put("password",pw);c.put("exposed",pw.length()>0);cams.put(c);}msg=cams.length()>0?"Cameras returned by Hikvision ISAPI. Password shown only where the NVR returned it in plaintext.":"Logged in, but no IP camera channels were returned by ISAPI.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Hikvision ISAPI request failed (HTTP "+r[0]+"). Check IP, HTTP port and that ISAPI is enabled.";}else if("Dahua".equals(brand)){String[] r=httpGetAuth(base+"/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice",user,pass);if("200".equals(r[0])){java.util.TreeMap<Integer,org.json.JSONObject> map=new java.util.TreeMap<Integer,org.json.JSONObject>();for(String line:r[1].split(String.valueOf((char)10))){int lb=line.indexOf('[');int rb=line.indexOf(']');int eq=line.indexOf('=');if(lb<0||rb<0||eq<0||!line.contains("RemoteDevice"))continue;try{int idx=Integer.parseInt(line.substring(lb+1,rb));String field=line.substring(rb+2,eq);String val=line.substring(eq+1).trim();org.json.JSONObject c=map.get(idx);if(c==null){c=new org.json.JSONObject();c.put("channel",idx+1);c.put("ip","");c.put("port",80);c.put("username","");c.put("password","");c.put("exposed",false);map.put(idx,c);}if(field.equals("Address"))c.put("ip",val);else if(field.equals("UserName"))c.put("username",val);else if(field.equals("Port")){try{c.put("port",Integer.parseInt(val));}catch(Exception e){}}}catch(Exception e){}}for(org.json.JSONObject c:map.values())if(c.optString("ip").length()>0)cams.put(c);msg=cams.length()>0?"Cameras listed from Dahua config. Password not exposed by this NVR.":"Logged in, but no remote cameras were returned. Password not exposed by this NVR.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Dahua API request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else if("UNV".equals(brand)){String[] r=httpGetAuth(base+"/LAPI/V1.0/Channel/IPCameraInfo",user,pass);if("200".equals(r[0])){try{collectUnv(new org.json.JSONObject(r[1]),cams);}catch(Exception e){}msg=cams.length()>0?"Cameras listed from UNV LAPI. Password not exposed by this NVR.":"UNV did not return a camera list here. Password not exposed by this NVR. Use EZTools/official export for channel details.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="UNV LAPI request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else{msg="Other brand: no official API is implemented in this build. Use the manufacturer tool/export. Password not exposed by this NVR.";}result.put("message",msg);result.put("cameras",cams);}catch(Exception e){try{result.put("message","Could not connect to the NVR. Check IP, port, network and admin login.");result.put("cameras",cams);}catch(Exception e2){}}callJs("onNvrCameras("+result.toString().replace("</","<"+(char)92+"/")+")");}}).start();}private void testCameraLoginNative(final String brand,final String ip,final String port,final String user,final String pass,final int index){new Thread(new Runnable(){public void run(){String path="/";if("Hikvision".equals(brand))path="/ISAPI/System/deviceInfo";else if("Dahua".equals(brand))path="/cgi-bin/magicBox.cgi?action=getSystemInfo";else if("UNV".equals(brand))path="/LAPI/V1.0/System/DeviceInfo";authHeader=null;String[] r=httpGetAuth("http://"+ip+":"+port+path,user,pass);boolean ok="200".equals(r[0]);String msg=ok?"camera accepted the login (HTTP 200).":"HTTP "+r[0]+" from camera.";callJs("onCameraTest("+index+","+ok+",'"+jsEscape(msg)+"')");}}).start();}private void discoverDevicesNative(){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray devices=new org.json.JSONArray();java.util.HashSet<String> seen=new java.util.HashSet<String>();android.net.wifi.WifiManager.MulticastLock lock=null;try{try{android.net.wifi.WifiManager wm=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);lock=wm.createMulticastLock("netvora-discovery");lock.setReferenceCounted(false);lock.acquire();}catch(Exception e){}String uuid=java.util.UUID.randomUUID().toString();String sadp="<?xml version=\"1.0\" encoding=\"utf-8\"?><Probe><Uuid>"+uuid+"</Uuid><Types>inquiry</Types></Probe>";probeUdp(37020,sadp,"SADP",devices,seen);String onvif="<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:a=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" xmlns:dn=\"http://www.onvif.org/ver10/network/wsdl\"><s:Header><a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action><a:MessageID>urn:uuid:"+uuid+"</a:MessageID><a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>";probeUdp(3702,onvif,"ONVIF",devices,seen);result.put("devices",devices);result.put("message",devices.length()>0?"Found "+devices.length()+" device(s) by SADP/ONVIF discovery.":"No SADP/ONVIF devices responded. Check same Wi-Fi/LAN, multicast and that devices are powered.");}catch(Exception e){try{result.put("devices",devices);result.put("message","Discovery failed on this network. Try the IP Scanner range scan.");}catch(Exception e2){}}try{if(lock!=null&&lock.isHeld())lock.release();}catch(Exception e){}callJs("onDiscovery("+result.toString()+")");}}).start();}private void probeUdp(int port,String payload,String source,org.json.JSONArray devices,java.util.HashSet<String> seen){java.net.MulticastSocket socket=null;try{socket=new java.net.MulticastSocket();socket.setSoTimeout(400);byte[] data=payload.getBytes("UTF-8");java.net.InetAddress group=java.net.InetAddress.getByName("239.255.255.250");socket.send(new java.net.DatagramPacket(data,data.length,group,port));long end=System.currentTimeMillis()+3000;byte[] buf=new byte[8192];while(System.currentTimeMillis()<end){try{java.net.DatagramPacket p=new java.net.DatagramPacket(buf,buf.length);socket.receive(p);String body=new String(p.getData(),0,p.getLength(),"UTF-8");String from=p.getAddress().getHostAddress();org.json.JSONObject d=new org.json.JSONObject();d.put("source",source);if("SADP".equals(source)){String ip=xmlTag(body,"IPv4Address");if(ip.length()==0)ip=xmlTag(body,"IPAddress");if(ip.length()==0)ip=from;d.put("ip",ip);String model=xmlTag(body,"DeviceType");if(model.length()==0)model=xmlTag(body,"Model");d.put("model",model);String sn=xmlTag(body,"DeviceSN");if(sn.length()==0)sn=xmlTag(body,"SerialNumber");d.put("serial",sn);d.put("mac",xmlTag(body,"MAC"));String fw=xmlTag(body,"SoftwareVersion");if(fw.length()==0)fw=xmlTag(body,"FirmwareVersion");d.put("firmware",fw);String act=xmlTag(body,"Activated");if(act.length()==0)act=xmlTag(body,"Activation");d.put("activation",act);}else{String x=xmlTag(body,"XAddrs");String ip=from;int hi=x.indexOf("http://");if(hi>=0){String rest=x.substring(hi+7);int slash=rest.indexOf('/');int space=rest.indexOf(' ');int cut=slash<0?space:(space<0?slash:Math.min(slash,space));String host=cut>0?rest.substring(0,cut):rest;int colon=host.indexOf(':');ip=colon>0?host.substring(0,colon):host;}d.put("ip",ip);String scopes=xmlTag(body,"Scopes");String model="";for(String sc:scopes.split(" ")){if(sc.contains("/hardware/"))model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");if(sc.contains("/name/")&&model.length()==0)model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");}d.put("model",model);d.put("serial","");d.put("mac","");d.put("firmware","");d.put("activation","");}String key=source+"|"+d.optString("ip")+"|"+d.optString("serial")+"|"+d.optString("mac");if(!seen.contains(key)){seen.add(key);devices.put(d);}}catch(java.net.SocketTimeoutException e){}}}catch(Exception e){}try{if(socket!=null)socket.close();}catch(Exception e){}}
+    /* Collect Data from NVR (v1.5.12.30). Password used only for these
+       requests: never saved, never logged, never returned to JS.
+       Camera passwords an NVR might return are not copied out. */
+    private String[] httpAuth(String method,String url,String user,String pass,String body){
+        int code=0;String resp="";
+        try{
+            for(int attempt=0;attempt<2;attempt++){
+                HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+                c.setConnectTimeout(6000);c.setReadTimeout(10000);c.setRequestMethod(method);
+                if(attempt==1&&authHeader!=null)c.setRequestProperty("Authorization",authHeader);
+                if(body!=null){
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type","application/xml");
+                    java.io.OutputStream os=c.getOutputStream();
+                    os.write(body.getBytes("UTF-8"));os.close();
+                }
+                code=c.getResponseCode();
+                java.io.InputStream in=code>=400?c.getErrorStream():c.getInputStream();
+                StringBuilder sb=new StringBuilder();
+                if(in!=null){
+                    BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));
+                    String l;while((l=br.readLine())!=null)sb.append(l).append((char)10);
+                    br.close();
+                }
+                resp=sb.toString();
+                if(code==401&&attempt==0){
+                    String wa=c.getHeaderField("WWW-Authenticate");
+                    if(wa==null||wa.toLowerCase().contains("basic")){
+                        authHeader="Basic "+android.util.Base64.encodeToString((user+":"+pass).getBytes("UTF-8"),android.util.Base64.NO_WRAP);
+                    }else{
+                        String realm=headerParam(wa,"realm"),nonce=headerParam(wa,"nonce");
+                        String qop=headerParam(wa,"qop"),opaque=headerParam(wa,"opaque");
+                        String uri=new URL(url).getPath();String q=new URL(url).getQuery();
+                        if(q!=null)uri=uri+"?"+q;
+                        String ha1=md5(user+":"+realm+":"+pass),ha2=md5(method+":"+uri);
+                        String nc="00000001",cnonce=md5(String.valueOf(System.currentTimeMillis())).substring(0,8);
+                        String response=qop.length()>0?md5(ha1+":"+nonce+":"+nc+":"+cnonce+":"+qop+":"+ha2)
+                                                       :md5(ha1+":"+nonce+":"+ha2);
+                        StringBuilder ah=new StringBuilder();
+                        ah.append("Digest username=\"").append(user).append("\", realm=\"").append(realm)
+                          .append("\", nonce=\"").append(nonce).append("\", uri=\"").append(uri).append("\"");
+                        if(qop.length()>0)ah.append(", qop=").append(qop).append(", nc=").append(nc)
+                                             .append(", cnonce=\"").append(cnonce).append("\"");
+                        ah.append(", response=\"").append(response).append("\"");
+                        if(opaque.length()>0)ah.append(", opaque=\"").append(opaque).append("\"");
+                        authHeader=ah.toString();
+                    }
+                    continue;
+                }
+                break;
+            }
+        }catch(Exception e){resp=String.valueOf(e.getMessage());}
+        return new String[]{String.valueOf(code),resp};
+    }
+    private java.util.List<String> xmlBlocks(String xml,String tag){
+        java.util.List<String> out=new java.util.ArrayList<>();
+        if(xml==null)return out;
+        java.util.regex.Matcher m=java.util.regex.Pattern
+            .compile("<"+tag+"\\b[^>]*>(.*?)</"+tag+">",java.util.regex.Pattern.DOTALL|java.util.regex.Pattern.CASE_INSENSITIVE)
+            .matcher(xml);
+        while(m.find())out.add(m.group(1));
+        return out;
+    }
+    private double numOr0(String v){try{return Double.parseDouble(v.trim());}catch(Exception e){return 0;}}
+    private String hddHealth(String status){
+        String s=status==null?"":status.trim().toLowerCase();
+        if(s.equals("ok")||s.equals("normal")||s.equals("healthy")||s.equals("good")||s.equals("online"))return "Healthy";
+        if(s.equals("error")||s.equals("abnormal")||s.equals("bad")||s.equals("failed")||s.equals("fault")||s.equals("offline")||s.equals("unformatted"))return "Problem ("+status+")";
+        return status==null||status.length()==0?"Unknown":status;
+    }
+    private void collectNvrNative(final String brand,final String ip,final String port,
+                                  final String user,final String pass,
+                                  final String site,final String label){
+        new Thread(new Runnable(){public void run(){
+            org.json.JSONObject snap=new org.json.JSONObject();
+            try{
+                String base="http://"+ip+":"+(port==null||port.length()==0?"80":port);
+                java.text.SimpleDateFormat iso=new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US);
+                iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                snap.put("ok",false);snap.put("brand",brand);snap.put("site",site==null?"":site);
+                snap.put("nvrName",label==null||label.length()==0?"NVR 1":label);
+                snap.put("ip",ip);snap.put("collectedAt",iso.format(new java.util.Date()));
+                snap.put("channels",new org.json.JSONArray());
+                snap.put("storage",new org.json.JSONArray());
+                snap.put("backupDays",org.json.JSONObject.NULL);
+                snap.put("backupNote","Backup days API se nahi mila.");
+                snap.put("warnings",new org.json.JSONArray());
+                org.json.JSONObject device=new org.json.JSONObject();
+                device.put("name","");device.put("model","");device.put("serial","");
+                device.put("firmware","");device.put("mac","");device.put("type","");
+                snap.put("device",device);
+                authHeader=null;
+                if("Hikvision".equals(brand)){
+                    String[] r=httpAuth("GET",base+"/ISAPI/System/deviceInfo",user,pass,null);
+                    if("401".equals(r[0])){snap.put("message","Login fail. NVR username/password aur HTTP port check karein.");}
+                    else if(!"200".equals(r[0])){snap.put("message","Hikvision ISAPI jawab nahi de raha (HTTP "+r[0]+"). IP, HTTP port aur ISAPI enable check karein.");}
+                    else{
+                        device.put("name",xmlTag(r[1],"deviceName"));
+                        device.put("model",xmlTag(r[1],"model"));
+                        device.put("serial",xmlTag(r[1],"serialNumber"));
+                        device.put("firmware",xmlTag(r[1],"firmwareVersion"));
+                        device.put("mac",xmlTag(r[1],"macAddress").toUpperCase());
+                        device.put("type",xmlTag(r[1],"deviceType"));
+                        String[] ch=httpAuth("GET",base+"/ISAPI/ContentMgmt/InputProxy/channels",user,pass,null);
+                        String[] st=httpAuth("GET",base+"/ISAPI/ContentMgmt/InputProxy/channels/status",user,pass,null);
+                        java.util.Map<String,String> status=new java.util.HashMap<>();
+                        if("200".equals(st[0])){
+                            for(String b:xmlBlocks(st[1],"InputProxyChannelStatus")){
+                                String on=xmlTag(b,"online").toLowerCase();
+                                status.put(xmlTag(b,"id"),
+                                    on.equals("true")||on.equals("1")?"Online":
+                                    on.equals("false")||on.equals("0")?"Offline":"Unknown");
+                            }
+                        }else snap.getJSONArray("warnings").put("Channel status API HTTP "+st[0]+", online/offline Unknown rahega.");
+                        org.json.JSONArray channels=new org.json.JSONArray();
+                        if("200".equals(ch[0])){
+                            for(String b:xmlBlocks(ch[1],"InputProxyChannel")){
+                                String cid=xmlTag(b,"id"),cip=xmlTag(b,"ipAddress");
+                                if(cid.length()==0&&cip.length()==0)continue;
+                                org.json.JSONObject c=new org.json.JSONObject();
+                                c.put("channel",cid.length()==0?String.valueOf(channels.length()+1):cid);
+                                c.put("name",xmlTag(b,"name"));c.put("ip",cip);
+                                c.put("model",xmlTag(b,"model"));c.put("serial",xmlTag(b,"serialNumber"));
+                                c.put("status",status.containsKey(cid)?status.get(cid):"Unknown");
+                                channels.put(c);
+                            }
+                        }else snap.getJSONArray("warnings").put("Channels API HTTP "+ch[0]);
+                        snap.put("channels",channels);
+                        String[] hd=httpAuth("GET",base+"/ISAPI/ContentMgmt/Storage/hdd",user,pass,null);
+                        org.json.JSONArray storage=new org.json.JSONArray();
+                        if("200".equals(hd[0])){
+                            for(String b:xmlBlocks(hd[1],"hdd")){
+                                double capMb=numOr0(xmlTag(b,"capacity")),freeMb=numOr0(xmlTag(b,"freeSpace"));
+                                String hstatus=xmlTag(b,"status");
+                                if(capMb==0&&hstatus.length()==0)continue;
+                                org.json.JSONObject h=new org.json.JSONObject();
+                                h.put("id",xmlTag(b,"id"));
+                                String hn=xmlTag(b,"hddName");
+                                h.put("name",hn.length()==0?"HDD "+xmlTag(b,"id"):hn);
+                                h.put("type",xmlTag(b,"hddType"));h.put("status",hstatus);
+                                h.put("health",hddHealth(hstatus));
+                                h.put("capacityGB",Math.round(capMb/102.4)/10.0);
+                                h.put("freeGB",Math.round(freeMb/102.4)/10.0);
+                                h.put("usedPercent",capMb>0?Math.round((1-freeMb/capMb)*100):0);
+                                storage.put(h);
+                            }
+                        }
+                        snap.put("storage",storage);
+                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity API se nahi mili (HTTP "+hd[0]+").");
+                        StringBuilder tracks=new StringBuilder();
+                        for(int i=0;i<Math.min(channels.length(),32);i++){
+                            String cid=channels.getJSONObject(i).optString("channel");
+                            try{tracks.append("<trackID>").append(Integer.parseInt(cid)*100+1).append("</trackID>");}
+                            catch(Exception ignored){}
+                        }
+                        if(tracks.length()==0)tracks.append("<trackID>101</trackID>");
+                        String endIso=iso.format(new java.util.Date());
+                        String searchBody="<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                            +"<CMSearchDescription><searchID>"+java.util.UUID.randomUUID()+"</searchID>"
+                            +"<trackIDList>"+tracks+"</trackIDList>"
+                            +"<timeSpanList><timeSpan><startTime>2020-01-01T00:00:00Z</startTime>"
+                            +"<endTime>"+endIso+"</endTime></timeSpan></timeSpanList>"
+                            +"<maxResults>5</maxResults><searchResultPostion>0</searchResultPostion>"
+                            +"<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>"
+                            +"</CMSearchDescription>";
+                        String[] sr=httpAuth("POST",base+"/ISAPI/ContentMgmt/search",user,pass,searchBody);
+                        String earliest="";
+                        if("200".equals(sr[0])){
+                            java.util.regex.Matcher m=java.util.regex.Pattern
+                                .compile("<startTime>([^<]+)</startTime>").matcher(sr[1]);
+                            while(m.find()){String t=m.group(1).trim();
+                                if(earliest.length()==0||t.compareTo(earliest)<0)earliest=t;}
+                        }
+                        boolean gotDays=false;
+                        if(earliest.length()>0){
+                            try{
+                                String clean=earliest.replaceAll("([+-]\\d{2}):(\\d{2})$","$1$2");
+                                java.text.SimpleDateFormat[] fmts={
+                                    new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX",java.util.Locale.US),
+                                    new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US),
+                                    new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",java.util.Locale.US)};
+                                java.util.Date start=null;
+                                for(java.text.SimpleDateFormat f:fmts){
+                                    f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                                    try{start=f.parse(clean);break;}catch(Exception ignored){}
+                                }
+                                if(start!=null){
+                                    double days=(System.currentTimeMillis()-start.getTime())/86400000.0;
+                                    if(days>=0){
+                                        double rounded=Math.round(days*10)/10.0;
+                                        snap.put("backupDays",rounded);
+                                        snap.put("backupNote","Estimate: sab se purani recording "+earliest+" mili, lagbhag "+rounded+" din backup.");
+                                        gotDays=true;
+                                    }
+                                }
+                            }catch(Exception ignored){}
+                        }
+                        if(!gotDays)snap.put("backupNote","Backup days API se nahi mila (recording search HTTP "+sr[0]+" / koi purani recording nahi mili).");
+                        snap.put("ok",true);
+                        snap.put("message","NVR se data collect ho gaya: "+channels.length()+" channel, "+storage.length()+" HDD.");
+                    }
+                }else if("Dahua".equals(brand)||"CP Plus".equals(brand)){
+                    String[] r=httpAuth("GET",base+"/cgi-bin/magicBox.cgi?action=getSystemInfo",user,pass,null);
+                    if("401".equals(r[0])){snap.put("message","Login fail. NVR username/password aur HTTP port check karein.");}
+                    else if(!"200".equals(r[0])){snap.put("message","Dahua CGI jawab nahi de raha (HTTP "+r[0]+"). IP, HTTP port check karein.");}
+                    else{
+                        java.util.Map<String,String> info=new java.util.HashMap<>();
+                        for(String line:r[1].split("\n")){
+                            int eq=line.indexOf('=');
+                            if(eq>0)info.put(line.substring(0,eq).trim(),line.substring(eq+1).trim());
+                        }
+                        device.put("name",info.containsKey("deviceName")?info.get("deviceName"):"");
+                        device.put("model",info.containsKey("deviceType")?info.get("deviceType"):"");
+                        device.put("serial",info.containsKey("serialNumber")?info.get("serialNumber"):"");
+                        device.put("firmware",info.containsKey("version")?info.get("version"):"");
+                        device.put("type",device.optString("model"));
+                        String[] vr=httpAuth("GET",base+"/cgi-bin/magicBox.cgi?action=getSoftwareVersion",user,pass,null);
+                        if("200".equals(vr[0])){
+                            for(String line:vr[1].split("\n")){
+                                if(line.startsWith("version="))device.put("firmware",line.substring(8).trim());
+                            }
+                        }
+                        String[] cfg=httpAuth("GET",base+"/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice",user,pass,null);
+                        java.util.TreeMap<Integer,org.json.JSONObject> map=new java.util.TreeMap<>();
+                        if("200".equals(cfg[0])){
+                            for(String line:cfg[1].split("\n")){
+                                int lb=line.indexOf('['),rb=line.indexOf(']'),eq=line.indexOf('=');
+                                if(lb<0||rb<0||eq<0||!line.contains("RemoteDevice"))continue;
+                                try{
+                                    int idx=Integer.parseInt(line.substring(lb+1,rb));
+                                    String field=line.substring(rb+2,eq),val=line.substring(eq+1).trim();
+                                    org.json.JSONObject c=map.get(idx);
+                                    if(c==null){c=new org.json.JSONObject();
+                                        c.put("channel",String.valueOf(idx+1));c.put("name","");
+                                        c.put("ip","");c.put("model","");c.put("serial","");
+                                        c.put("status","Unknown");map.put(idx,c);}
+                                    if(field.equals("Address"))c.put("ip",val);
+                                    else if(field.equals("Name")||field.equals("DeviceName"))c.put("name",val);
+                                }catch(Exception ignored){}
+                            }
+                        }
+                        org.json.JSONArray channels=new org.json.JSONArray();
+                        for(org.json.JSONObject c:map.values())
+                            if(c.optString("ip").length()>0)channels.put(c);
+                        snap.put("channels",channels);
+                        String[] hd=httpAuth("GET",base+"/cgi-bin/storageDevice.cgi?action=getDeviceAllInfo",user,pass,null);
+                        org.json.JSONArray storage=new org.json.JSONArray();
+                        if("200".equals(hd[0])){
+                            java.util.TreeMap<Integer,java.util.Map<String,String>> groups=new java.util.TreeMap<>();
+                            java.util.regex.Pattern pat=java.util.regex.Pattern.compile(
+                                "(?:list|table\\.StorageDevice|StorageDevice)\\[(\\d+)\\]\\.(?:Detail\\[0\\]\\.)?(\\w+)=(.*)",
+                                java.util.regex.Pattern.CASE_INSENSITIVE);
+                            for(String line:hd[1].split("\n")){
+                                java.util.regex.Matcher m=pat.matcher(line.trim());
+                                if(m.matches()){
+                                    int idx=Integer.parseInt(m.group(1));
+                                    java.util.Map<String,String> g=groups.get(idx);
+                                    if(g==null){g=new java.util.HashMap<>();groups.put(idx,g);}
+                                    g.put(m.group(2).toLowerCase(),m.group(3).trim());
+                                }
+                            }
+                            for(java.util.Map.Entry<Integer,java.util.Map<String,String>> e:groups.entrySet()){
+                                java.util.Map<String,String> g=e.getValue();
+                                double cap=numOr0(g.containsKey("totalbytes")?g.get("totalbytes"):
+                                    g.containsKey("capacity")?g.get("capacity"):
+                                    g.containsKey("totalspace")?g.get("totalspace"):"");
+                                double free=numOr0(g.containsKey("remainbytes")?g.get("remainbytes"):
+                                    g.containsKey("freespace")?g.get("freespace"):
+                                    g.containsKey("remainspace")?g.get("remainspace"):"");
+                                String hstatus=g.containsKey("state")?g.get("state"):
+                                    g.containsKey("status")?g.get("status"):
+                                    g.containsKey("health")?g.get("health"):"";
+                                if(cap==0&&hstatus.length()==0)continue;
+                                double div=cap>100000?1073741824.0:1.0;
+                                org.json.JSONObject h=new org.json.JSONObject();
+                                h.put("id",String.valueOf(e.getKey()+1));
+                                h.put("name",g.containsKey("name")?g.get("name"):"HDD "+(e.getKey()+1));
+                                h.put("type",g.containsKey("type")?g.get("type"):"");
+                                h.put("status",hstatus);h.put("health",hddHealth(hstatus));
+                                h.put("capacityGB",Math.round(cap/div*10)/10.0);
+                                h.put("freeGB",Math.round(free/div*10)/10.0);
+                                h.put("usedPercent",cap>0?Math.round((1-free/cap)*100):0);
+                                storage.put(h);
+                            }
+                        }
+                        snap.put("storage",storage);
+                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity Dahua API se nahi mili (HTTP "+hd[0]+").");
+                        snap.put("backupNote","Backup days Dahua API se nahi mila (best-effort collect).");
+                        snap.put("ok",true);
+                        snap.put("message","NVR se data collect ho gaya (best-effort): "+channels.length()+" channel, "+storage.length()+" HDD.");
+                    }
+                }else{
+                    snap.put("message",(brand==null||brand.length()==0?"Is brand":brand)
+                        +" ke liye direct Collect abhi nahi hai. Hikvision ISAPI aur Dahua CGI support hai; "
+                        +"is brand ke liye Excel/CSV import ya manufacturer tool use karein.");
+                }
+            }catch(Exception e){
+                try{snap.put("ok",false);
+                    snap.put("message","NVR se connect nahi ho saka. IP, port, network aur admin login check karein.");
+                }catch(Exception ignored){}
+            }
+            callJs("window.onNvrCollect && onNvrCollect("+snap.toString().replace("</","<"+(char)92+"/")+")");
+        }}).start();
+    }
+
     /* Bandwidth / Load native helpers (v1.5.12.21). Credentials used once for
        the device request, never saved. Online specs only called from JS after
        the user taps OK in the permission box; only the model string is sent. */
@@ -989,7 +1294,7 @@ public class Bridge {
         @JavascriptInterface public String getVersion() { return installedVersion(); }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
         @JavascriptInterface public void downloadUpdate(String url) { downloadApk(url); }
-        @JavascriptInterface public void discoverDevices(){MainActivity.this.startDiscoveryService();} @JavascriptInterface public void stopScan(){Intent intent=new Intent(MainActivity.this,ScanService.class);intent.setAction(ScanService.ACTION_STOP);startService(intent);} @JavascriptInterface public void exportCsv(String filename,String content){NetTools.saveCsv(MainActivity.this,filename,content);} @JavascriptInterface public void wakeOnLan(String mac,String broadcast){NetTools.wakeOnLan(MainActivity.this,mac,broadcast,script->MainActivity.this.callJs(script));} @JavascriptInterface public void pingHost(String host,int seq){NetTools.pingHost(host,seq,script->MainActivity.this.callJs(script));} @JavascriptInterface public void tracerouteHost(String host){NetTools.tracerouteHost(host,script->MainActivity.this.callJs(script));} @JavascriptInterface public void openRtsp(String url){NetTools.openRtsp(MainActivity.this,url);} @JavascriptInterface public void fetchNvrCameras(String brand,String ip,String port,String user,String pass){fetchNvrCamerasNative(brand,ip,port,user,pass);} @JavascriptInterface public void testCameraLogin(String brand,String ip,String port,String user,String pass,int index){testCameraLoginNative(brand,ip,port,user,pass,index);} @JavascriptInterface public void fetchBitrate(String ip,String brand,String user,String pass){fetchBitrateNative(ip,brand,user,pass);} @JavascriptInterface public void fetchSwitchSpecs(String model){fetchSwitchSpecsNative(model);} @JavascriptInterface public void fetchSnmp(String ip,String community){fetchSnmpNative(ip,community);} @JavascriptInterface public String networkInfo() {
+        @JavascriptInterface public void discoverDevices(){MainActivity.this.startDiscoveryService();} @JavascriptInterface public void stopScan(){Intent intent=new Intent(MainActivity.this,ScanService.class);intent.setAction(ScanService.ACTION_STOP);startService(intent);} @JavascriptInterface public void exportCsv(String filename,String content){NetTools.saveCsv(MainActivity.this,filename,content);} @JavascriptInterface public void wakeOnLan(String mac,String broadcast){NetTools.wakeOnLan(MainActivity.this,mac,broadcast,script->MainActivity.this.callJs(script));} @JavascriptInterface public void pingHost(String host,int seq){NetTools.pingHost(host,seq,script->MainActivity.this.callJs(script));} @JavascriptInterface public void tracerouteHost(String host){NetTools.tracerouteHost(host,script->MainActivity.this.callJs(script));} @JavascriptInterface public void openRtsp(String url){NetTools.openRtsp(MainActivity.this,url);} @JavascriptInterface public void fetchNvrCameras(String brand,String ip,String port,String user,String pass){fetchNvrCamerasNative(brand,ip,port,user,pass);} @JavascriptInterface public void collectNvr(String brand,String ip,String port,String user,String pass,String site,String label){collectNvrNative(brand,ip,port,user,pass,site,label);} @JavascriptInterface public void testCameraLogin(String brand,String ip,String port,String user,String pass,int index){testCameraLoginNative(brand,ip,port,user,pass,index);} @JavascriptInterface public void fetchBitrate(String ip,String brand,String user,String pass){fetchBitrateNative(ip,brand,user,pass);} @JavascriptInterface public void fetchSwitchSpecs(String model){fetchSwitchSpecsNative(model);} @JavascriptInterface public void fetchSnmp(String ip,String community){fetchSnmpNative(ip,community);} @JavascriptInterface public String networkInfo() {
             try {
                 org.json.JSONArray arr = new org.json.JSONArray();
                 org.json.JSONObject primary = null;
@@ -1106,9 +1411,9 @@ public class Bridge {
             + "<header>"
             + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Menu kholen' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
             + "<div class='brand'>AinView<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.26</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.30</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.26</span></div>"
+            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.30</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -1121,7 +1426,7 @@ public class Bridge {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.26</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.30</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -1160,7 +1465,7 @@ public class Bridge {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.26</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.30</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"
@@ -1248,7 +1553,7 @@ public class Bridge {
             + "function downloadUpdate(){el('updateStatus').textContent='Update app ke andar download ho raha hai...';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
             + "(function(){if(window.Android&&Android.getVersion){var v=Android.getVersion();var nodes=document.querySelectorAll('.appVersion');for(var i=0;i<nodes.length;i++)nodes[i].textContent=v;}"
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
-            + "</script><script>" + ExtraFeatures.js() + "</script><script>" + BandwidthFeatures.js() + "</script><script>" + AssistantFeatures.js() + "</script>"
+            + "</script><script>" + ExtraFeatures.js() + "</script><script>" + BandwidthFeatures.js() + "</script><script>" + NvrCompareFeatures.js() + "</script><script>" + AssistantFeatures.js() + "</script>"
             + "<script>" /*SITE_VAULT_START*/
             + "/* AinView Site Vault v1.5.12.7\n"
             + "   Local-only encrypted site credentials.\n"

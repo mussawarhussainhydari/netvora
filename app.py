@@ -10,7 +10,7 @@ in %APPDATA%\\AinView on Windows so it survives EXE updates.
 Camera passwords are used only for the ONVIF request you start; never saved.
 """
 import base64, hashlib, ipaddress, json, os, platform, re, socket, sqlite3
-import subprocess, sys, urllib.request, uuid; from nvr_tools import discover_sadp_onvif, nvr_cameras, test_camera_login
+import subprocess, sys, urllib.request, uuid; from nvr_tools import discover_sadp_onvif, nvr_cameras, test_camera_login, collect_nvr
 from bandwidth_tools import measured_bitrate, snmp_uplink, online_switch_specs
 try:
     import laptop_tools
@@ -24,13 +24,22 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+import atexit
+try:
+    import temporary_mode as _temp_mode
+except Exception:
+    _temp_mode = None
+TEMPORARY = bool(_temp_mode and _temp_mode.enabled())
+TEMP_DIR = _temp_mode.make_temp_dir() if TEMPORARY else ""
+if TEMPORARY:
+    atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.29"
+VERSION = "1.5.12.30"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 291
+VERSION_CODE = 292
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -59,7 +68,7 @@ def _migrate_legacy_data(new_dir, legacy_dir):
     except Exception:
         pass
 
-def _data_dir():
+def _normal_data_dir():
     env = os.environ.get("AINVIEW_DATA_DIR") or os.environ.get("NETVORA_DATA_DIR")
     if env:
         return env
@@ -70,7 +79,10 @@ def _data_dir():
         return new_dir
     return BASE
 
-DATA_DIR = _data_dir()
+NORMAL_DATA_DIR = _normal_data_dir()
+# Temporary Mode: saara data temp folder mein, normal data folder
+# (Site Vault / saved / snapshots) bilkul touch nahi hota.
+DATA_DIR = TEMP_DIR if TEMPORARY else NORMAL_DATA_DIR
 try:
     os.makedirs(DATA_DIR, exist_ok=True)
 except Exception:
@@ -79,10 +91,20 @@ DB = os.path.join(DATA_DIR, "site_ai.db")
 # One-time migration: copy the old site_ai.db that sat next to the EXE.
 try:
     _old_db = os.path.join(BASE, "site_ai.db")
-    if DATA_DIR != BASE and os.path.exists(_old_db) and not os.path.exists(DB):
+    if not TEMPORARY and DATA_DIR != BASE and os.path.exists(_old_db) and not os.path.exists(DB):
         import shutil; shutil.copy2(_old_db, DB)
 except Exception:
     pass
+def _temp_pin_hash():
+    h = _temp_mode.pin_hash_from_args() if _temp_mode else ""
+    if h:
+        return h
+    try:
+        with open(os.path.join(NORMAL_DATA_DIR, "temp_pin.json"), encoding="utf-8") as f:
+            return str(json.load(f).get("pin_hash") or "")
+    except Exception:
+        return ""
+TEMP_GATE = _temp_mode.PinGate(_temp_pin_hash()) if (TEMPORARY and _temp_mode) else None
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
 
 def db():
@@ -735,7 +757,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.29</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.30</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -748,7 +770,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.29</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.30</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -2769,18 +2791,165 @@ AI_ONLY_JS = """<script>
 })();
 </script>"""
 
+
+# --- Temporary Mode UI (desktop) ---
+# TEMP_JS sab se pehle chalta hai: localStorage/sessionStorage ko memory
+# wale nakli store se badal deta hai, taake normal Site Vault / saved data
+# temp session mein parha bhi na jaye aur kuch save bhi na ho. Banner,
+# PIN lock screen aur band-karke-delete button bhi yahi deta hai.
+TEMP_JS = r"""<script>
+window.AINVIEW_TEMPORARY=true;
+(function(){
+ function memStore(){var m={};return{getItem:function(k){return k in m?m[k]:null;},
+  setItem:function(k,v){m[String(k)]=String(v);},removeItem:function(k){delete m[k];},
+  clear:function(){m={};},key:function(i){return Object.keys(m)[i]||null;},
+  get length(){return Object.keys(m).length;}};}
+ ['localStorage','sessionStorage'].forEach(function(name){
+  try{Object.defineProperty(window,name,{value:memStore(),configurable:true});}catch(e){}
+ });
+ function el(tag,css,text){var e=document.createElement(tag);if(css)e.style.cssText=css;
+  if(text)e.textContent=text;return e;}
+ function post(url,body){return fetch(url,{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
+  .then(function(r){return r.json();});}
+ var overlay=null;
+ function showLock(pinSet){
+  if(overlay)overlay.remove();
+  overlay=el('div','position:fixed;inset:0;z-index:100000;background:#06231c;'+
+   'display:flex;align-items:center;justify-content:center;padding:20px');
+  var box=el('div','background:#fff;border-radius:16px;padding:28px;max-width:380px;width:100%;text-align:center');
+  box.appendChild(el('h2','margin:0 0 6px;color:#0b2e25','AinView Temporary Mode'));
+  box.appendChild(el('p','color:#475569;margin:0 0 16px',
+   pinSet?'PIN likhein, baghair PIN software nahi khulega.'
+         :'Pehli dafa hai: apna PIN set karein. Ye PIN sirf is session ke liye hai, band karne par khatam ho jayega.'));
+  var pin=el('input','width:100%;box-sizing:border-box;padding:12px;font-size:20px;text-align:center;border:1px solid #bbb;border-radius:10px');
+  pin.type='password';pin.inputMode='numeric';pin.placeholder='PIN';pin.autocomplete='off';
+  box.appendChild(pin);
+  var pin2=null;
+  if(!pinSet){pin2=el('input',pin.style.cssText);pin2.type='password';
+   pin2.inputMode='numeric';pin2.placeholder='PIN dobara likhein';pin2.autocomplete='off';
+   pin2.style.marginTop='10px';box.appendChild(pin2);}
+  var msg=el('p','color:#b91c1c;min-height:20px;margin:10px 0 0','');
+  var btn=el('button','width:100%;padding:13px;margin-top:12px;border:0;border-radius:10px;'+
+   'background:#0f7a44;color:#fff;font-size:17px;font-weight:700;cursor:pointer',
+   pinSet?'Kholein':'PIN set karke kholein');
+  btn.onclick=function(){
+   var req=pinSet?post('/api/temp/unlock',{pin:pin.value})
+                  :post('/api/temp/set-pin',{pin:pin.value,confirm:pin2.value});
+   req.then(function(d){if(d.ok){overlay.remove();overlay=null;location.reload();}
+    else msg.textContent=d.error||'PIN galat hai.';})
+   .catch(function(){msg.textContent='Jawab nahi aaya, dobara try karein.';});
+  };
+  pin.addEventListener('keydown',function(e){if(e.key==='Enter')btn.click();});
+  box.appendChild(msg);box.appendChild(btn);
+  box.appendChild(el('p','color:#64748b;font-size:13px;margin:14px 0 0',
+   'Temporary Mode — band karne par saara data delete ho jayega.'));
+  overlay.appendChild(box);document.body.appendChild(overlay);pin.focus();
+ }
+ function banner(){
+  var b=el('div','position:fixed;top:0;left:0;right:0;z-index:99999;background:#92400e;'+
+   'color:#fff;padding:9px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;'+
+   'font-weight:700;font-size:14px');
+  b.appendChild(el('span','flex:1;min-width:220px',
+   'Temporary Mode — band karne par data delete ho jayega. Kuch save nahi hota.'));
+  function mk(label,fn){var x=el('button','padding:7px 13px;border:0;border-radius:999px;'+
+   'background:#fff;color:#92400e;font-weight:700;cursor:pointer',label);
+   x.onclick=fn;b.appendChild(x);return x;}
+  mk('Lock',function(){post('/api/temp/lock').then(function(){showLock(true);});});
+  mk('Band karo, data delete',function(){
+   if(!confirm('AinView band kar dun? Is session ka saara data delete ho jayega.'))return;
+   post('/api/temp/exit',{delete_file:false}).then(function(){
+    document.body.innerHTML='<p style="padding:40px;font-size:18px">Band ho gaya, data delete kar diya.</p>';});});
+  mk('Band karke file bhi delete',function(){
+   if(!confirm('AinView band karke is laptop se AinView file bhi delete kar dun?'))return;
+   post('/api/temp/exit',{delete_file:true}).then(function(d){
+    document.body.innerHTML='<p style="padding:40px;font-size:18px">Band ho gaya, data delete kar diya. '+
+     ((d&&d.message)||'')+'</p>';});});
+  document.body.appendChild(b);
+  document.body.style.paddingTop='52px';
+  var st=document.createElement('style');
+  st.textContent='header,nav{margin-top:46px}';
+  document.head.appendChild(st);
+ }
+ function disableRemember(){
+  document.querySelectorAll('input[type=checkbox]').forEach(function(c){
+   if(/remember/i.test(c.id||'')){c.checked=false;c.disabled=true;
+    var lab=c.closest('label');if(lab&&!/Temporary/.test(lab.textContent))
+     lab.appendChild(document.createTextNode(' (Temporary Mode mein band hai)'));}});
+ }
+ document.addEventListener('click',function(e){
+  var a=e.target.closest?e.target.closest('a[download]'):null;
+  if(a&&!confirm('Ye file is laptop ke Downloads mein reh jayegi. Phir bhi download karun?'))
+   e.preventDefault();
+ },true);
+ function boot(){
+  banner();disableRemember();setInterval(disableRemember,1500);
+  fetch('/api/temp/status').then(function(r){return r.json();}).then(function(d){
+   if(!d.unlocked)showLock(!!d.pin_set);}).catch(function(){});
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ else boot();
+})();
+</script>"""
+
+# Normal mode: Home/Settings card - PIN set + Temporary Mode chalane ka tareeqa.
+TEMP_CARD_JS = r"""<script>
+(function(){
+ function boot(){
+  if(window.AINVIEW_TEMPORARY||document.getElementById('tempModeCard'))return;
+  var host=document.getElementById('settingsTab')||document.getElementById('home');
+  if(!host)return;
+  var card=document.createElement('div');card.id='tempModeCard';
+  card.style.cssText='border:1px solid #d7e3ef;border-radius:14px;padding:16px;margin:14px 0;background:#fff';
+  card.innerHTML='<h3 style="margin:0 0 6px">Temporary Mode</h3>'+
+   '<p style="color:#475569;margin:0 0 10px">Colleague ke laptop par AnyDesk se chalane ke liye: '+
+   'AinView file wahan bhej kar <b>AinView.exe --temporary</b> chalayein. PIN lagega, kuch save nahi hoga, '+
+   'band karne par data delete ho jayega.</p>'+
+   '<input id=tempPin1 type=password inputmode=numeric placeholder="Temporary PIN" autocomplete=off> '+
+   '<input id=tempPin2 type=password inputmode=numeric placeholder="PIN dobara" autocomplete=off> '+
+   '<button class=btn id=tempPinSave>PIN set karein</button> <span id=tempPinMsg></span>';
+  host.appendChild(card);
+  document.getElementById('tempPinSave').onclick=function(){
+   fetch('/api/temp/pin-config',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({pin:document.getElementById('tempPin1').value,
+     confirm:document.getElementById('tempPin2').value})})
+   .then(function(r){return r.json();}).then(function(d){
+    document.getElementById('tempPinMsg').textContent=d.ok?
+     'PIN set ho gaya. Temporary Mode mein yehi PIN lagega.':(d.error||'PIN set nahi hua.');
+    document.getElementById('tempPin1').value='';document.getElementById('tempPin2').value='';});
+  };
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+ else boot();
+})();
+</script>"""
+
+
 class H(BaseHTTPRequestHandler):
     def send_json(self, obj, code=200):
         b = json.dumps(obj).encode()
         self.send_response(code); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
+    def _temp_blocked(self, path):
+        if not TEMPORARY or (TEMP_GATE and TEMP_GATE.unlocked):
+            return False
+        return path not in ("/", "/ai", "/api/version", "/api/temp/status")
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
+        if u.path == "/api/temp/status":
+            self.send_json(TEMP_GATE.status() if TEMP_GATE else {"temporary": False}); return
+        if self._temp_blocked(u.path):
+            self.send_json({"ok": False, "locked": True, "error": "Temporary Mode PIN se band hai."}, 423); return
         if u.path == "/api/network": return self.send_json(network_info())
         if u.path == "/api/shared-prefs": self.send_json({"prefs": shared_prefs_get()}); return
         if u.path == "/api/ai/startup": self.send_json(ai_startup_status()); return
         if u.path in ("/", "/ai"):
             html = HTML.replace("/*netvora-extra-marker*/", EXTRA_JS).replace("__AINVIEW_LOGO__", LOGO_DATA_URI)
+            if TEMPORARY:
+                # Storage shim baaki saari script se pehle chale.
+                html = html.replace("<meta charset=utf-8>", "<meta charset=utf-8>" + TEMP_JS, 1)
+            else:
+                html = html + TEMP_CARD_JS
             html = html + STANDALONE_JS
             if u.path == "/ai":
                 html = html.replace("<title>AinView</title>", "<title>AinV Ai</title>")
@@ -2818,11 +2987,57 @@ class H(BaseHTTPRequestHandler):
         raw = self.rfile.read(n) if n else b"{}"
         try: data = json.loads(raw or b"{}")
         except Exception: data = {}
+        if u.path in ("/api/temp/set-pin", "/api/temp/unlock", "/api/temp/lock", "/api/temp/exit"):
+            if not TEMPORARY or TEMP_GATE is None:
+                self.send_json({"ok": False, "error": "Temporary Mode nahi chal raha."}, 400); return
+            if u.path == "/api/temp/set-pin":
+                self.send_json(TEMP_GATE.set_pin(data.get("pin"), data.get("confirm"))); return
+            if u.path == "/api/temp/unlock":
+                self.send_json(TEMP_GATE.unlock(data.get("pin"))); return
+            if self._temp_blocked(u.path):
+                self.send_json({"ok": False, "locked": True, "error": "Pehle PIN se kholein."}, 423); return
+            if u.path == "/api/temp/lock":
+                self.send_json(TEMP_GATE.lock()); return
+            msg = ""
+            if data.get("delete_file"):
+                exe = sys.executable if getattr(sys, "frozen", False) else ""
+                msg = _temp_mode.launch_delete_helper(exe).get("message", "") if exe else \
+                    "Chal rahi file khud delete nahi ho sakti; band karke file khud delete kar dein."
+            _temp_mode.wipe_temp_dir(TEMP_DIR)
+            self.send_json({"ok": True, "message": msg})
+            import threading as _t
+            _t.Timer(0.6, lambda: os._exit(0)).start()
+            return
+        if u.path == "/api/temp/pin-config":
+            if TEMPORARY:
+                self.send_json({"ok": False, "error": "PIN normal mode mein set karein."}, 400); return
+            if str(data.get("pin")) != str(data.get("confirm")):
+                self.send_json({"ok": False, "error": "PIN dono dafa ek jaisa likhein."}); return
+            try:
+                rec = {"pin_hash": _temp_mode.hash_pin(data.get("pin"))}
+            except Exception as e:
+                self.send_json({"ok": False, "error": str(e)}); return
+            path = os.path.join(NORMAL_DATA_DIR, "temp_pin.json")
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f: json.dump(rec, f)
+            try: os.chmod(tmp, 0o600)
+            except Exception: pass
+            os.replace(tmp, path)
+            self.send_json({"ok": True}); return
+        if self._temp_blocked(u.path):
+            self.send_json({"ok": False, "locked": True, "error": "Temporary Mode PIN se band hai."}, 423); return
+        if TEMPORARY and u.path in ("/api/update/download", "/api/update/apply", "/api/ai/startup"):
+            self.send_json({"ok": False, "error": "Temporary Mode mein update/startup band hai."}, 400); return
+        if TEMPORARY and u.path == "/api/shared-prefs":
+            self.send_json({"ok": True, "prefs": {}}); return
         try:
             if u.path == "/api/scan":
                 if data.get("start") and data.get("end"): self.send_json(scan_range(data["start"], data["end"]))
                 else: self.send_json(scan(data.get("cidr","192.168.1.0/24")))
                 return
+            if u.path == "/api/nvr/collect":
+                # Password goes only to the NVR; never logged or echoed back.
+                self.send_json(collect_nvr(data.get('brand'),data.get('ip'),data.get('port'),data.get('user') or data.get('username'),data.get('password'),site=data.get('site',''),label=data.get('label',''))); return
             if u.path in ("/api/nvr/cameras","/api/nvr/test","/api/update/apply"): self.send_json(nvr_cameras(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/cameras" else test_camera_login(data.get('brand'),data.get('ip'),data.get('port'),data.get('username'),data.get('password')) if u.path=="/api/nvr/test" else apply_update()); return
             if u.path == "/api/bitrate":
                 self.send_json(measured_bitrate(data.get("ip"), data.get("brand"),
@@ -2972,7 +3187,7 @@ def _single_instance():
     global _instance_lock
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        s.bind(("127.0.0.1", 47821)); s.listen(1)
+        s.bind(("127.0.0.1", 47825 if TEMPORARY else 47821)); s.listen(1)
     except OSError:
         s.close()
         if platform.system() == "Windows":
@@ -3019,10 +3234,12 @@ def run_desktop():
         "AinView", "http://127.0.0.1:%d/" % port,
         width=1280, height=840, min_size=(900, 600))
     try:
-        webview.start(private_mode=False,
+        webview.start(private_mode=TEMPORARY,
                       storage_path=os.path.join(DATA_DIR, "webview"))
     finally:
         server.shutdown()  # clean shutdown kills the hidden backend
+        if TEMPORARY:
+            _temp_mode.wipe_temp_dir(TEMP_DIR)
 
 if __name__ == "__main__":
     _exe_name = os.path.basename(sys.argv[0]).lower() if sys.argv else ""
@@ -3032,6 +3249,10 @@ if __name__ == "__main__":
         db().close()
         print("AinView v%s (dev browser mode)" % VERSION)
         print("Laptop par:  http://127.0.0.1:8765")
-        ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+        try:
+            ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+        finally:
+            if TEMPORARY:
+                _temp_mode.wipe_temp_dir(TEMP_DIR)
     else:
         run_desktop()
