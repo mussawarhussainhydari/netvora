@@ -39,6 +39,7 @@ jobs:
         run: |
           python -m py_compile app.py nvr_tools.py net_tools.py bandwidth_tools.py tools/make_icon.py
           python -c "import app,json; v=json.load(open('version.json')); assert app.VERSION==v['version'] and app.VERSION_CODE==v['version_code'], (app.VERSION,app.VERSION_CODE,v); print(app.VERSION, app.VERSION_CODE)"
+          python -c "import app; assert 'AinView' in app.HTML; assert '<title>AinView</title>' in app.HTML; print('AinView branding OK')"
           python tests/test_desktop_shell.py
       - name: Install PyInstaller and desktop window libraries
         run: pip install pyinstaller pywebview pillow
@@ -59,8 +60,8 @@ jobs:
         run: |
           $v = (Get-Content version.json | ConvertFrom-Json).version
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" installer\AinView.iss
-          if (-not (Test-Path dist-installer\AinView-Setup.exe)) { throw "installer not built" }
-          Get-Item dist-installer\AinView-Setup.exe | Select-Object Name,Length
+          if (-not (Test-Path installer\Output\AinView-Setup.exe)) { throw "installer not built" }
+          Get-Item installer\Output\AinView-Setup.exe | Select-Object Name,Length
       - name: Test installer silent install and uninstall
         timeout-minutes: 5
         shell: pwsh
@@ -73,7 +74,7 @@ jobs:
             if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "silent process timed out after 120s: $exe" }
             if ($p.ExitCode -ne 0) { throw "silent process exit $($p.ExitCode): $exe" }
           }
-          Invoke-Silent (Resolve-Path dist-installer\AinView-Setup.exe).Path
+          Invoke-Silent (Resolve-Path installer\Output\AinView-Setup.exe).Path
           $installed = Join-Path $env:LOCALAPPDATA "Programs\AinView\AinView.exe"
           if (-not (Test-Path $installed)) { throw "installed exe missing" }
           if ((Get-Content (Join-Path $dataDir "marker.txt")) -ne "keepme") { throw "data dir touched" }
@@ -92,4 +93,4 @@ jobs:
           Copy-Item dist/AinView.exe AinView.exe -Force
           gh release view "v$v" 2>$null
           if ($LASTEXITCODE -ne 0) { gh release create "v$v" --title "AinView v$v" --notes "AinView v$v. Proper desktop own-window app + Setup installer. Permanent Android signing." }
-          gh release upload "v$v" AinView.exe dist-installer/AinView-Setup.exe --clobber
+          gh release upload "v$v" AinView.exe installer/Output/AinView-Setup.exe --clobber
