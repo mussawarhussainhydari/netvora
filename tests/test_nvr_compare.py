@@ -29,10 +29,10 @@ def read(rel):
 import app  # noqa: E402
 assert app.VERSION == "1.5.12.31" and app.VERSION_CODE == 293
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.30" and vj["version_code"] == 292, vj
-assert "/v1.5.12.30/AinView.apk" in vj["apk_url"]
-assert "/v1.5.12.30/AinView.exe" in vj["exe_url"]
-assert "/v1.5.12.30/AinView-Setup.exe" in vj["setup_url"]
+assert vj["version"] == "1.5.12.31" and vj["version_code"] == 293, vj
+assert "/v1.5.12.31/AinView.apk" in vj["apk_url"]
+assert "/v1.5.12.31/AinView.exe" in vj["exe_url"]
+assert "/v1.5.12.31/AinView-Setup.exe" in vj["setup_url"]
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
 assert 'CURRENT_VERSION = "1.5.12.31"' in main and "CURRENT_VERSION_CODE = 293" in main
 assert "NvrCompareFeatures.js()" in main

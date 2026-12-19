@@ -46,7 +46,7 @@ check("Android direct APK update preserved", "downloadApk" in java and "canReque
 check("version 1.5.12.31 in app.py", 'VERSION = "1.5.12.31"' in app)
 check("version 1.5.12.31 in MainActivity", 'CURRENT_VERSION = "1.5.12.31"' in java)
 check("versionCode 293 / versionName 1.5.12.31", "versionCode 293" in gradle and 'versionName "1.5.12.31"' in gradle)
-check("version.json 1.5.12.30 + v1.5.12.30 urls (release pending)", '"version": "1.5.12.30"' in version and "releases/download/v1.5.12.30/AinView.apk" in version
+check("version.json 1.5.12.31 + v1.5.12.31 urls", '"version": "1.5.12.31"' in version and "releases/download/v1.5.12.31/AinView.apk" in version
       and "releases/download/v1.5.12.30/AinView.exe" in version)
 check("no plaintext export offered", "Plain password file kabhi export nahi hoti" in vault)
 

@@ -57,7 +57,7 @@ assert "CURRENT_VERSION_CODE = 293" in java
 gradle = (ROOT / "android/app/build.gradle").read_text()
 assert "versionCode 293" in gradle and 'versionName "1.5.12.31"' in gradle
 version = json.loads((ROOT / "version.json").read_text())
-assert version["version"] == "1.5.12.30" and version["version_code"] == 292
-assert "releases/download/v1.5.12.30/AinView.apk" in version["apk_url"]
-assert "releases/download/v1.5.12.30/AinView.exe" in version["exe_url"]
+assert version["version"] == "1.5.12.31" and version["version_code"] == 293
+assert "releases/download/v1.5.12.31/AinView.apk" in version["apk_url"]
+assert "releases/download/v1.5.12.31/AinView.exe" in version["exe_url"]
 print("PASS version.json / gradle / Android constants consistent at v1.5.12.26 code 288")
