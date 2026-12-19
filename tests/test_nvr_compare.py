@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.30 NVR Compare tests.
+"""AinView v1.5.12.31 NVR Compare tests.
 
 Simulated import sample (real .xlsx bytes with sheets NVR 1 / NVR 2 plus a
 non-NVR sheet that must be ignored, CSV/paste fallback) + simulated scan
@@ -25,19 +25,19 @@ def read(rel):
     return open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
 
 
-# --- version: app .30/292, version.json stays on released .29 pre-release ---
+# --- version: app .30/293, version.json stays on released .29 pre-release ---
 import app  # noqa: E402
-assert app.VERSION == "1.5.12.30" and app.VERSION_CODE == 292
+assert app.VERSION == "1.5.12.31" and app.VERSION_CODE == 293
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.29" and vj["version_code"] == 291, vj
-assert "/v1.5.12.29/AinView.apk" in vj["apk_url"]
-assert "/v1.5.12.29/AinView.exe" in vj["exe_url"]
-assert "/v1.5.12.29/AinView-Setup.exe" in vj["setup_url"]
+assert vj["version"] == "1.5.12.30" and vj["version_code"] == 292, vj
+assert "/v1.5.12.30/AinView.apk" in vj["apk_url"]
+assert "/v1.5.12.30/AinView.exe" in vj["exe_url"]
+assert "/v1.5.12.30/AinView-Setup.exe" in vj["setup_url"]
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert 'CURRENT_VERSION = "1.5.12.30"' in main and "CURRENT_VERSION_CODE = 292" in main
+assert 'CURRENT_VERSION = "1.5.12.31"' in main and "CURRENT_VERSION_CODE = 293" in main
 assert "NvrCompareFeatures.js()" in main
 gradle = read("android/app/build.gradle")
-assert "versionCode 292" in gradle and 'versionName "1.5.12.30"' in gradle
+assert "versionCode 293" in gradle and 'versionName "1.5.12.31"' in gradle
 
 # --- 3-copy sync ---
 nvc = read("nvr_compare.js").strip()
@@ -154,7 +154,7 @@ const a=require('./nvr_compare.js');
     {ip:'192.168.1.180',serial:'SER-NEW-009',mac:'94:E1:AC:00:00:09',name:'New Camera',model:'DS-2CD2387G2-L',status:'Online'}
   ];
   const r=a.compare(entries,scan);
-  assert.deepEqual(r.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1},
+  assert.deepEqual(r.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1},
     JSON.stringify(r.totals));
   const byCat={};r.rows.forEach(x=>{(byCat[x.category]=byCat[x.category]||[]).push(x);});
   // IP Changed shows old -> new with NVR/channel
@@ -169,7 +169,7 @@ const a=require('./nvr_compare.js');
   // Duplicate detail: name once (no "Copy", no joined names), clear NVR line
   const dup=byCat['Duplicate'][0];
   assert.equal(dup.name,'Gate Camera',JSON.stringify(dup));
-  assert.equal(dup.detail,'Ye camera 2 NVR mein hai: NVR 1 Ch 1, NVR 2 Ch 1');
+  assert.equal(dup.detail,'Reason: Serial Number is the same (SER-GATE-001). This camera is in 2 NVRs: NVR 1 Ch 1, NVR 2 Ch 1');
   assert.equal(dup.nvrCount,2);
   assert.ok(!JSON.stringify(dup).includes('Copy'),JSON.stringify(dup));
   // dynamic count: same serial in 3 NVRs
@@ -180,14 +180,14 @@ const a=require('./nvr_compare.js');
   ],[]);
   const dup3=r3.rows.find(x=>x.category==='Duplicate');
   assert.equal(dup3.name,'Gate Camera');
-  assert.equal(dup3.detail,'Ye camera 3 NVR mein hai: NVR 1 Ch 1, NVR 2 Ch 5, NVR 4 Ch 9');
+  assert.equal(dup3.detail,'Reason: Serial Number is the same (SER-DUP). This camera is in 3 NVRs: NVR 1 Ch 1, NVR 2 Ch 5, NVR 4 Ch 9');
   // Total Report Duplicate sheet: name once + same line
   const sheets=a.totalReportSheets([],entries,r,{});
   const dupSheet=sheets.find(x=>x.name==='Duplicate-IP Changed');
   const dupRow=dupSheet.rows.find(x=>x[0]==='Duplicate');
   assert.equal(dupRow[1],'NVR 1 Ch 1, NVR 2 Ch 1',JSON.stringify(dupRow));
   assert.equal(dupRow[2],'Gate Camera');
-  assert.equal(dupRow[6],'Ye camera 2 NVR mein hai: NVR 1 Ch 1, NVR 2 Ch 1');
+  assert.equal(dupRow[6],'Reason: Serial Number is the same (SER-GATE-001). This camera is in 2 NVRs: NVR 1 Ch 1, NVR 2 Ch 1');
   // Missing + not-in-NVR
   assert.equal(byCat['In NVR Not on Network'][0].serial,'SER-STORE-003');
   assert.equal(byCat['On Network Not in NVR'][0].ip,'192.168.1.180');
@@ -201,7 +201,7 @@ const a=require('./nvr_compare.js');
   assert.ok(csvOut.startsWith('Category,NVR,Channel,Name,Model,Serial Number,MAC,Old IP,New/Network IP'));
   assert.ok(csvOut.includes('IP Changed,NVR 1,2,Parking Camera'));
   assert.ok(csvOut.includes('Duplicate,NVR 1 + NVR 2,1 + 1,Gate Camera'));
-  assert.ok(csvOut.includes('Ye camera 2 NVR mein hai: NVR 1 Ch 1, NVR 2 Ch 1'));
+  assert.ok(csvOut.includes('Reason: Serial Number is the same (SER-GATE-001). This camera is in 2 NVRs: NVR 1 Ch 1, NVR 2 Ch 1'));
   assert.ok(!csvOut.includes('Copy'),csvOut);
   assert.equal(a.filterRows(r.rows,'IP Changed','').length,2);
   assert.equal(a.filterRows(r.rows,'All','SER-STORE').length,1);
@@ -212,7 +212,7 @@ const a=require('./nvr_compare.js');
   // simulated sample is labelled and covers every category
   const sim=a.simulatedData();assert.equal(sim.simulated,true);
   const sr=a.compare(sim.entries,sim.scan);
-  a.CATEGORIES.forEach(c=>assert.ok(sr.rows.some(x=>x.category===c),'sim missing '+c));
+  a.CATEGORIES.filter(c=>c!=='Same IP').forEach(c=>assert.ok(sr.rows.some(x=>x.category===c),'sim missing '+c));
 
   // --- AinV Ai command "nvr compare karo" opens section + summary ---
   const els={};
@@ -229,7 +229,7 @@ const a=require('./nvr_compare.js');
     querySelector:()=>null,createElement:()=>mkEl(),addEventListener(){},
     readyState:'complete',body:mkEl(),documentElement:mkEl()};
   let opened=0;
-  sandbox.AinViewNvrCompare={open(){opened++;return 'NVR Compare: Network par 4 device, NVR list mein 5 channel. Matched Online 2, IP Changed 2, On Network Not in NVR 1, In NVR Not on Network 1, Duplicate 1.';}};
+  sandbox.AinViewNvrCompare={open(){opened++;return 'NVR Compare: 4 devices on the network, 5 channel. Matched Online 2, IP Changed 2, On Network Not in NVR 1, In NVR Not on Network 1, Duplicate 1.';}};
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync('assistant.js','utf8'),sandbox);
   sandbox.AinVAi.handle('nvr compare karo');

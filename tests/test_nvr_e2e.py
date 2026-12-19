@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.30 end-to-end (SIMULATED / mock only, no real NVR):
+"""AinView v1.5.12.31 end-to-end (SIMULATED / mock only, no real NVR):
 
 1. Import: generate NVR list .xlsx (sheets NVR 1 / NVR 2) -> app parser.
 2. Scan compare: simulated scan vs imported list (matched / IP changed /
@@ -70,7 +70,7 @@ const a=require('./nvr_compare.js');
     {ip:'192.168.1.180',serial:'SER-NEW-009',mac:'94:E1:AC:00:00:09',name:'New Camera',model:'DS-2CD2387G2-L',status:'Online'}
   ];
   const cmp=a.compare(entries,scan);
-  assert.deepEqual(cmp.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1},
+  assert.deepEqual(cmp.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1},
     JSON.stringify(cmp.totals));
   const snap=a.normalizeSnapshot(JSON.parse(fs.readFileSync(process.argv[2],'utf8')));
   assert.equal(snap.device.model,'DS-7732NI-K4');

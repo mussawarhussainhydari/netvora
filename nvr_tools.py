@@ -220,7 +220,7 @@ def test_camera_login(brand, ip, port, user, password):
 
 
 # ---------------------------------------------------------------------------
-# Collect Data from NVR (v1.5.12.30): device info, channels, HDD health and
+# Collect Data from NVR (v1.5.12.31): device info, channels, HDD health and
 # recording backup-days estimate for PPM/CRM reports. Official APIs only.
 # The admin password is used for these requests only: never saved, never
 # logged, never included in the returned snapshot. Camera passwords that an
@@ -421,22 +421,22 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
         'collectedAt': collected,
         'device': {'name': '', 'model': '', 'serial': '', 'firmware': '', 'mac': '', 'type': ''},
         'channels': [], 'storage': [], 'backupDays': None,
-        'backupNote': 'Backup days API se nahi mila.',
+        'backupNote': 'Backup days not available from API.',
         'message': '', 'warnings': [],
     }
     if not ip or not user or not password:
-        snap['message'] = 'NVR IP, username aur admin password teeno chahiye.'
+        snap['message'] = 'NVR IP, username and admin password are all required.'
         return snap
     base = 'http://%s:%s' % (ip, port or 80)
 
     if brand == 'Hikvision':
         code, body = http_get(base + '/ISAPI/System/deviceInfo', user, password)
         if code == 401:
-            snap['message'] = 'Login fail. NVR username/password aur HTTP port check karein.'
+            snap['message'] = 'Login failed. Check the NVR username/password and HTTP port.'
             return snap
         if code != 200:
-            snap['message'] = ('Hikvision ISAPI jawab nahi de raha (HTTP %s). '
-                               'IP, HTTP port aur ISAPI enable check karein.' % code)
+            snap['message'] = ('Hikvision ISAPI is not responding (HTTP %s). '
+                               'Check the IP, HTTP port and that ISAPI is enabled.' % code)
             return snap
         snap['device'] = parse_hik_device_info(body)
         code, channels_xml = http_get(base + '/ISAPI/ContentMgmt/InputProxy/channels', user, password)
@@ -452,7 +452,7 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
         if code_h == 200:
             snap['storage'] = parse_hik_storage(hdd_xml)
         if not snap['storage']:
-            snap['warnings'].append('HDD health/capacity API se nahi mili (HTTP %s).' % code_h)
+            snap['warnings'].append('HDD health/capacity not available from API (HTTP %s).' % code_h)
         # Backup days: earliest recording found by content search (estimate).
         end = now or datetime.now(timezone.utc)
         end_iso = end.strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -474,21 +474,21 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
             snap['backupNote'] = ('Estimate: sab se purani recording %s mili, '
                                   'lagbhag %s din backup.' % (earliest, days))
         else:
-            snap['backupNote'] = ('Backup days API se nahi mila (recording search '
-                                  'HTTP %s / koi purani recording nahi mili).' % code_r)
+            snap['backupNote'] = ('Backup days not available from API (recording search '
+                                  'HTTP %s / no old recording found).' % code_r)
         snap['ok'] = True
-        snap['message'] = 'NVR se data collect ho gaya: %d channel, %d HDD.' % (
+        snap['message'] = 'Data collected from NVR: %d channels, %d HDD.' % (
             len(snap['channels']), len(snap['storage']))
         return snap
 
     if brand in ('Dahua', 'CP Plus'):
         code, body = http_get(base + '/cgi-bin/magicBox.cgi?action=getSystemInfo', user, password)
         if code == 401:
-            snap['message'] = 'Login fail. NVR username/password aur HTTP port check karein.'
+            snap['message'] = 'Login failed. Check the NVR username/password and HTTP port.'
             return snap
         if code != 200:
-            snap['message'] = ('Dahua CGI jawab nahi de raha (HTTP %s). '
-                               'IP, HTTP port check karein.' % code)
+            snap['message'] = ('Dahua CGI is not responding (HTTP %s). '
+                               'Check the IP and HTTP port.' % code)
             return snap
         info = parse_dahua_kv(body)
         snap['device'] = {
@@ -530,14 +530,14 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
         if code_h == 200:
             snap['storage'] = parse_dahua_storage(hdd_body)
         if not snap['storage']:
-            snap['warnings'].append('HDD health/capacity Dahua API se nahi mili (HTTP %s).' % code_h)
-        snap['backupNote'] = 'Backup days Dahua API se nahi mila (best-effort collect).'
+            snap['warnings'].append('HDD health/capacity not available from Dahua API (HTTP %s).' % code_h)
+        snap['backupNote'] = 'Backup days not available from Dahua API (best-effort collect).'
         snap['ok'] = True
-        snap['message'] = 'NVR se data collect ho gaya (best-effort): %d channel, %d HDD.' % (
+        snap['message'] = 'Data collected from NVR (best-effort): %d channels, %d HDD.' % (
             len(snap['channels']), len(snap['storage']))
         return snap
 
-    snap['message'] = ('%s ke liye direct Collect abhi nahi hai. Hikvision ISAPI aur '
-                       'Dahua CGI support hai; is brand ke liye Excel/CSV import ya '
-                       'manufacturer tool use karein.' % (brand or 'Is brand'))
+    snap['message'] = ('%s direct Collect is not available yet. Hikvision ISAPI and '
+                       'Dahua CGI are supported; for this brand use Excel/CSV import or '
+                       'the manufacturer tool.' % (brand or 'This brand'))
     return snap

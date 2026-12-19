@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.30 Collect Data from NVR tests (mock NVR responses).
+"""AinView v1.5.12.31 Collect Data from NVR tests (mock NVR responses).
 
 Hikvision ISAPI deviceInfo/channels/status/storage/search, Dahua CGI
 best-effort, other-brand plain message, backup-days estimate, password
@@ -100,7 +100,7 @@ nosearch = nvr_tools.collect_nvr(
     "Hikvision", "192.168.1.200", 80, "admin", SECRET,
     http_get=hik_get, http_post=lambda u, a, p, b: (403, ""), now=NOW)
 assert nosearch["ok"] and nosearch["backupDays"] is None
-assert "nahi mila" in nosearch["backupNote"]
+assert "not available" in nosearch["backupNote"]
 
 # Dahua best-effort
 DAHUA = {
@@ -131,13 +131,13 @@ assert dsnap["device"]["firmware"] == "V4.002.0000000.0"
 assert len(dsnap["channels"]) == 2 and dsnap["channels"][0]["name"] == "Gate"
 assert dsnap["storage"][0]["health"] == "Healthy"
 assert dsnap["storage"][0]["capacityGB"] > 3700
-assert dsnap["backupDays"] is None and "nahi mila" in dsnap["backupNote"]
+assert dsnap["backupDays"] is None and "not available" in dsnap["backupNote"]
 assert SECRET not in json.dumps(dsnap)
 
 # other brand: plain message, no fake data
 other = nvr_tools.collect_nvr("UNV", "192.168.1.202", 80, "admin", SECRET,
                               http_get=hik_get, http_post=hik_post, now=NOW)
-assert not other["ok"] and "direct Collect abhi nahi hai" in other["message"]
+assert not other["ok"] and "direct Collect is not available yet" in other["message"]
 assert other["channels"] == [] and other["storage"] == []
 
 # app route exists and password is not echoed by handler source

@@ -6,7 +6,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.30 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.31 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /

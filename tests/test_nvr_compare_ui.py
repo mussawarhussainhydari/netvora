@@ -52,8 +52,8 @@ assert "details neeche khul" not in js
 assert "scrollIntoView" not in js
 # panels: only chosen option open
 assert "state.page===name?'block':'none'" in js
-# duplicate detail: name once + "Ye camera N NVR mein hai" line, no Copy name
-assert "Ye camera '+nvrCount+' NVR mein hai" in js
+# duplicate detail: name once + "This camera is in N NVR mein hai" line, no Copy name
+assert "This camera is in '+nvrCount+' NVRs" in js
 assert "nvc-dup-line" in js and "it.note" in js
 assert "Gate Camera Copy" not in js
 assert "cleanCamName" in js

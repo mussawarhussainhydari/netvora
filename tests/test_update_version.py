@@ -15,8 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import app  # noqa: E402
 
-assert app.VERSION == "1.5.12.30", app.VERSION
-assert app.VERSION_CODE == 292, app.VERSION_CODE
+assert app.VERSION == "1.5.12.31", app.VERSION
+assert app.VERSION_CODE == 293, app.VERSION_CODE
 assert app.VERSION_CODE > 262, "must install over v2.6.2 (code 262) and v2.6.1 (261)"
 
 
@@ -33,11 +33,11 @@ def fake_remote(payload):
 
 cases = [
     # (remote version, remote code, update_available, why)
-        ("1.5.12.30", 292, False, "same release"),
-        ("1.5.12.31", 293, True, "next update offered by code"),
+        ("1.5.12.31", 293, False, "same release"),
+        ("1.5.12.32", 294, True, "next update offered by code"),
         ("1.5.12.4", 266, False, "older code never offered"),
         ("2.6.2", 262, False, "older code never offered"),
-        ("1.5.12.99", 292, False, "display string alone does not trigger"),
+        ("1.5.12.99", 293, False, "display string alone does not trigger"),
 ]
 for version, code, expected, why in cases:
     app.urllib.request.urlopen = fake_remote(
@@ -53,9 +53,9 @@ print("PASS Android install-over: versionCode 289 > 274 > 271 > 266, same signin
 
 java = (ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 assert "latestCode > installedVersionCode()" in java
-assert "CURRENT_VERSION_CODE = 292" in java
+assert "CURRENT_VERSION_CODE = 293" in java
 gradle = (ROOT / "android/app/build.gradle").read_text()
-assert "versionCode 292" in gradle and 'versionName "1.5.12.30"' in gradle
+assert "versionCode 293" in gradle and 'versionName "1.5.12.31"' in gradle
 version = json.loads((ROOT / "version.json").read_text())
 assert version["version"] == "1.5.12.30" and version["version_code"] == 292
 assert "releases/download/v1.5.12.30/AinView.apk" in version["apk_url"]

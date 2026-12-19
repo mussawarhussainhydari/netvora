@@ -85,7 +85,7 @@ class PinGate:
     def set_pin(self, pin, confirm):
         with self._lock:
             if self.pin_set:
-                return {"ok": False, "error": "PIN pehle se set hai."}
+                return {"ok": False, "error": "PIN is already set."}
             if str(pin) != str(confirm):
                 return {"ok": False, "error": "PIN dono dafa ek jaisa likhein."}
             try:
@@ -98,13 +98,13 @@ class PinGate:
     def unlock(self, pin):
         with self._lock:
             if not self.pin_set:
-                return {"ok": False, "error": "Pehle PIN set karein."}
+                return {"ok": False, "error": "Pehle Set PIN."}
             if verify_pin(pin, self.pin_hash):
                 self.unlocked = True
                 self.attempts = 0
                 return {"ok": True}
             self.attempts += 1
-            return {"ok": False, "error": "PIN galat hai."}
+            return {"ok": False, "error": "Wrong PIN."}
 
     def lock(self):
         with self._lock:
@@ -138,19 +138,19 @@ def launch_delete_helper(exe_path, work_dir=None):
     """Windows par helper .bat bana kar chala do. Chal rahi EXE khud ko
     delete nahi kar sakti, is liye ye alag chhoti file kaam karti hai."""
     if not exe_path or not os.path.exists(exe_path):
-        return {"ok": False, "message": "EXE file nahi mili, khud delete kar dein."}
+        return {"ok": False, "message": "EXE file not found. Please delete it yourself."}
     folder = work_dir or os.path.dirname(os.path.abspath(exe_path))
     bat = os.path.join(folder, "AinView-Temporary-Delete.bat")
     try:
         with open(bat, "w", encoding="utf-8", newline="") as f:
             f.write(delete_helper_bat(os.path.abspath(exe_path)))
     except Exception as e:
-        return {"ok": False, "message": "Delete helper nahi bana: %s" % e}
+        return {"ok": False, "message": "Could not create delete helper: %s" % e}
     if sys.platform.startswith("win"):
         try:
             subprocess.Popen(["cmd", "/c", bat],
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception as e:
-            return {"ok": False, "message": "Delete helper nahi chala: %s" % e}
-        return {"ok": True, "message": "Band hone ke baad AinView file delete ho jayegi."}
-    return {"ok": True, "message": "Delete helper ban gaya hai: %s (Windows par chalega)." % bat}
+            return {"ok": False, "message": "Delete helper did not run: %s" % e}
+        return {"ok": True, "message": "The AinView file will be deleted after closing."}
+    return {"ok": True, "message": "Delete helper created: %s (will run on Windows)." % bat}
