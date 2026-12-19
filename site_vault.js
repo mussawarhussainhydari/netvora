@@ -44,7 +44,7 @@
       base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
   async function encryptJson(pin, obj, format) {
-    if (!pin || String(pin).length < 4) throw new Error('PIN kam se kam 4 characters ka rakhein.');
+    if (!pin || String(pin).length < 4) throw new Error('Use a PIN of at least 4 characters.');
     var salt = randomBytes(16);
     var iv = randomBytes(12);
     var key = await deriveKey(pin, salt, ITERATIONS);
@@ -59,14 +59,14 @@
   }
   async function decryptJson(pin, envelope) {
     if (!envelope || !envelope.salt || !envelope.iv || !envelope.data) {
-      throw new Error('Ye AinView vault/share file nahi lagti.');
+      throw new Error('This does not look like an AinView vault/share file.');
     }
     var key = await deriveKey(pin, b64decode(envelope.salt), envelope.iterations || ITERATIONS);
     var plain;
     try {
       plain = await subtle().decrypt({ name: 'AES-GCM', iv: b64decode(envelope.iv) }, key, b64decode(envelope.data));
     } catch (e) {
-      throw new Error('PIN ghalat hai ya file kharab hai.');
+      throw new Error('The PIN is wrong or the file is damaged.');
     }
     return JSON.parse(new TextDecoder().decode(plain));
   }
@@ -702,18 +702,18 @@ function parseBlock(lines, context) {
     return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;
   }
   async function inflateRaw(bytes) {
-    if (typeof DecompressionStream === "undefined") throw new Error("ZIP kholne ke liye app update / naya browser chahiye.");
+    if (typeof DecompressionStream === "undefined") throw new Error("To open ZIP files, update the app / use a newer browser.");
     var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
   async function unzipEntries(buf) {
-    if (!isZipBuffer(buf)) throw new Error("Ye ZIP file nahi lagti.");
+    if (!isZipBuffer(buf)) throw new Error("This does not look like a ZIP file.");
     var view = new DataView(buf); var bytes = new Uint8Array(buf);
     var eocd = -1;
     for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
       if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error("ZIP file kharab hai (end record nahi mila).");
+    if (eocd < 0) throw new Error("The ZIP file is damaged (end record not found).");
     var count = view.getUint16(eocd + 10, true);
     var offset = view.getUint32(eocd + 16, true);
     var entries = [];
@@ -734,19 +734,19 @@ function parseBlock(lines, context) {
   return entries;
 }
 async function readZipEntry(bytes, view, e) {
-  if (e.size > 20971520) throw new Error("Chat file bohat bari hai (20 MB se zyada).");
+  if (e.size > 20971520) throw new Error("The chat file is too large (over 20 MB).");
   var lo = e.localOffset;
-  if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("ZIP file kharab hai.");
+  if (view.getUint32(lo, true) !== 0x04034b50) throw new Error("The ZIP file is damaged.");
   var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);
   var data = bytes.slice(start, start + e.compSize);
   var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);
-  if (!raw) throw new Error("ZIP compression type support nahi: " + e.method);
+  if (!raw) throw new Error("Unsupported ZIP compression type: " + e.method);
   return raw;
 }
 async function extractZipText(buf) {
   var entries = await unzipEntries(buf);
   var texts = entries.filter(function (e) { return /\.(txt|csv)$/i.test(e.name) && e.name.indexOf("__MACOSX") !== 0; });
-    if (!texts.length) throw new Error("ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.");
+    if (!texts.length) throw new Error("No chat .txt file found inside the ZIP. Select a WhatsApp export ZIP.");
     texts.sort(function (a, b) {
       var score = function (e) { return /_chat\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\.txt$/i.test(e.name) ? 1 : 2); };
       return score(a) - score(b) || b.size - a.size;
@@ -885,7 +885,7 @@ async function parseXlsx(buf) {
     var xml = textOf(sheet.path);
     if (xml) all = all.concat(rowsToEntries(parseSheetRows(xml, shared), sheet.name));
   });
-  if (!all.length) throw new Error("Excel file me site entries nahi mile. Columns check karein: Site, Device, Username, Password, IP.");
+  if (!all.length) throw new Error("No site entries found in the Excel file. Check the columns: Site, Device, Username, Password, IP.");
   all = dedupeEntries(all);
   all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });
   return all;
@@ -905,7 +905,7 @@ async function parseZipImport(buf) {
     var text = await extractZipText(buf);
     if (cleanValue(text)) all = all.concat(parseImport(text, "chat.txt"));
   }
-  if (!all.length) throw new Error("ZIP me site entries nahi mile. WhatsApp chat .txt, CSV ya Excel .xlsx file check karein.");
+  if (!all.length) throw new Error("No site entries found in the ZIP. Check the WhatsApp chat .txt, CSV or Excel .xlsx file.");
   all = dedupeEntries(all);
   all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });
   return all;
@@ -1032,7 +1032,7 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
   }
   function touchLockTimer() {
     if (state.lockTimer) clearTimeout(state.lockTimer);
-    if (state.pin) state.lockTimer = setTimeout(function () { lockVault('Auto-lock: 5 minute guzar gaye.'); }, AUTO_LOCK_MS);
+    if (state.pin) state.lockTimer = setTimeout(function () { lockVault('Auto-lock: 5 minutes have passed.'); }, AUTO_LOCK_MS);
   }
   function storedEnvelope() {
     try {
@@ -1041,7 +1041,7 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
     } catch (e) { return null; }
   }
   async function persist() {
-    if (!state.pin) throw new Error('Vault locked hai.');
+    if (!state.pin) throw new Error('The vault is locked.');
     var env = await encryptJson(state.pin, { entries: state.entries }, 'netvora-vault');
     localStorage.setItem(VAULT_KEY, JSON.stringify(env));
     touchLockTimer();
@@ -1054,20 +1054,20 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
   }
   async function setPin() {
     var pin = el('nvNewPin').value, pin2 = el('nvNewPin2').value;
-    if (!pin || pin.length < 4) { status('PIN kam se kam 4 characters ka rakhein. 6 digit behtar hai.', false); return; }
-    if (pin !== pin2) { status('Dono PIN match nahi kar rahe.', false); return; }
+    if (!pin || pin.length < 4) { status('Use a PIN of at least 4 characters. 6 digits is better.', false); return; }
+    if (pin !== pin2) { status('The two PINs do not match.', false); return; }
     state.pin = pin; state.entries = [];
     try {
       await persist();
       el('nvNewPin').value = ''; el('nvNewPin2').value = '';
       renderVault();
-      status('Site Vault ban gaya. PIN yaad rakhein — PIN bhool gaye to data wapas nahi milega.', true);
+      status('Site Vault created. Remember your PIN — if you forget it, the data cannot be recovered.', true);
     } catch (e) { state.pin = null; status(e.message, false); }
   }
   async function unlock() {
     var pin = el('nvPin').value;
     var env = storedEnvelope();
-    if (!env) { status('Pehle PIN set karein.', false); return; }
+    if (!env) { status('Set a PIN first.', false); return; }
     try {
       var data = await decryptJson(pin, env);
       state.pin = pin;
@@ -1075,7 +1075,7 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
       el('nvPin').value = '';
       touchLockTimer();
       renderVault();
-      status('Vault khul gaya. ' + state.entries.length + ' entries hain.', true);
+      status('Vault unlocked. ' + state.entries.length + ' entries.', true);
     } catch (e) { status(e.message, false); }
   }
   function normalizeEntry(e) {
@@ -1087,21 +1087,21 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
     };
   }
   function deleteVault() {
-    if (!confirm('Poora Site Vault delete kar dun? Saari saved site details chali jayengi.')) return;
-    if (!confirm('Pakka? Ye wapas nahi aayega.')) return;
+    if (!confirm('Delete the whole Site Vault? All saved site details will be lost.')) return;
+    if (!confirm('Are you sure? This cannot be undone.')) return;
     localStorage.removeItem(VAULT_KEY);
-    lockVault('Site Vault delete ho gaya. Ab naya PIN set kar sakte hain.');
+    lockVault('Site Vault deleted. You can now set a new PIN.');
   }
   async function changePin() {
     var pin = el('nvChangePin').value, pin2 = el('nvChangePin2').value;
-    if (!pin || pin.length < 4) { status('Naya PIN kam se kam 4 characters ka rakhein.', false); return; }
-    if (pin !== pin2) { status('Dono naye PIN match nahi kar rahe.', false); return; }
+    if (!pin || pin.length < 4) { status('Use a new PIN of at least 4 characters.', false); return; }
+    if (pin !== pin2) { status('The two new PINs do not match.', false); return; }
     var old = state.pin;
     state.pin = pin;
     try {
       await persist();
       el('nvChangePin').value = ''; el('nvChangePin2').value = '';
-      status('Vault PIN change ho gaya.', true);
+      status('Vault PIN changed.', true);
     } catch (e) { state.pin = old; status(e.message, false); }
   }
 
@@ -1115,7 +1115,7 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
             else resolve(decodeUtf8(new Uint8Array(buf)));
           } catch (e) { reject(e); }
         };
-        reader.onerror = function () { reject(new Error("File parh nahi sakti.")); };
+        reader.onerror = function () { reject(new Error("Could not read the file.")); };
         reader.readAsArrayBuffer(file);
       });
     }
@@ -1170,13 +1170,13 @@ function readFileBuffer(file) {
   return new Promise(function (resolve, reject) {
     var reader = new FileReader();
     reader.onload = function () { resolve(reader.result); };
-    reader.onerror = function () { reject(new Error("File parh nahi sakti.")); };
+    reader.onerror = function () { reject(new Error("Could not read the file.")); };
     reader.readAsArrayBuffer(file);
   });
 }
 function importPaste() {
     var text = el('nvPaste').value;
-    if (!text.trim()) { status('Pehle WhatsApp chat se copy kiya hua data paste karein.', false); return; }
+    if (!text.trim()) { status('First paste the data copied from the WhatsApp chat.', false); return; }
     showPreview(parseImport(text, ''), 'pasted data');
   }
   function showPreview(entries, sourceName) {
@@ -1186,7 +1186,7 @@ function importPaste() {
   state.previewSearch = "";
   state.previewSource = sourceName || "";
   renderPreview();
-  status(state.preview.length + " entries mili" + (sourceName ? " (" + sourceName + ")" : "") + ". Site names check kar ke save karein.", true);
+  status(state.preview.length + " entries found" + (sourceName ? " (" + sourceName + ")" : "") + ". Check the site names, then save.", true);
 }
 function syncPreviewInputs() {
   state.preview.forEach(function (e, i) {
@@ -1226,10 +1226,10 @@ function previewListHtml() {
   state.preview.forEach(function (e) { siteCount[(e.site || "Unknown Site").toLowerCase()] = true; });
   box.innerHTML = "<h3>Import Preview (" + state.preview.length + " entries, " + Object.keys(siteCount).length + " sites)</h3>" +
     "<div class=\"nv-muted\">Source: " + esc(state.previewSource || "Paste") + " \u00b7 <span id=\"nvPreviewCount\">" + previewSelectedCount() + " selected</span></div>" +
-    "<label>Search preview</label><input id=\"nvPreviewSearch\" placeholder=\"Site, device, IP ya username search karein\" value=\"" + esc(state.previewSearch) + "\" oninput=\"NetvoraVaultUI.previewSearch(this.value)\">" +
+    "<label>Search preview</label><input id=\"nvPreviewSearch\" placeholder=\"Search site, device, IP or username\" value=\"" + esc(state.previewSearch) + "\" oninput=\"NetvoraVaultUI.previewSearch(this.value)\">" +
     "<div class=\"nv-actions\"><button onclick=\"NetvoraVaultUI.previewSelectAll(true)\">Select all</button><button onclick=\"NetvoraVaultUI.previewSelectAll(false)\">Unselect all</button></div>" +
     "<div id=\"nvPreviewList\">" + previewListHtml() + "</div>" +
-    "<div class=\"nv-actions\"><button class=\"nv-primary\" onclick=\"NetvoraVaultUI.savePreview()\">Selected entries save karein</button>" +
+    "<div class=\"nv-actions\"><button class=\"nv-primary\" onclick=\"NetvoraVaultUI.savePreview()\">Save selected entries</button>" +
     "<button onclick=\"NetvoraVaultUI.clearPreview()\">Cancel</button></div>";
 }
 function renderPreviewList() {
@@ -1275,7 +1275,7 @@ async function savePreview() {
       state.preview = [];
       el('nvPaste').value = '';
       renderVault();
-      status(added + ' entries save ho gayi' + (skipped ? ', ' + skipped + ' duplicate skip ho gayi' : '') + '.', true);
+      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.', true);
     } catch (e) { status(e.message, false); }
   }
 
@@ -1324,7 +1324,7 @@ async function savePreview() {
       }
       html += entryHtml(e, i, false);
     });
-    box.innerHTML = html || '<div class="nv-item nv-muted">No matching sites found. Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';
+    box.innerHTML = html || '<div class="nv-item nv-muted">No matching sites found. No entry found. Import a WhatsApp chat above or add one manually.</div>';
     var count = el('nvCount');
     if (count) count.textContent = state.entries.length + ' entries';
   }
@@ -1337,13 +1337,13 @@ async function savePreview() {
       if (entryMatches(e, q)) html += entryHtml(e, i, true);
     });
     box.innerHTML = state.shared.length
-      ? (html || '<div class="nv-item nv-muted">Search se koi entry nahi mili.</div>')
+      ? (html || '<div class="nv-item nv-muted">No entry found for this search.</div>')
       : '';
     var wrap = el('nvSharedWrap');
     if (wrap) wrap.style.display = state.shared.length ? 'block' : 'none';
   }
   function copyText(text, label) {
-    function done() { status(label + ' copy ho gaya.', true); }
+    function done() { status(label + ' copied.', true); }
     if (window.Android && Android.copyText) { Android.copyText(text); done(); return; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
@@ -1356,7 +1356,7 @@ async function savePreview() {
     document.body.appendChild(ta);
     ta.select();
     try { document.execCommand('copy'); done(); }
-    catch (e) { status('Copy nahi hua. Show kar ke khud likh lein.', false); }
+    catch (e) { status('Copy failed. Tap Show and type it yourself.', false); }
     document.body.removeChild(ta);
   }
 
@@ -1369,7 +1369,7 @@ async function savePreview() {
     el('nvMUser').value = e ? e.username : '';
     el('nvMPass').value = e ? e.password : '';
     el('nvMNotes').value = e ? e.notes : '';
-    el('nvManualTitle').textContent = e ? 'Entry Edit Karein' : 'Manual Entry Add Karein';
+    el('nvManualTitle').textContent = e ? 'Edit Entry' : 'Add Manual Entry';
   }
   async function saveManual() {
     var e = normalizeEntry({
@@ -1380,13 +1380,13 @@ async function savePreview() {
       password: el('nvMPass').value, notes: el('nvMNotes').value.trim(),
       updatedAt: new Date().toISOString()
     });
-    if (!e.site) { status('Site ka naam likhein.', false); return; }
-    if (e.ip && !validIp(e.ip)) { status('IP address sahi nahi hai.', false); return; }
+    if (!e.site) { status('Enter the site name.', false); return; }
+    if (e.ip && !validIp(e.ip)) { status('The IP address is not valid.', false); return; }
     if (state.editingId) {
       state.entries = state.entries.map(function (x) { return x.id === state.editingId ? e : x; });
     } else {
       var dup = state.entries.some(function (x) { return entryKey(x) === entryKey(e); });
-      if (dup) { status('Ye entry pehle se vault mein hai (duplicate).', false); return; }
+      if (dup) { status('This entry is already in the vault (duplicate).', false); return; }
       state.entries.push(e);
     }
     state.editingId = null;
@@ -1394,18 +1394,18 @@ async function savePreview() {
       await persist();
       fillManual(null);
       renderEntries();
-      status('Entry save ho gayi.', true);
+      status('Entry saved.', true);
     } catch (err) { status(err.message, false); }
   }
   async function deleteEntry(i) {
     var e = state.entries[i];
     if (!e) return;
-    if (!confirm(e.site + (e.ip ? ' (' + e.ip + ')' : '') + ' ki entry delete kar dun?')) return;
+    if (!confirm(e.site + (e.ip ? ' (' + e.ip + ')' : '') + ' — delete this entry?')) return;
     state.entries.splice(i, 1);
     try {
       await persist();
       renderEntries();
-      status('Entry delete ho gayi.', true);
+      status('Entry deleted.', true);
     } catch (err) { status(err.message, false); }
   }
   function selectedIndexes() {
@@ -1418,9 +1418,9 @@ async function savePreview() {
     var idx = selectedIndexes();
     var user = el('nvCommonUser').value.trim();
     var pass = el('nvCommonPass').value;
-    if (!idx.length) { status('Pehle entries ke Share checkbox select karein, phir common username/password apply karein.', false); return; }
-    if (!user && !pass) { status('Common username ya password likhein.', false); return; }
-    if (!confirm(idx.length + ' selected entries par common ' + (user ? 'username ' : '') + (pass ? 'password' : '') + ' laga dun?')) return;
+    if (!idx.length) { status('First select the Share checkbox for the entries, then apply the common username/password.', false); return; }
+    if (!user && !pass) { status('Enter a common username or password.', false); return; }
+    if (!confirm(idx.length + ' selected entries: apply common ' + (user ? 'username ' : '') + (pass ? 'password' : '') + ' to them?')) return;
     idx.forEach(function (i) {
       if (user) state.entries[i].username = user;
       if (pass) state.entries[i].password = pass;
@@ -1430,13 +1430,13 @@ async function savePreview() {
     try {
       await persist();
       renderEntries();
-      status(idx.length + ' entries update ho gayi.', true);
+      status(idx.length + ' entries updated.', true);
     } catch (e) { status(e.message, false); }
   }
   function downloadText(filename, text) {
     if (window.Android && Android.saveTextFile) {
       Android.saveTextFile(filename, text);
-      status('Share file save karne ke liye jagah select karein. Phir woh file colleague ko bhej dein, PIN alag se batayein.', true);
+      status('Choose where to save the share file. Then send that file to your colleague and tell them the PIN separately.', true);
       return;
     }
     var a = document.createElement('a');
@@ -1445,14 +1445,14 @@ async function savePreview() {
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    status('Encrypted share file download ho gayi. File colleague ko bhej dein, PIN alag se batayein.', true);
+    status('Encrypted share file downloaded. Send the file to your colleague and tell them the PIN separately.', true);
   }
   async function exportShare() {
     var idx = selectedIndexes();
-    if (!idx.length) { status('Share karne ke liye pehle ek site/entries select karein.', false); return; }
+    if (!idx.length) { status('First select a site/entries to share.', false); return; }
     var pin = el('nvSharePin').value, pin2 = el('nvSharePin2').value;
-    if (!pin || pin.length < 4) { status('Share PIN kam se kam 4 characters ka rakhein.', false); return; }
-    if (pin !== pin2) { status('Dono share PIN match nahi kar rahe.', false); return; }
+    if (!pin || pin.length < 4) { status('Use a share PIN of at least 4 characters.', false); return; }
+    if (pin !== pin2) { status('The two share PINs do not match.', false); return; }
     var entries = idx.map(function (i) { return state.entries[i]; });
     try {
       var env = await encryptJson(pin, { entries: entries }, 'netvora-share');
@@ -1465,25 +1465,25 @@ async function savePreview() {
   async function openShareFile(input) {
     if (!input.files || !input.files[0]) return;
     state.pendingShareFile = input.files[0];
-    status('Share file select ho gayi. Ab us ka PIN likh kar Open dabayein.', true);
+    status('Share file selected. Now enter its PIN and press Open.', true);
     input.value = '';
   }
   async function openShare() {
-    if (!state.pendingShareFile) { status('Pehle .netvora share file select karein.', false); return; }
+    if (!state.pendingShareFile) { status('First select a .netvora share file.', false); return; }
     var pin = el('nvOpenSharePin').value;
     try {
       var text = await readFile(state.pendingShareFile);
       var env = JSON.parse(text);
-      if (env.format !== 'netvora-share') throw new Error('Ye AinView share file nahi hai.');
+      if (env.format !== 'netvora-share') throw new Error('This is not an AinView share file.');
       var data = await decryptJson(pin, env);
       state.shared = (data.entries || []).map(normalizeEntry);
       el('nvOpenSharePin').value = '';
       renderShared();
-      status('Share file khul gayi. ' + state.shared.length + ' entries hain. Site/IP search kar sakte hain.', true);
+      status('Share file opened. ' + state.shared.length + ' entries. You can search by site/IP.', true);
     } catch (e) { status(e.message, false); }
   }
   async function importShared() {
-    if (!state.pin) { status('Apne vault mein save karne ke liye pehle vault PIN se unlock karein.', false); return; }
+    if (!state.pin) { status('To save into your vault, first unlock it with your vault PIN.', false); return; }
     var existing = {};
     state.entries.forEach(function (e) { existing[entryKey(e)] = 1; });
     var added = 0;
@@ -1497,44 +1497,44 @@ async function savePreview() {
     try {
       await persist();
       renderEntries();
-      status(added + ' shared entries aap ke vault mein save ho gayi.', true);
+      status(added + ' shared entries saved to your vault.', true);
     } catch (e) { status(e.message, false); }
   }
 
   function vaultHtml() {
-    return '<div class="nv-card"><p class="nv-muted">Site usernames/passwords sirf is device par <b>encrypted</b> save hote hain. ' +
-      'WhatsApp chat file ya copy-paste data yahin app ke andar parha jata hai — kahin upload nahi hota. ' +
-      'Baaki chats ignore ho jati hain. Plain password file kabhi export nahi hoti.</p><p id="nvStatus"></p></div>' +
+    return '<div class="nv-card"><p class="nv-muted">Site usernames/passwords are saved <b>encrypted</b> only on this device. ' +
+      'WhatsApp chat files and copy-paste data are read here inside the app — nothing is uploaded anywhere. ' +
+      'Other chats are ignored. A plain password file is never exported.</p><p id="nvStatus"></p></div>' +
 
       '<div id="nvLocked">' +
-      '<div class="nv-card" id="nvSetPinCard"><h2>Pehli dafa: Vault PIN Set Karein</h2>' +
-      '<label>Naya PIN (6 digit behtar hai)</label><input id="nvNewPin" type="password" autocomplete="new-password">' +
-      '<label>PIN dobara likhein</label><input id="nvNewPin2" type="password" autocomplete="new-password">' +
-      '<button class="nv-btn" onclick="NetvoraVaultUI.setPin()">PIN Set Kar Ke Vault Banayein</button>' +
-      '<p class="nv-muted">PIN bhool gaye to vault ka data wapas nahi milega.</p></div>' +
-      '<div class="nv-card" id="nvUnlockCard"><h2>Vault Unlock Karein</h2>' +
+      '<div class="nv-card" id="nvSetPinCard"><h2>First time: Set Vault PIN</h2>' +
+      '<label>New PIN (6 digits is better)</label><input id="nvNewPin" type="password" autocomplete="new-password">' +
+      '<label>Enter PIN again</label><input id="nvNewPin2" type="password" autocomplete="new-password">' +
+      '<button class="nv-btn" onclick="NetvoraVaultUI.setPin()">Set PIN and Create Vault</button>' +
+      '<p class="nv-muted">If you forget the PIN, the vault data cannot be recovered.</p></div>' +
+      '<div class="nv-card" id="nvUnlockCard"><h2>Unlock Vault</h2>' +
       '<label>PIN</label><input id="nvPin" type="password" autocomplete="current-password">' +
       '<button class="nv-btn" onclick="NetvoraVaultUI.unlock()">Unlock</button>' +
-      '<button class="nv-btn nv-danger" onclick="NetvoraVaultUI.deleteVault()">PIN Bhool Gaye? Vault Delete Karein</button></div></div>' +
+      '<button class="nv-btn nv-danger" onclick="NetvoraVaultUI.deleteVault()">Forgot PIN? Delete Vault</button></div></div>' +
 
       '<div id="nvUnlocked" style="display:none">' +
       '<div class="nv-card"><div class="nv-top"><h2>Site Vault</h2><span id="nvCount" class="nv-badge"></span></div>' +
       '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.lock()">Lock Vault</button>' +
-      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="Maslan: site name ya 192.168.1.64" oninput="NetvoraVaultUI.renderEntries(this.value)">' +
+      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="For example: site name or 192.168.1.64" oninput="NetvoraVaultUI.renderEntries(this.value)">' +
       '<div id="nvEntries"></div></div>' +
 
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
-      '<p class="nv-muted">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +
-      'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +
+      '<p class="nv-muted">In WhatsApp, use <b>Export chat → Without media</b> for that chat, then select the .txt file here, ' +
+      'or copy the messages and paste them below. A CSV template file also works.</p>' +
       '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><div class="nv-row"><button class="nv-btn" onclick="NetvoraVaultUI.pickFile()">Choose file</button><span class="nv-muted" id="nvImportName">No file chosen</span></div><input id="nvImportFile" type="file" accept=".zip,.txt,.csv,.xlsx,.xlsm" style="display:none" onchange="NetvoraVaultUI.importFile(this)">' +
-      '<label>Ya data paste karein</label><textarea id="nvPaste" placeholder="WhatsApp messages yahan paste karein"></textarea>' +
-      '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Paste Data Se Entries Nikalein</button>' +
+      '<label>Or paste data</label><textarea id="nvPaste" placeholder="Paste WhatsApp messages here"></textarea>' +
+      '<button class="nv-btn" onclick="NetvoraVaultUI.importPaste()">Extract Entries from Pasted Data</button>' +
       '<div id="nvPreview"></div></div>' +
 
-      '<div class="nv-card"><h2>Vault PIN Change Karein</h2>' +
-      '<label>Naya PIN</label><input id="nvChangePin" type="password" autocomplete="new-password">' +
-      '<label>Naya PIN dobara</label><input id="nvChangePin2" type="password" autocomplete="new-password">' +
-      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.changePin()">PIN Change Karein</button></div>' +
+      '<div class="nv-card"><h2>Change Vault PIN</h2>' +
+      '<label>New PIN</label><input id="nvChangePin" type="password" autocomplete="new-password">' +
+      '<label>New PIN again</label><input id="nvChangePin2" type="password" autocomplete="new-password">' +
+      '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.changePin()">Change PIN</button></div>' +
       '</div>' +
 
       '';
@@ -1619,7 +1619,7 @@ async function savePreview() {
   }
 
   window.NetvoraVaultUI = {
-    setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault lock ho gaya.'); },
+    setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault locked.'); },
     deleteVault: deleteVault, changePin: changePin,
     importFile: importFile,pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,
     clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = ""; state.previewSource = ""; renderPreview(); },
@@ -1648,7 +1648,7 @@ async function savePreview() {
       for (var i = 0; i < checks.length; i++) {
         if (checks[i].getAttribute('data-site') === site) checks[i].checked = true;
       }
-      status(site + ' ki entries share ke liye select ho gayi.', true);
+      status(site + ' entries selected for sharing.', true);
     }
   };
 

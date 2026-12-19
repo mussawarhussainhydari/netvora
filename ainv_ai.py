@@ -122,8 +122,8 @@ def run():
     try:
         import webview
     except Exception:
-        msg = ("AinV Ai window nahi khul saki. Microsoft Edge WebView2 "
-               "Runtime install kar ke dobara chalayein: "
+        msg = ("The AinV Ai window could not open. Microsoft Edge WebView2 "
+               "Runtime is needed - install it and run AinV Ai again: "
                "https://developer.microsoft.com/microsoft-edge/webview2/")
         if platform.system() == "Windows":
             try:

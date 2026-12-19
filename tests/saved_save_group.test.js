@@ -2,8 +2,8 @@ const fs=require('fs'),assert=require('assert');
 const app=fs.readFileSync(__dirname+'/../app.py','utf8');
 const java=fs.readFileSync(__dirname+'/../android/app/src/main/java/com/netvora/app/MainActivity.java','utf8');
 for(const n of ['Save Selected','saveSelectedBtn','openSaveSelected','confirmSaveSelected','saveGroupNamed',
-  'savedGroupName','savedGroupFilter','savedGroupsBar','openSavedGroup','saveSelPanel','Site / group ka naam',
-  'scanSelBox','toggleScanSel','confirmSaveScanSelected','mein save ho gaye'])
+  'savedGroupName','savedGroupFilter','savedGroupsBar','openSavedGroup','saveSelPanel','Site / group name',
+  'scanSelBox','toggleScanSel','confirmSaveScanSelected','device(s) saved in'])
   {assert(app.includes(n),'app.py missing '+n);assert(java.includes(n),'MainActivity missing '+n);}
 assert(app.includes('"/api/groups"')&&app.includes('device_groups'),'groups backend missing');
 assert(app.includes('ainview_saved_groups')&&java.includes('ainview_saved_groups'),'groups persistence missing');
@@ -41,7 +41,7 @@ assert(bar.includes('saveSelPanel')&&bar.includes('savedGroupName')&&bar.include
   assert(window.SAVED_SAVE_MSG.includes('3 device')&&window.SAVED_SAVE_MSG.includes('Dar Al Buteen'),window.SAVED_SAVE_MSG);
   assert(JSON.parse(store['ainview_saved_groups'])[0].name==='Dar Al Buteen','local persist');
   bar=savedSelToolbar(window.SAVED_FILTERED);
-  assert(bar.includes('savedSaveMsg')&&bar.includes('save ho gaye'),bar);
+  assert(bar.includes('savedSaveMsg')&&bar.includes('device(s) saved in'),bar);
   let gbar=savedGroupsBar();
   assert(gbar.includes('Dar Al Buteen (3)')&&gbar.includes('openSavedGroup(0)'),gbar);
   // group dobara kholo: selection wapas

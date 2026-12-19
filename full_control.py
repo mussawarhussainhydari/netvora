@@ -68,8 +68,8 @@ def screen_size():
 def capture_screenshot():
     """PNG base64 + size. Windows: PIL ImageGrab (EXE mein pillow hai)."""
     if not IS_WIN:
-        return {"ok": False, "message": "Full Control sirf laptop (Windows) par hai. "
-                "Phone par ye mode nahi chalega."}
+        return {"ok": False, "message": "Full Control is only on the laptop (Windows). "
+                "This mode will not run on the phone."}
     try:
         from PIL import ImageGrab
         img = ImageGrab.grab()
@@ -81,7 +81,7 @@ def capture_screenshot():
         return {"ok": True, "image": base64.b64encode(buf.getvalue()).decode(),
                 "mime": "image/png", "width": w, "height": h}
     except Exception as e:
-        return {"ok": False, "message": "Screen ki photo nahi li ja saki: %s" % e}
+        return {"ok": False, "message": "Could not take a screenshot: %s" % e}
 
 
 def _clamp(v, lo, hi):
@@ -94,10 +94,10 @@ def _clamp(v, lo, hi):
 def validate_action(raw, width=None, height=None):
     """Model ke JSON ko whitelist action mein badlo. Coordinates 0-1000."""
     if not isinstance(raw, dict):
-        return None, "Model ka jawab samajh nahi aaya."
+        return None, "I could not understand the model's reply."
     act = str(raw.get("action") or "").strip().lower()
     if act not in ACTIONS:
-        return None, "Ye action allowed list mein nahi hai: %s" % act
+        return None, "This action is not in the allowed list: %s" % act
     w, h = width or screen_size()[0], height or screen_size()[1]
     out = {"action": act,
            "reason": str(raw.get("reason") or "")[:200],
@@ -113,20 +113,20 @@ def validate_action(raw, width=None, height=None):
     if act == "type":
         out["text"] = str(raw.get("text") or "")[:500]
         if not out["text"]:
-            return None, "Type karne ke liye text khaali hai."
+            return None, "The text to type is empty."
     if act == "key":
         keys = [k.strip().lower() for k in str(raw.get("keys") or raw.get("key") or "").split("+")]
         keys = [k for k in keys if k]
         for k in keys:
             if k not in _KEYS and not (len(k) == 1 and k.isalnum()):
-                return None, "Ye key allowed nahi hai: %s" % k
+                return None, "This key is not allowed: %s" % k
         if not keys or len(keys) > 3:
-            return None, "Key samajh nahi aayi."
+            return None, "I could not understand the key."
         out["keys"] = keys
     if act == "open_app":
         name = str(raw.get("app") or raw.get("target") or "").strip()
         if not _APP_RE.match(name):
-            return None, "App ka saaf naam nahi mila."
+            return None, "No clear app name was found."
         out["app"] = name
     if act in ("done", "ask"):
         out["message"] = str(raw.get("message") or "")[:500]
@@ -229,11 +229,11 @@ def execute(raw, confirm=False, executor=None):
     with _lock:
         if _session["stopped"] or not _session["active"]:
             return {"ok": False, "stopped": True,
-                    "message": "Full Control band hai. Pehle Start dabao."}
+                    "message": "Full Control is off. Press Start first."}
         if _session["steps"] >= MAX_STEPS:
             _session["stopped"] = True; _session["active"] = False
             return {"ok": False, "stopped": True,
-                    "message": "Step limit (%d) poori ho gayi, ruk gayi hun." % MAX_STEPS}
+                    "message": "Step limit (%d) reached; I have stopped." % MAX_STEPS}
     a, err = validate_action(raw)
     if err:
         return {"ok": False, "message": err}
@@ -246,7 +246,7 @@ def execute(raw, confirm=False, executor=None):
                 "ask": a["action"] == "ask", "message": a.get("message", "")}
     if a["dangerous"] and confirm is not True:
         return {"ok": False, "need_confirm": True, "action": a,
-                "message": "Ye kaam hassas hai (%s). Kar dun? Haan bolo to karungi."
+                "message": "This is a sensitive task (%s). Shall I do it? Say yes and I will."
                            % (a["target"] or a["reason"] or a["action"])}
     # User ne mouse khud hilaya to control wapas user ka
     pos = _mouse_pos()
@@ -256,18 +256,18 @@ def execute(raw, confirm=False, executor=None):
         if abs(pos[0] - last[0]) > 40 or abs(pos[1] - last[1]) > 40:
             stop("mouse user ne hilaya")
             return {"ok": False, "stopped": True,
-                    "message": "Tum ne mouse hilaya, control tumhare paas wapas. Ruk gayi hun."}
+                    "message": "You moved the mouse, so control is back with you. I have stopped."}
     if executor is not None:
         r = executor(a)
     elif not IS_WIN:
-        return {"ok": False, "message": "Full Control sirf laptop (Windows) par hai."}
+        return {"ok": False, "message": "Full Control is only on the laptop (Windows)."}
     else:
         try:
             r = _execute_win(a)
         except Exception as e:
-            return {"ok": False, "message": "Action nahi ho saka: %s" % e}
+            return {"ok": False, "message": "The action could not be done: %s" % e}
     if not r.get("ok"):
-        return {"ok": False, "message": r.get("message", "Action fail ho gaya.")}
+        return {"ok": False, "message": r.get("message", "The action failed.")}
     label = a["action"] + (" (%s,%s)" % (a["x"], a["y"]) if "x" in a else "") + \
         (": " + (a.get("target") or a.get("app") or a.get("text", "")[:40]) if
          (a.get("target") or a.get("app") or a.get("text")) else "")
@@ -277,4 +277,4 @@ def execute(raw, confirm=False, executor=None):
         _session["last_pos"] = _mouse_pos()
         steps = _session["steps"]
     return {"ok": True, "action": a, "steps": steps, "log_entry": label,
-            "message": "Ho gaya: " + label}
+            "message": "Done: " + label}

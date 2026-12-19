@@ -5,8 +5,8 @@ app = (W / "app.py").read_text()
 java = (W / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 for n in ["Save Selected", "saveSelectedBtn", "openSaveSelected", "confirmSaveSelected",
           "saveGroupNamed", "savedGroupName", "savedGroupFilter", "savedGroupsBar",
-          "openSavedGroup", "saveSelPanel", "Site / group ka naam", "scanSelBox",
-          "toggleScanSel", "confirmSaveScanSelected", "mein save ho gaye",
+          "openSavedGroup", "saveSelPanel", "Site / group name", "scanSelBox",
+          "toggleScanSel", "confirmSaveScanSelected", "device(s) saved in",
           "ainview_saved_groups"]:
     assert n in app, f"app.py missing {n}"
     assert n in java, f"MainActivity missing {n}"

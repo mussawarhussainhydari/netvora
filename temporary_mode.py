@@ -51,7 +51,7 @@ def wipe_temp_dir(path):
 def hash_pin(pin, salt=None):
     pin = str(pin or "")
     if len(pin) < 4:
-        raise ValueError("PIN kam se kam 4 number/harf ka ho.")
+        raise ValueError("PIN must be at least 4 characters.")
     salt = salt or secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"),
                              bytes.fromhex(salt), 200_000)
@@ -87,7 +87,7 @@ class PinGate:
             if self.pin_set:
                 return {"ok": False, "error": "PIN is already set."}
             if str(pin) != str(confirm):
-                return {"ok": False, "error": "PIN dono dafa ek jaisa likhein."}
+                return {"ok": False, "error": "Enter the same PIN both times."}
             try:
                 self.pin_hash = hash_pin(pin)
             except ValueError as e:
@@ -98,7 +98,7 @@ class PinGate:
     def unlock(self, pin):
         with self._lock:
             if not self.pin_set:
-                return {"ok": False, "error": "Pehle Set PIN."}
+                return {"ok": False, "error": "Set a PIN first."}
             if verify_pin(pin, self.pin_hash):
                 self.unlocked = True
                 self.attempts = 0
@@ -128,7 +128,7 @@ def pin_hash_from_args(argv=None, env=None):
 def delete_helper_bat(exe_path):
     """Helper .bat ka text: AinView band hone ka wait, phir EXE + khud delete."""
     return ("@echo off\r\n"
-            "rem AinView Temporary Mode: band hone ke baad file delete\r\n"
+            "rem AinView Temporary Mode: delete file after closing\r\n"
             "ping -n 4 127.0.0.1 >nul\r\n"
             "del /f /q \"%s\" >nul 2>&1\r\n"
             "del /f /q \"%%~f0\" >nul 2>&1\r\n" % exe_path)

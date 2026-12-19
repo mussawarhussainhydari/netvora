@@ -70,7 +70,7 @@ test('vault encryption round trip, no plaintext, wrong PIN fails', async () => {
   assert.ok(!JSON.stringify(env).includes('DummyPass1'));
   assert.ok(!JSON.stringify(env).includes('123456'));
   assert.deepStrictEqual(await vault.decryptJson('123456', env), data);
-  await assert.rejects(() => vault.decryptJson('999999', env), /PIN ghalat/);
+  await assert.rejects(() => vault.decryptJson('999999', env), /PIN is wrong/);
   const env2 = await vault.encryptJson('123456', data, 'netvora-vault');
   assert.notStrictEqual(env.salt, env2.salt);
   assert.notStrictEqual(env.iv, env2.iv);
@@ -83,7 +83,7 @@ test('share file round trip with separate PIN', async () => {
   assert.strictEqual(env.format, 'netvora-share');
   assert.ok(!JSON.stringify(env).includes('DummyPass2'));
   assert.deepStrictEqual(await vault.decryptJson('654321', env), data);
-  await assert.rejects(() => vault.decryptJson('123456', env), /PIN ghalat/);
+  await assert.rejects(() => vault.decryptJson('123456', env), /PIN is wrong/);
 });
 
 test('search fields are present on parsed entries', () => {

@@ -7,12 +7,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.util.Base64;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -73,6 +75,82 @@ public final class NetTools {
                 toast(activity, "CSV export failed: " + e.getMessage());
             }
         }, "netvora-csv").start();
+    }
+
+
+    /** Save a report file to Downloads and verify the written size.
+        Callback JS: window.onFileSaved(id, ok, name, message). */
+    public static void saveFileBase64(Activity activity, String id, String filename,
+                                      String mime, String base64, JsCallback callback) {
+        new Thread(() -> {
+            String name = filename == null || filename.trim().isEmpty()
+                    ? "ainview-report.xlsx" : filename.trim();
+            name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            String type = mime == null || mime.trim().isEmpty()
+                    ? "application/octet-stream" : mime.trim();
+            boolean ok = false;
+            String message;
+            try {
+                byte[] bytes = Base64.decode(base64 == null ? "" : base64, Base64.DEFAULT);
+                if (bytes.length == 0) throw new IllegalStateException("Empty file");
+                long written;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    values.put(MediaStore.Downloads.MIME_TYPE, type);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = activity.getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new IllegalStateException("No download URI");
+                    try (OutputStream out = activity.getContentResolver()
+                            .openOutputStream(uri)) {
+                        if (out == null) throw new IllegalStateException("Cannot open file");
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    written = 0;
+                    try (InputStream in = activity.getContentResolver()
+                            .openInputStream(uri)) {
+                        if (in == null) throw new IllegalStateException("Cannot verify file");
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) written += n;
+                    }
+                    if (written != bytes.length)
+                        throw new IllegalStateException("Written size mismatch");
+                    ContentValues done = new ContentValues();
+                    done.put(MediaStore.Downloads.IS_PENDING, 0);
+                    activity.getContentResolver().update(uri, done, null, null);
+                } else {
+                    File dir = activity.getExternalFilesDir(
+                            Environment.DIRECTORY_DOWNLOADS);
+                    if (dir == null) dir = activity.getFilesDir();
+                    if (!dir.exists()) dir.mkdirs();
+                    File file = new File(dir, name);
+                    try (FileOutputStream out = new FileOutputStream(file)) {
+                        out.write(bytes);
+                        out.flush();
+                    }
+                    written = file.length();
+                    if (written != bytes.length)
+                        throw new IllegalStateException("Written size mismatch");
+                }
+                ok = true;
+                message = "Saved to Downloads/" + name + " (" + written + " bytes)";
+                toast(activity, message);
+            } catch (Exception e) {
+                message = "Save failed: " + e.getMessage();
+                toast(activity, message);
+            }
+            if (callback != null) {
+                callback.onJs("window.onFileSaved&&window.onFileSaved('"
+                        + ScanService.jsEscape(id == null ? "" : id) + "'," + ok + ",'"
+                        + ScanService.jsEscape(name) + "','"
+                        + ScanService.jsEscape(message) + "')");
+            }
+        }, "ainview-save-file").start();
     }
 
     public static void wakeOnLan(Activity activity, String mac, String broadcast,

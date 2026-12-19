@@ -8,9 +8,9 @@ for src in (a, nt, j):
     assert "stopAllAudio" in src and "PLAY_GEN" in src and "SPEAKING_KEY===key" in src
     assert "gen!==PLAY_GEN" in src  # stale TTS replies dropped
     assert "speakFallback" not in src  # no silent different-voice fallback
-    assert "voiceFailNote" in src and "koi dusri awaz nahi sunai" in src
+    assert "voiceFailNote" in src and "no other voice" in src
     # settings voice selection incl. phone Urdu + preview
-    assert 'value="phone-ur"' in src and "ainvVoicePreview" in src and "Awaz test karein" in src
+    assert 'value="phone-ur"' in src and "ainvVoicePreview" in src and "Test voice" in src
     assert "VOICE_CHOICES" in src
     # Live Voice
     assert "ainvLiveBtn" in src and "ainvLivePanel" in src and "ainvLiveEnd" in src

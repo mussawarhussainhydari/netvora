@@ -55,8 +55,8 @@ def test_assistant_routing_everywhere():
               "android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
         a = (ROOT / f).read_text(errors="ignore")
         assert "laptopRoute" in a and "pendingAction" in a and "Kar dun?" in a, f
-        assert "laptop slow" in a and "Recycle Bin" in a, f
-        assert "1.5.12.31" in a, f
+        assert "laptop is slow" in a and "Recycle Bin" in a, f
+        assert "1.5.12.32" in a, f
 
 if __name__ == "__main__":
     test_diagnose(); test_network(); test_app_check(); test_confirm_required()

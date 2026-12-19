@@ -26,7 +26,7 @@ assert.strictEqual(T.extractVaultQuery('bcg sharjah camp password btao'),'bcg sh
 let ans=T.vaultLookup('bcg sharjah camp password btao');
 assert.ok(ans.includes('BCG Sharjah Camp'),ans);
 assert.ok(!ans.includes('AG Cars'),ans);
-assert.ok(ans.includes('username/password save nahi hai'),ans);
+assert.ok(ans.includes('No username/password is saved in this entry'),ans);
 assert.ok(!ans.includes('Copy Password'),ans);
 assert.ok(!ans.includes('Username: <b>-'),ans);
 // garbled query still relevant only, max 8
@@ -49,7 +49,7 @@ for(const f of ['scanner_table.js','net_tools.py','android/app/src/main/java/com
   const t=fs.readFileSync(f,'utf8');assert.ok(t.includes('nvScanCard'),f);
 }
 for(const f of ['assistant.js','net_tools.py','android/app/src/main/java/com/netvora/app/AssistantFeatures.java']){
-  const t=fs.readFileSync(f,'utf8');assert.ok(t.includes('username/password save nahi hai'),f);assert.ok(t.includes('GREETING RULE SAKHT'),f);
+  const t=fs.readFileSync(f,'utf8');assert.ok(t.includes('No username/password is saved in this entry'),f);assert.ok(t.includes('GREETING RULE SAKHT'),f);
 }
 console.log('v29_fixes PASS');
 // answer pipeline intents (ulty-seedhe cases)
@@ -61,5 +61,5 @@ assert.strictEqual(T.classifyIntent('assalamu alaikum'),'greeting-salam');
 let bt=T.savedBreakdownText([{type:'Camera',brand:'Hikvision'},{type:'Camera',brand:'Dahua'},{type:'NVR',brand:'Hikvision'}]);
 assert.ok(/3/.test(bt)&&/Camera 2/.test(bt),bt);
 let nf=T.vaultLookup('bcg xyz password btao');
-assert.ok(nf.includes('nahi mila')&&nf.includes('Qareebi naam'),nf);
+assert.ok(nf.includes('was not found')&&nf.includes('Nearby names'),nf);
 console.log('pipeline PASS');

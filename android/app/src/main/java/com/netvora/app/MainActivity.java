@@ -68,11 +68,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.31";
+    private static final String CURRENT_VERSION = "1.5.12.32";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 293;
+    private static final long CURRENT_VERSION_CODE = 294;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
             "application/json", "application/octet-stream"});
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        return Intent.createChooser(intent, "WhatsApp ZIP / TXT / CSV / .netvora file select karein");
+        return Intent.createChooser(intent, "Select a WhatsApp ZIP / TXT / CSV / .netvora file");
     }
 
 
@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
                 return;
             }
             if (granted) { if (pendingLiveMic) { pendingLiveMic = false; startLiveMicNative(); } else if (pendingVoiceNote) { pendingVoiceNote = false; startVoiceNoteNative(); } else startVoiceNative("ur-PK"); }
-            else if (pendingLiveMic) { pendingLiveMic = false; liveMicJsError("PERMISSION_DENIED", "RECORD_AUDIO denied"); } else callJs("window.AinVVoice&&AinVVoice.onError('Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.')");
+            else if (pendingLiveMic) { pendingLiveMic = false; liveMicJsError("PERMISSION_DENIED", "RECORD_AUDIO denied"); } else callJs("window.AinVVoice&&AinVVoice.onError('Mic permission is off. Allow the mic for AinView in Settings, or type instead.')");
             return;
         } if (requestCode == 262 && pendingScanIntent != null) { Intent intent = pendingScanIntent; pendingScanIntent = null; boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED; if (!granted) Toast.makeText(this, "Notifications are off. The scan will still run in the background, but its progress notification may be hidden.", Toast.LENGTH_LONG).show(); launchScanService(intent); } } private void startIpScanService(String startIp, String endIp, int timeoutMs) { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_IP_SCAN); intent.putExtra(ScanService.EXTRA_START_IP, startIp); intent.putExtra(ScanService.EXTRA_END_IP, endIp); intent.putExtra(ScanService.EXTRA_TIMEOUT_MS, timeoutMs); startScanService(intent); } private void startDiscoveryService() { Intent intent = new Intent(this, ScanService.class); intent.setAction(ScanService.ACTION_DISCOVERY); startScanService(intent); } private void startScanService(final Intent intent) { runOnUiThread(() -> { if (ScanService.isScanRunning()) { Toast.makeText(this, "A scan is already running in the background.", Toast.LENGTH_LONG).show(); restoreScanState(); return; } if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) { pendingScanIntent = intent; requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 262); return; } launchScanService(intent); }); } private void launchScanService(Intent intent) { try { if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent); } catch (Exception e) { Toast.makeText(this, "Could not start background scan: " + e.getMessage(), Toast.LENGTH_LONG).show(); if (ScanService.ACTION_DISCOVERY.equals(intent.getAction())) callJs("onDiscovery({devices:[],message:'Could not start background discovery.'})"); else callJs("scanDone(0,'Could not start background scan.')"); } } private void restoreScanState() { try { android.content.SharedPreferences prefs = getSharedPreferences(ScanService.PREFS, Context.MODE_PRIVATE); String type = prefs.getString("type", ""); String status = prefs.getString("status", ""); if (type == null || type.isEmpty() || status == null || status.isEmpty()) return; int done = prefs.getInt("done", 0); int total = prefs.getInt("total", 0); int found = prefs.getInt("found", 0); String message = prefs.getString("message", ""); if ("discovery".equals(type)) { String json = prefs.getString("discovery_json", ""); if (json != null && !json.isEmpty()) { callJs("onDiscovery(" + json.replace("</", "<" + (char) 92 + "/") + ")"); } if ("running".equals(status)) { callJs("(function(){var s=document.getElementById('discoveryStatus');if(s)s.textContent='Discovery running in background - found " + found + " device(s) so far...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Discover')>=0){bs[i].disabled=true;}}})()"); } return; } org.json.JSONArray results = new org.json.JSONArray(prefs.getString("results", "[]")); StringBuilder script = new StringBuilder(); for (int i = 0; i < results.length(); i++) { org.json.JSONObject item = results.optJSONObject(i); if (item == null) continue; script.append("addScanResult('").append(ScanService.jsEscape(item.optString("ip"))).append("','").append(ScanService.jsEscape(item.optString("ports"))).append("','").append(ScanService.jsEscape(item.optString("hostname"))).append("','").append(ScanService.jsEscape(item.optString("mac"))).append("');"); } script.append("updateScanProgress(").append(done).append(",").append(total).append(");"); if ("running".equals(status)) { script.append("(function(){var s=document.getElementById('scanStatus');if(s)s.textContent='Scan running in background - ").append(done).append("/").append(total).append(" checked, found ").append(found).append(" device(s)...';var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.indexOf('Start IP Scan')>=0){bs[i].disabled=true;bs[i].textContent='Scanning...';}}})();"); } else { script.append("scanDone(").append(found).append(",'").append(ScanService.jsEscape(message == null ? "" : message)).append("');"); } callJs(script.toString()); } catch (Exception ignored) { } } 
     private void voiceJs(String fn, String arg) {
@@ -183,7 +183,7 @@ public class MainActivity extends Activity {
     private void startVoiceNative(String lang) {
         runOnUiThread(() -> {
             if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
-                voiceJs("onError", "Is phone par voice typing available nahi hai. Likha kar command dein.");
+                voiceJs("onError", "Voice typing is not available on this phone. Type your command instead.");
                 return;
             }
             try {
@@ -214,12 +214,12 @@ public class MainActivity extends Activity {
                         }
                         String msg;
                         if (error == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
-                            msg = "Mic permission band hai. Settings mein AinView ko mic allow karein ya likh dein.";
+                            msg = "Mic permission is off. Allow the mic for AinView in Settings, or type instead.";
                         else if (error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == android.speech.SpeechRecognizer.ERROR_NO_MATCH)
-                            msg = "Awaz samajh nahi aayi. Dobara try karein ya likh dein.";
+                            msg = "I could not understand that. Try again or type instead.";
                         else if (error == android.speech.SpeechRecognizer.ERROR_NETWORK || error == android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT)
-                            msg = "Voice ke liye internet chahiye. Internet check karein ya likh dein.";
-                        else msg = "Awaz samajh nahi aayi. Dobara try karein ya likh dein.";
+                            msg = "Voice needs internet. Check your internet or type instead.";
+                        else msg = "I could not understand that. Try again or type instead.";
                         voiceJs("onError", msg);
                     }
                     public void onResults(Bundle results) {
@@ -234,7 +234,7 @@ public class MainActivity extends Activity {
                             }
                             return;
                         }
-                        if (txt == null || txt.trim().isEmpty()) voiceJs("onError", "Awaz samajh nahi aayi. Dobara try karein ya likh dein.");
+                        if (txt == null || txt.trim().isEmpty()) voiceJs("onError", "I could not understand that. Try again or type instead.");
                         else voiceJs("onFinal", txt.trim());
                     }
                     public void onPartialResults(Bundle partial) {
@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
                 voiceTimeout = () -> { if (voiceNoteMode) stopVoiceNoteNative(); else stopVoiceNative(); };
                 voiceHandler.postDelayed(voiceTimeout, voiceNoteMode ? 60000 : 15000);
             } catch (Exception e) {
-                voiceJs("onError", "Mic shuru nahi hua. Likha kar command dein.");
+                voiceJs("onError", "The mic did not start. Type your command instead.");
             }
         });
     }
@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
         final int sampleRate = 16000;
         int minBuf = android.media.AudioRecord.getMinBufferSize(sampleRate,
             android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
-        if (minBuf <= 0) { liveMicJsError("NO_MIC", "AudioRecord buffer nahi mila"); return; }
+        if (minBuf <= 0) { liveMicJsError("NO_MIC", "AudioRecord buffer not available"); return; }
         final int bufSize = Math.max(minBuf, 6400);
         android.media.AudioRecord rec;
         try {
@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { liveMicJsError("MIC_BUSY", String.valueOf(e.getMessage())); return; }
         if (rec.getState() != android.media.AudioRecord.STATE_INITIALIZED) {
             try { rec.release(); } catch (Exception ignored) {}
-            liveMicJsError("MIC_BUSY", "mic initialize nahi hua, koi aur app istemal kar rahi hogi");
+            liveMicJsError("MIC_BUSY", "the mic did not initialize; another app may be using it");
             return;
         }
         liveMicRecord = rec;
@@ -297,7 +297,7 @@ public class MainActivity extends Activity {
             try {
                 rec.startRecording();
                 if (rec.getRecordingState() != android.media.AudioRecord.RECORDSTATE_RECORDING) {
-                    liveMicJsError("MIC_BUSY", "mic recording start nahi hui");
+                    liveMicJsError("MIC_BUSY", "mic recording did not start");
                     return;
                 }
                 callJs("window.AinVLiveMic&&AinVLiveMic.onStarted()");
@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
                 startVoiceNative("ur-PK");
             } catch (Exception e) {
                 voiceNoteMode = false;
-                voiceJs("onError", "Voice note record shuru nahi hua. Likha kar command dein.");
+                voiceJs("onError", "Voice note recording did not start. Type your command instead.");
             }
         });
     }
@@ -516,7 +516,7 @@ public class MainActivity extends Activity {
                 startActivityForResult(intent, REQUEST_SAVE_FILE);
             } catch (Exception e) {
                 pendingSaveContent = null;
-                toast("File save karne ki jagah nahi khuli");
+                toast("Could not open the save location");
             }
         });
     }
@@ -658,18 +658,18 @@ public class MainActivity extends Activity {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             grantUriPermission("com.android.packageinstaller", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(intent);
-            callJs("onUpdateProgress(100,'Installer khul gaya hai. Android Install poochhe to Install dabayen.')");
+            callJs("onUpdateProgress(100,'The installer has opened. If Android asks, tap Install.')");
         } catch (Exception e) {
-            toast("Installer nahi khula: " + e.getMessage());
-            callJs("onUpdateError('Installer nahi khula. Dobara Download Update dabayen.')");
+            toast("The installer did not open: " + e.getMessage());
+            callJs("onUpdateError('The installer did not open. Tap Download Update again.')");
         }
     }
 
     private void installDownloadedApk(java.io.File apk) {
         if (!canInstallPackages()) {
             pendingInstallApk = apk;
-            callJs("onUpdateProgress(100,'Download complete. Pehli dafa Android permission chahiye: khulne wali Settings mein AinView ko Allow karen, phir wapas aayen - installer khud khul jayega.')");
-            toast("Settings mein AinView ko install permission Allow karen");
+            callJs("onUpdateProgress(100,'Download complete. Android needs permission the first time: allow AinView in the Settings screen that opens, then come back - the installer will open by itself.')");
+            toast("Allow install permission for AinView in Settings");
             try {
                 Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + getPackageName()));
@@ -685,7 +685,7 @@ public class MainActivity extends Activity {
 
     private void downloadApk(String url) {
         final String target = (url == null || url.trim().isEmpty()) ? APK_URL : url.trim();
-        callJs("onUpdateProgress(0,'Update app ke andar download ho raha hai...')");
+        callJs("onUpdateProgress(0,'Downloading the update inside the app...')");
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
@@ -709,16 +709,16 @@ public class MainActivity extends Activity {
                         int pct = total > 0 ? (int) (done * 100 / total) : -1;
                         if (pct != lastPct) {
                             lastPct = pct;
-                            callJs("onUpdateProgress(" + Math.max(pct, 0) + ",'Update download ho raha hai: " + Math.max(pct, 0) + "%')");
+                            callJs("onUpdateProgress(" + Math.max(pct, 0) + ",'Downloading update: " + Math.max(pct, 0) + "%')");
                         }
                     }
                 }
-                if (done < 100000) throw new java.io.IOException("download adhoora hai (" + done + " bytes)");
+                if (done < 100000) throw new java.io.IOException("incomplete download (" + done + " bytes)");
                 if (out.exists()) out.delete();
-                if (!tmp.renameTo(out)) throw new java.io.IOException("file save nahi hui");
+                if (!tmp.renameTo(out)) throw new java.io.IOException("the file could not be saved");
                 runOnUiThread(() -> installDownloadedApk(out));
             } catch (Exception e) {
-                callJs("onUpdateError('Update download nahi hua: " + jsEscape(String.valueOf(e.getMessage())) + "')");
+                callJs("onUpdateError('Update download failed: " + jsEscape(String.valueOf(e.getMessage())) + "')");
             } finally {
                 if (connection != null) connection.disconnect();
             }
@@ -826,7 +826,7 @@ public class MainActivity extends Activity {
     }
 
     private String macForIp(String ip){try{BufferedReader br=new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/net/arp")));String line;while((line=br.readLine())!=null){String[] p=line.trim().split(" +");if(p.length>=4&&p[0].equals(ip)&&p[3].contains(":")&&!p[3].equals("00:00:00:00:00:00")){br.close();return p[3].toUpperCase();}}br.close();}catch(Exception e){}return "";}private String md5(String s){try{java.security.MessageDigest md=java.security.MessageDigest.getInstance("MD5");byte[] d=md.digest(s.getBytes("UTF-8"));StringBuilder sb=new StringBuilder();for(byte b:d)sb.append(String.format("%02x",b));return sb.toString();}catch(Exception e){return "";}}private String headerParam(String h,String name){if(h==null)return "";String k=name+"=\"";int i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf('\"',s);if(e>s)return h.substring(s,e);}k=name+"=";i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf(',',s);if(e<0)e=h.length();return h.substring(s,e).trim();}return "";}private String authHeader;private String[] httpGetAuth(String url,String user,String pass){int code=0;String body="";try{for(int attempt=0;attempt<2;attempt++){HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(6000);if(attempt==1&&authHeader!=null)c.setRequestProperty("Authorization",authHeader);code=c.getResponseCode();java.io.InputStream in=code>=400?c.getErrorStream():c.getInputStream();StringBuilder sb=new StringBuilder();if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));String l;while((l=br.readLine())!=null)sb.append(l).append((char)10);br.close();}body=sb.toString();if(code==401&&attempt==0){String wa=c.getHeaderField("WWW-Authenticate");if(wa==null||wa.toLowerCase().contains("basic")){authHeader="Basic "+android.util.Base64.encodeToString((user+":"+pass).getBytes("UTF-8"),android.util.Base64.NO_WRAP);}else{String realm=headerParam(wa,"realm");String nonce=headerParam(wa,"nonce");String qop=headerParam(wa,"qop");String opaque=headerParam(wa,"opaque");String uri=new URL(url).getPath();String q=new URL(url).getQuery();if(q!=null)uri=uri+"?"+q;String ha1=md5(user+":"+realm+":"+pass);String ha2=md5("GET:"+uri);String nc="00000001";String cnonce=md5(String.valueOf(System.currentTimeMillis())).substring(0,8);String resp;StringBuilder ah=new StringBuilder();ah.append("Digest username=\"").append(user).append("\", realm=\"").append(realm).append("\", nonce=\"").append(nonce).append("\", uri=\"").append(uri).append("\"");if(qop.length()>0){String qv=qop.contains("auth")?"auth":qop;resp=md5(ha1+":"+nonce+":"+nc+":"+cnonce+":"+qv+":"+ha2);ah.append(", qop=").append(qv).append(", nc=").append(nc).append(", cnonce=\"").append(cnonce).append("\"");}else{resp=md5(ha1+":"+nonce+":"+ha2);}ah.append(", response=\"").append(resp).append("\"");if(opaque.length()>0)ah.append(", opaque=\"").append(opaque).append("\"");authHeader=ah.toString();}continue;}break;}}catch(Exception e){body=String.valueOf(e.getMessage());}return new String[]{String.valueOf(code),body};}private String xmlTag(String xml,String tag){String a="<"+tag+">";String b="</"+tag+">";int i=xml.indexOf(a);if(i<0)return "";int s=i+a.length();int e=xml.indexOf(b,s);if(e<0)return "";return xml.substring(s,e).trim().replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"");}private void collectUnv(Object o,org.json.JSONArray cams){try{if(o instanceof org.json.JSONObject){org.json.JSONObject j=(org.json.JSONObject)o;String ip=j.optString("IPAddress",j.optString("ipAddress",j.optString("IP","")));if(ip.length()>0){org.json.JSONObject c=new org.json.JSONObject();c.put("channel",cams.length()+1);c.put("ip",ip);c.put("port",80);c.put("username",j.optString("UserName",j.optString("username",j.optString("User","admin"))));c.put("password","");c.put("exposed",false);cams.put(c);}java.util.Iterator<String> it=j.keys();while(it.hasNext())collectUnv(j.get(it.next()),cams);}else if(o instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)o;for(int i=0;i<a.length();i++)collectUnv(a.get(i),cams);}}catch(Exception e){}}private void fetchNvrCamerasNative(final String brand,final String ip,final String port,final String user,final String pass){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray cams=new org.json.JSONArray();String msg="";try{String base="http://"+ip+":"+port;authHeader=null;if("Hikvision".equals(brand)){String[] r=httpGetAuth(base+"/ISAPI/ContentMgmt/InputProxy/channels",user,pass);if("200".equals(r[0])){String[] blocks=r[1].split("<InputProxyChannel");for(String b:blocks){String cip=xmlTag(b,"ipAddress");if(cip.length()==0)continue;org.json.JSONObject c=new org.json.JSONObject();c.put("channel",xmlTag(b,"id"));c.put("ip",cip);String mp=xmlTag(b,"managePortNo");try{c.put("port",mp.length()>0?Integer.parseInt(mp):80);}catch(Exception e){c.put("port",80);}c.put("username",xmlTag(b,"userName"));String pw=xmlTag(b,"password");c.put("password",pw);c.put("exposed",pw.length()>0);cams.put(c);}msg=cams.length()>0?"Cameras returned by Hikvision ISAPI. Password shown only where the NVR returned it in plaintext.":"Logged in, but no IP camera channels were returned by ISAPI.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Hikvision ISAPI request failed (HTTP "+r[0]+"). Check IP, HTTP port and that ISAPI is enabled.";}else if("Dahua".equals(brand)){String[] r=httpGetAuth(base+"/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice",user,pass);if("200".equals(r[0])){java.util.TreeMap<Integer,org.json.JSONObject> map=new java.util.TreeMap<Integer,org.json.JSONObject>();for(String line:r[1].split(String.valueOf((char)10))){int lb=line.indexOf('[');int rb=line.indexOf(']');int eq=line.indexOf('=');if(lb<0||rb<0||eq<0||!line.contains("RemoteDevice"))continue;try{int idx=Integer.parseInt(line.substring(lb+1,rb));String field=line.substring(rb+2,eq);String val=line.substring(eq+1).trim();org.json.JSONObject c=map.get(idx);if(c==null){c=new org.json.JSONObject();c.put("channel",idx+1);c.put("ip","");c.put("port",80);c.put("username","");c.put("password","");c.put("exposed",false);map.put(idx,c);}if(field.equals("Address"))c.put("ip",val);else if(field.equals("UserName"))c.put("username",val);else if(field.equals("Port")){try{c.put("port",Integer.parseInt(val));}catch(Exception e){}}}catch(Exception e){}}for(org.json.JSONObject c:map.values())if(c.optString("ip").length()>0)cams.put(c);msg=cams.length()>0?"Cameras listed from Dahua config. Password not exposed by this NVR.":"Logged in, but no remote cameras were returned. Password not exposed by this NVR.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Dahua API request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else if("UNV".equals(brand)){String[] r=httpGetAuth(base+"/LAPI/V1.0/Channel/IPCameraInfo",user,pass);if("200".equals(r[0])){try{collectUnv(new org.json.JSONObject(r[1]),cams);}catch(Exception e){}msg=cams.length()>0?"Cameras listed from UNV LAPI. Password not exposed by this NVR.":"UNV did not return a camera list here. Password not exposed by this NVR. Use EZTools/official export for channel details.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="UNV LAPI request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else{msg="Other brand: no official API is implemented in this build. Use the manufacturer tool/export. Password not exposed by this NVR.";}result.put("message",msg);result.put("cameras",cams);}catch(Exception e){try{result.put("message","Could not connect to the NVR. Check IP, port, network and admin login.");result.put("cameras",cams);}catch(Exception e2){}}callJs("onNvrCameras("+result.toString().replace("</","<"+(char)92+"/")+")");}}).start();}private void testCameraLoginNative(final String brand,final String ip,final String port,final String user,final String pass,final int index){new Thread(new Runnable(){public void run(){String path="/";if("Hikvision".equals(brand))path="/ISAPI/System/deviceInfo";else if("Dahua".equals(brand))path="/cgi-bin/magicBox.cgi?action=getSystemInfo";else if("UNV".equals(brand))path="/LAPI/V1.0/System/DeviceInfo";authHeader=null;String[] r=httpGetAuth("http://"+ip+":"+port+path,user,pass);boolean ok="200".equals(r[0]);String msg=ok?"camera accepted the login (HTTP 200).":"HTTP "+r[0]+" from camera.";callJs("onCameraTest("+index+","+ok+",'"+jsEscape(msg)+"')");}}).start();}private void discoverDevicesNative(){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray devices=new org.json.JSONArray();java.util.HashSet<String> seen=new java.util.HashSet<String>();android.net.wifi.WifiManager.MulticastLock lock=null;try{try{android.net.wifi.WifiManager wm=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);lock=wm.createMulticastLock("netvora-discovery");lock.setReferenceCounted(false);lock.acquire();}catch(Exception e){}String uuid=java.util.UUID.randomUUID().toString();String sadp="<?xml version=\"1.0\" encoding=\"utf-8\"?><Probe><Uuid>"+uuid+"</Uuid><Types>inquiry</Types></Probe>";probeUdp(37020,sadp,"SADP",devices,seen);String onvif="<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:a=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" xmlns:dn=\"http://www.onvif.org/ver10/network/wsdl\"><s:Header><a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action><a:MessageID>urn:uuid:"+uuid+"</a:MessageID><a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>";probeUdp(3702,onvif,"ONVIF",devices,seen);result.put("devices",devices);result.put("message",devices.length()>0?"Found "+devices.length()+" device(s) by SADP/ONVIF discovery.":"No SADP/ONVIF devices responded. Check same Wi-Fi/LAN, multicast and that devices are powered.");}catch(Exception e){try{result.put("devices",devices);result.put("message","Discovery failed on this network. Try the IP Scanner range scan.");}catch(Exception e2){}}try{if(lock!=null&&lock.isHeld())lock.release();}catch(Exception e){}callJs("onDiscovery("+result.toString()+")");}}).start();}private void probeUdp(int port,String payload,String source,org.json.JSONArray devices,java.util.HashSet<String> seen){java.net.MulticastSocket socket=null;try{socket=new java.net.MulticastSocket();socket.setSoTimeout(400);byte[] data=payload.getBytes("UTF-8");java.net.InetAddress group=java.net.InetAddress.getByName("239.255.255.250");socket.send(new java.net.DatagramPacket(data,data.length,group,port));long end=System.currentTimeMillis()+3000;byte[] buf=new byte[8192];while(System.currentTimeMillis()<end){try{java.net.DatagramPacket p=new java.net.DatagramPacket(buf,buf.length);socket.receive(p);String body=new String(p.getData(),0,p.getLength(),"UTF-8");String from=p.getAddress().getHostAddress();org.json.JSONObject d=new org.json.JSONObject();d.put("source",source);if("SADP".equals(source)){String ip=xmlTag(body,"IPv4Address");if(ip.length()==0)ip=xmlTag(body,"IPAddress");if(ip.length()==0)ip=from;d.put("ip",ip);String model=xmlTag(body,"DeviceType");if(model.length()==0)model=xmlTag(body,"Model");d.put("model",model);String sn=xmlTag(body,"DeviceSN");if(sn.length()==0)sn=xmlTag(body,"SerialNumber");d.put("serial",sn);d.put("mac",xmlTag(body,"MAC"));String fw=xmlTag(body,"SoftwareVersion");if(fw.length()==0)fw=xmlTag(body,"FirmwareVersion");d.put("firmware",fw);String act=xmlTag(body,"Activated");if(act.length()==0)act=xmlTag(body,"Activation");d.put("activation",act);}else{String x=xmlTag(body,"XAddrs");String ip=from;int hi=x.indexOf("http://");if(hi>=0){String rest=x.substring(hi+7);int slash=rest.indexOf('/');int space=rest.indexOf(' ');int cut=slash<0?space:(space<0?slash:Math.min(slash,space));String host=cut>0?rest.substring(0,cut):rest;int colon=host.indexOf(':');ip=colon>0?host.substring(0,colon):host;}d.put("ip",ip);String scopes=xmlTag(body,"Scopes");String model="";for(String sc:scopes.split(" ")){if(sc.contains("/hardware/"))model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");if(sc.contains("/name/")&&model.length()==0)model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");}d.put("model",model);d.put("serial","");d.put("mac","");d.put("firmware","");d.put("activation","");}String key=source+"|"+d.optString("ip")+"|"+d.optString("serial")+"|"+d.optString("mac");if(!seen.contains(key)){seen.add(key);devices.put(d);}}catch(java.net.SocketTimeoutException e){}}}catch(Exception e){}try{if(socket!=null)socket.close();}catch(Exception e){}}
-    /* Collect Data from NVR (v1.5.12.31). Password used only for these
+    /* Collect Data from NVR (v1.5.12.32). Password used only for these
        requests: never saved, never logged, never returned to JS.
        Camera passwords an NVR might return are not copied out. */
     private String[] httpAuth(String method,String url,String user,String pass,String body){
@@ -911,7 +911,7 @@ public class MainActivity extends Activity {
                 snap.put("channels",new org.json.JSONArray());
                 snap.put("storage",new org.json.JSONArray());
                 snap.put("backupDays",org.json.JSONObject.NULL);
-                snap.put("backupNote","Backup days API se nahi mila.");
+                snap.put("backupNote","Backup days not available from the API.");
                 snap.put("warnings",new org.json.JSONArray());
                 org.json.JSONObject device=new org.json.JSONObject();
                 device.put("name","");device.put("model","");device.put("serial","");
@@ -920,8 +920,8 @@ public class MainActivity extends Activity {
                 authHeader=null;
                 if("Hikvision".equals(brand)){
                     String[] r=httpAuth("GET",base+"/ISAPI/System/deviceInfo",user,pass,null);
-                    if("401".equals(r[0])){snap.put("message","Login fail. NVR username/password aur HTTP port check karein.");}
-                    else if(!"200".equals(r[0])){snap.put("message","Hikvision ISAPI jawab nahi de raha (HTTP "+r[0]+"). IP, HTTP port aur ISAPI enable check karein.");}
+                    if("401".equals(r[0])){snap.put("message","Login failed. Check the NVR username/password and HTTP port.");}
+                    else if(!"200".equals(r[0])){snap.put("message","Hikvision ISAPI is not responding (HTTP "+r[0]+"). Check the IP, HTTP port and that ISAPI is enabled.");}
                     else{
                         device.put("name",xmlTag(r[1],"deviceName"));
                         device.put("model",xmlTag(r[1],"model"));
@@ -939,7 +939,7 @@ public class MainActivity extends Activity {
                                     on.equals("true")||on.equals("1")?"Online":
                                     on.equals("false")||on.equals("0")?"Offline":"Unknown");
                             }
-                        }else snap.getJSONArray("warnings").put("Channel status API HTTP "+st[0]+", online/offline Unknown rahega.");
+                        }else snap.getJSONArray("warnings").put("Channel status API HTTP "+st[0]+", online/offline will stay Unknown.");
                         org.json.JSONArray channels=new org.json.JSONArray();
                         if("200".equals(ch[0])){
                             for(String b:xmlBlocks(ch[1],"InputProxyChannel")){
@@ -974,7 +974,7 @@ public class MainActivity extends Activity {
                             }
                         }
                         snap.put("storage",storage);
-                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity API se nahi mili (HTTP "+hd[0]+").");
+                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity not available from the API (HTTP "+hd[0]+").");
                         StringBuilder tracks=new StringBuilder();
                         for(int i=0;i<Math.min(channels.length(),32);i++){
                             String cid=channels.getJSONObject(i).optString("channel");
@@ -1017,20 +1017,20 @@ public class MainActivity extends Activity {
                                     if(days>=0){
                                         double rounded=Math.round(days*10)/10.0;
                                         snap.put("backupDays",rounded);
-                                        snap.put("backupNote","Estimate: sab se purani recording "+earliest+" mili, lagbhag "+rounded+" din backup.");
+                                        snap.put("backupNote","Estimate: oldest recording found "+earliest+", about "+rounded+" days of backup.");
                                         gotDays=true;
                                     }
                                 }
                             }catch(Exception ignored){}
                         }
-                        if(!gotDays)snap.put("backupNote","Backup days API se nahi mila (recording search HTTP "+sr[0]+" / koi purani recording nahi mili).");
+                        if(!gotDays)snap.put("backupNote","Backup days not available from the API (recording search HTTP "+sr[0]+" / no old recording found).");
                         snap.put("ok",true);
-                        snap.put("message","NVR se data collect ho gaya: "+channels.length()+" channel, "+storage.length()+" HDD.");
+                        snap.put("message","Data collected from NVR: "+channels.length()+" channels, "+storage.length()+" HDD.");
                     }
                 }else if("Dahua".equals(brand)||"CP Plus".equals(brand)){
                     String[] r=httpAuth("GET",base+"/cgi-bin/magicBox.cgi?action=getSystemInfo",user,pass,null);
-                    if("401".equals(r[0])){snap.put("message","Login fail. NVR username/password aur HTTP port check karein.");}
-                    else if(!"200".equals(r[0])){snap.put("message","Dahua CGI jawab nahi de raha (HTTP "+r[0]+"). IP, HTTP port check karein.");}
+                    if("401".equals(r[0])){snap.put("message","Login failed. Check the NVR username/password and HTTP port.");}
+                    else if(!"200".equals(r[0])){snap.put("message","Dahua CGI is not responding (HTTP "+r[0]+"). Check the IP and HTTP port.");}
                     else{
                         java.util.Map<String,String> info=new java.util.HashMap<>();
                         for(String line:r[1].split("\n")){
@@ -1112,19 +1112,19 @@ public class MainActivity extends Activity {
                             }
                         }
                         snap.put("storage",storage);
-                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity Dahua API se nahi mili (HTTP "+hd[0]+").");
-                        snap.put("backupNote","Backup days Dahua API se nahi mila (best-effort collect).");
+                        if(storage.length()==0)snap.getJSONArray("warnings").put("HDD health/capacity not available from the Dahua API (HTTP "+hd[0]+").");
+                        snap.put("backupNote","Backup days not available from the Dahua API (best-effort collect).");
                         snap.put("ok",true);
-                        snap.put("message","NVR se data collect ho gaya (best-effort): "+channels.length()+" channel, "+storage.length()+" HDD.");
+                        snap.put("message","Data collected from NVR (best-effort): "+channels.length()+" channels, "+storage.length()+" HDD.");
                     }
                 }else{
-                    snap.put("message",(brand==null||brand.length()==0?"Is brand":brand)
-                        +" ke liye direct Collect abhi nahi hai. Hikvision ISAPI aur Dahua CGI support hai; "
-                        +"is brand ke liye Excel/CSV import ya manufacturer tool use karein.");
+                    snap.put("message",(brand==null||brand.length()==0?"This brand":brand)
+                        +" direct Collect is not available yet. Hikvision ISAPI and Dahua CGI are supported; "
+                        +"for this brand use Excel/CSV import or the manufacturer tool.");
                 }
             }catch(Exception e){
                 try{snap.put("ok",false);
-                    snap.put("message","NVR se connect nahi ho saka. IP, port, network aur admin login check karein.");
+                    snap.put("message","Could not connect to the NVR. Check the IP, port, network and admin login.");
                 }catch(Exception ignored){}
             }
             callJs("window.onNvrCollect && onNvrCollect("+snap.toString().replace("</","<"+(char)92+"/")+")");
@@ -1155,8 +1155,8 @@ public class MainActivity extends Activity {
                     int best=0;while(m.find())best=Math.max(best,Integer.parseInt(m.group(1)));
                     if("200".equals(x[0])&&best>0){r.put("ok",true);r.put("mbps",best/1000.0);r.put("source","Dahua Encode config");bwResult("bitrate:"+ip,r);return;}
                 }
-                r.put("error","Measured bitrate nahi mila (brand/password/ONVIF check karein).");
-            }catch(Exception e){try{r.put("error","Measured bitrate nahi mila: "+e.getMessage());}catch(Exception e2){}}
+                r.put("error","Measured bitrate not available (check brand/password/ONVIF).");
+            }catch(Exception e){try{r.put("error","Measured bitrate not available: "+e.getMessage());}catch(Exception e2){}}
             bwResult("bitrate:"+ip,r);
         }}).start();
     }
@@ -1176,7 +1176,7 @@ public class MainActivity extends Activity {
                 StringBuilder texts=new StringBuilder();String first="";
                 while(m.find()){String txt=m.group(1).replaceAll("<[^>]+>"," ").replace("&amp;","&").replaceAll("\\s+"," ").trim();
                     if(first.isEmpty())first=txt;texts.append(txt).append(" ");}
-                if(first.isEmpty()){r.put("found",false);r.put("error","search result khali");}
+                if(first.isEmpty()){r.put("found",false);r.put("error","empty search result");}
                 else{
                     String j=texts.toString();double cap=0;int poe=0;int up=1000;
                     java.util.regex.Matcher cm=java.util.regex.Pattern.compile("switching capacity[^0-9]{0,20}([0-9]+(?:\\.[0-9]+)?)\\s*Gbps",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(j);
@@ -1189,7 +1189,7 @@ public class MainActivity extends Activity {
                     r.put("summary",first.length()>400?first.substring(0,400):first);
                     r.put("source","DuckDuckGo search: "+model);
                 }
-            }catch(Exception e){try{r.put("found",false);r.put("error","internet nahi mila ("+e.getMessage()+")");}catch(Exception e2){}}
+            }catch(Exception e){try{r.put("found",false);r.put("error","no internet ("+e.getMessage()+")");}catch(Exception e2){}}
             bwResult("specs",r);
         }}).start();
     }
@@ -1276,9 +1276,9 @@ public class MainActivity extends Activity {
                         Long sp=second.get("1.3.6.1.2.1.2.2.1.5."+idx);
                         bestSpeed=sp==null?0:sp/1e6;}
                 }
-                if(bestTotal<0)r.put("error","SNMP interface counters nahi mile.");
+                if(bestTotal<0)r.put("error","SNMP interface counters not found.");
                 else{r.put("ok",true);r.put("inMbps",bestIn);r.put("outMbps",bestOut);r.put("speedMbps",bestSpeed);}
-            }catch(Exception e){try{r.put("error","SNMP jawab nahi ("+e.getMessage()+")");}catch(Exception e2){}}
+            }catch(Exception e){try{r.put("error","No SNMP reply ("+e.getMessage()+")");}catch(Exception e2){}}
             bwResult("snmp",r);
         }}).start();
     }
@@ -1364,6 +1364,11 @@ public class Bridge {
         @JavascriptInterface public void saveTextFile(String filename, String content) {
             saveTextFileNative(filename, content);
         }
+        @JavascriptInterface public void saveFileBase64(String id, String filename,
+                String mime, String base64) {
+            NetTools.saveFileBase64(MainActivity.this, id, filename, mime, base64,
+                    script -> MainActivity.this.callJs(script));
+        }
         @JavascriptInterface public void openUrl(String url) {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
             catch (Exception e) { toast("Could not open this device"); }
@@ -1409,11 +1414,11 @@ public class Bridge {
             + ".btn:disabled{opacity:.65}.badge{display:inline-block;background:#164e63;color:#a5f3fc;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;margin-left:6px}.result{white-space:pre-wrap;line-height:1.55;background:#07182b;border-radius:12px;padding:13px;margin-top:12px;min-height:20px}"
             + ".brandLogo{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(212,175,55,.9);background:#06231c}.sideLogo{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid rgba(212,175,55,.9);margin:2px 8px 8px}.homeBrand{display:flex;align-items:center;gap:14px}.homeBrand img{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid rgba(212,175,55,.9)}.homeBrand .tag{letter-spacing:.2em;font-weight:700;color:#5eead4;font-size:12px}</style></head><body>"
             + "<header>"
-            + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Menu kholen' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
+            + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Open menu' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
             + "<div class='brand'>AinView<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.31</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.32</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.31</span></div>"
+            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.32</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -1426,7 +1431,7 @@ public class Bridge {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.31</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.32</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -1465,11 +1470,11 @@ public class Bridge {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.31</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.32</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"
-            + "<p class='muted'>Update app ke andar download hota hai, browser nahi khulta. Android security ki wajah se Install confirmation aur pehli dafa unknown-apps permission lazmi hai; Play Protect scan bhi Android ka hai, app usay bypass nahi kar sakta.</p></div></section>"
+            + "<p class='muted'>The update downloads inside the app; the browser does not open. Because of Android security, the Install confirmation and the first-time unknown-apps permission are required; the Play Protect scan is also Android's, and the app cannot bypass it.</p></div></section>"
             + "</main><script>"
             + "var currentPage='home';var latestApkUrl='';var scanCount=0;var scanResultsData=[];"
             + "var titles={home:'Home Dashboard',devices:'Device Management',scanner:'IP Scanner',saved:'Saved Devices',batch:'Batch IP Plan',calculator:'Calculator',memory:'Site Memory',update:'Check Update'};"
@@ -1491,16 +1496,16 @@ public class Bridge {
             + " var devices=getDevices();rows.forEach(function(d){if(d&&d.ip&&!devices.some(function(x){return String(x.ip).toLowerCase()===String(d.ip).toLowerCase();}))devices.push(d);});save('netvora_devices',devices);"
             + " var gs=savedGroups().filter(function(g){return String(g.name||'').toLowerCase()!==name.toLowerCase();});gs.unshift({name:name,ips:ips});save('ainview_saved_groups',gs);"
             + " return {name:name,count:ips.length};}"
-            + "function saveSelPanelHtml(inputId,confirmCall){return '<div class=\\'saveSelPanel\\' style=\\'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:10px;border:2px solid #18a058;border-radius:10px;background:#ecfdf5\\'><b>Save Selected:</b><input id=\\''+inputId+'\\' placeholder=\\'Site / group ka naam (maslan Dar Al Buteen)\\' value=\\''+esc(savedSaveName)+'\\' oninput=\\'savedSaveName=this.value\\' style=\\'flex:1;min-width:180px;padding:10px;border-radius:8px\\'><button class=\\'btn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\''+confirmCall+'\\'>Save</button><button class=\\'btn secondary\\' onclick=\\'savedSaveOpen=false;scanSaveOpen=false;renderSavedDevices();if(scanResultsData.length)renderScanResults();\\'>Cancel</button></div>';}"
-            + "function openSaveSelected(){if(!selectedSaved().length){alert('Pehle device select karein.');return;}savedSaveOpen=true;savedSaveMsg='';renderSavedDevices();}"
-            + "function confirmSaveSelected(cid){var rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return;}var inp=el('savedGroupName-'+cid);var r=saveGroupNamed(inp?inp.value:savedSaveName,rows);savedSaveOpen=false;savedSaveName='';savedSaveMsg='✓ '+r.count+' device \"'+r.name+'\" mein save ho gaye.';renderDevices();}"
-            + "function openSavedGroup(i){var g=savedGroups()[i];if(!g)return;var sel=el('savedGroupFilter');if(sel)sel.value=g.name;savedSel={};(g.ips||[]).forEach(function(ip){savedSel[String(ip).toLowerCase()]=1;});savedSaveMsg='Group \"'+g.name+'\" khul gaya: '+(g.ips||[]).length+' device.';renderSavedDevices();}"
+            + "function saveSelPanelHtml(inputId,confirmCall){return '<div class=\\'saveSelPanel\\' style=\\'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;padding:10px;border:2px solid #18a058;border-radius:10px;background:#ecfdf5\\'><b>Save Selected:</b><input id=\\''+inputId+'\\' placeholder=\\'Site / group name (for example Dar Al Buteen)\\' value=\\''+esc(savedSaveName)+'\\' oninput=\\'savedSaveName=this.value\\' style=\\'flex:1;min-width:180px;padding:10px;border-radius:8px\\'><button class=\\'btn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\''+confirmCall+'\\'>Save</button><button class=\\'btn secondary\\' onclick=\\'savedSaveOpen=false;scanSaveOpen=false;renderSavedDevices();if(scanResultsData.length)renderScanResults();\\'>Cancel</button></div>';}"
+            + "function openSaveSelected(){if(!selectedSaved().length){alert('First select a device.');return;}savedSaveOpen=true;savedSaveMsg='';renderSavedDevices();}"
+            + "function confirmSaveSelected(cid){var rows=selectedSaved();if(!rows.length){alert('First select a device.');return;}var inp=el('savedGroupName-'+cid);var r=saveGroupNamed(inp?inp.value:savedSaveName,rows);savedSaveOpen=false;savedSaveName='';savedSaveMsg='✓ '+r.count+' device(s) saved in \"'+r.name+'\".';renderDevices();}"
+            + "function openSavedGroup(i){var g=savedGroups()[i];if(!g)return;var sel=el('savedGroupFilter');if(sel)sel.value=g.name;savedSel={};(g.ips||[]).forEach(function(ip){savedSel[String(ip).toLowerCase()]=1;});savedSaveMsg='Group \"'+g.name+'\" opened: '+(g.ips||[]).length+' devices.';renderSavedDevices();}"
             + "function savedGroupsBar(){var gs=savedGroups();if(!gs.length)return '';var h='<div class=\\'savedGroupsBar\\' style=\\'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0\\'><b>Saved Groups:</b>';gs.forEach(function(g,i){h+='<button class=\\'btn small\\' onclick=\\'openSavedGroup('+i+')\\'>'+esc(g.name)+' ('+(g.ips||[]).length+')</button>';});h+='<button class=\\'btn small secondary\\' onclick=\\'var s=el(\"savedGroupFilter\");if(s)s.value=\"\";renderSavedDevices();\\'>All Devices</button></div>';return h;}"
             + "function scanSelRows(){return scanResultsData.filter(function(r){return scanSel[String(r.ip||'').toLowerCase()];});}"
             + "function toggleScanSel(ip){var k=String(ip||'').toLowerCase();if(scanSel[k])delete scanSel[k];else scanSel[k]=1;renderScanResults();}"
-            + "function openSaveScanSelected(){if(!scanSelRows().length){alert('Pehle device select karein.');return;}scanSaveOpen=true;savedSaveMsg='';renderScanResults();}"
-            + "function confirmSaveScanSelected(){var rows=scanSelRows();if(!rows.length){alert('Pehle device select karein.');return;}var inp=el('scanGroupName');var r=saveGroupNamed(inp?inp.value:savedSaveName,rows);scanSaveOpen=false;savedSaveName='';savedSaveMsg='✓ '+r.count+' device \"'+r.name+'\" mein save ho gaye.';renderDevices();renderScanResults();}"
-            + "function copySelectedIps(){var ips=selectedSaved().map(function(d){return d.ip;});if(!ips.length){alert('Pehle device select karein.');return;}var t=ips.join(String.fromCharCode(10));function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(fb);else fb();alert(ips.length+' IP copy ho gaye.');}function exportSelectedCsv(){var rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return;}function q(v){return String.fromCharCode(34)+String(v==null?'':v).split(String.fromCharCode(34)).join(String.fromCharCode(34,34))+String.fromCharCode(34);}var lines=['IP,Name,Type,Brand,Model,Serial,MAC,Ports,Status'];rows.forEach(function(d){lines.push([d.ip,d.name||'',deviceCategory(d),d.brand||d.vendor||'',d.model||'',d.serial||'',d.mac||'',d.ports||'',d.status||'Saved'].map(q).join(','));});var csv=lines.join(String.fromCharCode(10));try{var blob=new Blob([csv],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ainview-selected-devices.csv';document.body.appendChild(a);a.click();a.remove();}catch(e){}alert(rows.length+' device ki CSV tayyar hai. Agar download na ho to Copy IPs use karein.');}function openSelectedIps(){var rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return;}if(rows.length>5&&!confirm(rows.length+' device page khulenge. Theek hai?'))return;rows.forEach(function(d){openIp(d.ip);});}function deleteSelectedSaved(){var rows=selectedSaved();if(!rows.length){alert('Pehle device select karein.');return;}if(!confirm(rows.length+' selected device delete kar dun? Ye wapas nahi ayenge.'))return;var ips=rows.map(function(d){return String(d.ip).toLowerCase();});save('netvora_devices',getDevices().filter(function(d){return ips.indexOf(String(d.ip).toLowerCase())<0;}));savedSel={};savedLastIdx=-1;renderDevices();if(scanResultsData.length)renderScanResults();alert(rows.length+' device delete ho gaye.');}function savedSelToolbar(cid){var n=selectedSaved().length;var dis=n?'':' disabled';return '<div class=\\'savedSelBar\\' style=\\'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0\\'><button class=\\'btn small\\' onclick=\\'selectAllSaved()\\'>Select All ('+savedFiltered.length+' shown)</button><button class=\\'btn small secondary\\' onclick=\\'clearSavedSel()\\''+dis+'>Clear</button><b class=\\'savedSelCount\\'>'+n+' selected</b>'+(n?'<button class=\\'btn\\' id=\\'saveSelectedBtn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\'openSaveSelected()\\'>💾 Save Selected</button>':'')+'<button class=\\'btn small\\' onclick=\\'copySelectedIps()\\''+dis+'>Copy IPs</button><button class=\\'btn small\\' onclick=\\'exportSelectedCsv()\\''+dis+'>Export CSV</button><button class=\\'btn small\\' onclick=\\'openSelectedIps()\\''+dis+'>Open IPs</button><button class=\\'btn small danger\\' onclick=\\'deleteSelectedSaved()\\''+dis+'>Delete Selected</button></div>'+(savedSaveMsg?'<p class=\\'savedSaveMsg\\' style=\\'color:#15803d;font-weight:700\\'>'+esc(savedSaveMsg)+'</p>':'')+(n&&savedSaveOpen?saveSelPanelHtml('savedGroupName-'+cid,'confirmSaveSelected(\"'+cid+'\")'):'');}function savedDeviceItem(d,idx){var sel=savedSel[savedSelKey(d)];return '<div class=\\'item\\' style=\\''+(sel?'outline:2px solid #22c55e;':'')+'\\'><label style=\\'display:flex;gap:8px;align-items:center\\'><input type=\\'checkbox\\' class=\\'savedSelBox\\' '+(sel?'checked ':'')+'onclick=\\'toggleSavedSel(\"'+d.ip+'\",event,'+idx+')\\' style=\\'width:22px;height:22px\\'> Select</label><div class=\\'itemTop\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span>'+deviceDetails(d)+'</div></div><div class=\\'actions\\'><button class=\\'btn small\\' onclick=\\'openDeviceByIp(\"'+d.ip+'\")\\'>Open</button><button class=\\'btn danger\\' onclick=\\'deleteSavedDevice(\"'+d.ip+'\")\\'>Delete</button></div></div>';}function savedKind(d){var t=((d.type||'')+' '+(d.category||'')+' '+(d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')).toLowerCase();if(/\\bnvr\\b/.test(t))return 'NVR';if(/\\b(dvr|xvr)\\b/.test(t))return 'DVR';if(/camera|ipc|ipcam|cctv/.test(t))return 'Camera';if(/zkteco|\\bzk\\b/.test(t))return 'ZK';if(/router|switch|gateway/.test(t))return 'Router/Switch';return 'Other';}function renderSavedInto(id,searchId){var box=el(id);if(!box)return;var q=el(searchId)?el(searchId).value.trim().toLowerCase():'';var tf=el('savedTypeFilter')?el('savedTypeFilter').value:'';var bf=el('savedBrandFilter')?el('savedBrandFilter').value:'';var sf=el('savedStatusFilter')?el('savedStatusFilter').value:'';var gsel=el('savedGroupFilter');var gf=gsel?gsel.value:'';if(gsel){gsel.innerHTML=\"<option value=''>All Groups / Sites</option>\"+savedGroups().map(function(g){return \"<option\"+(g.name===gf?\" selected\":\"\")+\">\"+esc(g.name)+\"</option>\";}).join('');gf=gsel.value;}var gips=null;if(gf){gips={};savedGroups().forEach(function(g){if(g.name===gf)(g.ips||[]).forEach(function(ip){gips[String(ip).toLowerCase()]=1;});});}var devices=getDevices();var bsel=el('savedBrandFilter');if(bsel){var brands={};devices.forEach(function(d){var b=d.brand||d.vendor;if(b)brands[b]=1;});var cur=bsel.value;bsel.innerHTML='<option value=\\'\\'>All Brands</option>'+Object.keys(brands).sort().map(function(b){return '<option'+(b===cur?' selected':'')+'>'+esc(b)+'</option>';}).join('');bf=bsel.value;}var shown=0;var html='';savedFiltered=[];devices.forEach(function(d){if(gips&&!gips[String(d.ip||'').toLowerCase()])return;if(tf&&savedKind(d)!==tf)return;if(bf&&(d.brand||d.vendor||'')!==bf)return;var st=String(d.status||'').toLowerCase();if(sf==='online'&&!/online|up|reachable/.test(st))return;if(sf==='offline'&&!/offline|down|unreachable/.test(st))return;var text=((d.name||'')+' '+d.ip+' '+deviceCategory(d)+' '+(d.type||'')+' '+(d.hostname||'')+' '+(d.ports||'')+' '+(d.mac||'')+' '+(d.vendor||'')+' '+(d.notes||'')).toLowerCase();if(q&&text.indexOf(q)<0)return;savedFiltered.push(d);html+=savedDeviceItem(d,savedFiltered.length-1);shown++;});box.innerHTML='<p class=\\'muted\\'>'+shown+' / '+devices.length+' saved device(s)</p>'+savedGroupsBar()+savedSelToolbar(id)+(html||'<p class=\\'muted\\'>No saved devices found.</p>');}function renderSavedDevices(){renderSavedInto('savedList','savedSearch');renderSavedInto('devSavedList','devSavedSearch');}function cleanDuplicates(){var raw=load('netvora_devices');var clean=normalizeDevices(raw);var removed=raw.length-clean.length;save('netvora_devices',clean);renderDevices();if(scanResultsData.length)renderScanResults();alert(removed>0?('Duplicate devices removed: '+removed):'No duplicate devices found.');}function deleteSavedDevice(ip){if(!confirm('Delete saved device '+ip+'?'))return;var devices=getDevices().filter(function(d){return String(d.ip).toLowerCase()!==String(ip).toLowerCase();});save('netvora_devices',devices);renderDevices();if(scanResultsData.length)renderScanResults();}function openDeviceByIp(ip){var devices=getDevices();for(var i=0;i<devices.length;i++){if(devices[i].ip===ip){openDevice(i);return;}}}function renderScanResults(){var box=el('scanResults');if(!box)return;var sn=scanSelRows().length;var html=(sn?'<div class=\\'scanSelBar\\' style=\\'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0\\'><b>'+sn+' selected</b><button class=\\'btn\\' id=\\'saveScanSelectedBtn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\'openSaveScanSelected()\\'>💾 Save Selected</button><button class=\\'btn secondary\\' onclick=\\'scanSel={};renderScanResults();\\'>Clear</button></div>':'')+(savedSaveMsg?'<p class=\\'savedSaveMsg\\' style=\\'color:#15803d;font-weight:700\\'>'+esc(savedSaveMsg)+'</p>':'')+(sn&&scanSaveOpen?saveSelPanelHtml('scanGroupName','confirmSaveScanSelected()'):'');scanResultsData.forEach(function(r){var saved=isSaved(r.ip);html+='<div class=\\'item\\'><label style=\\'display:flex;gap:8px;align-items:center;font-weight:700\\'><input type=\\'checkbox\\' class=\\'scanSelBox\\' '+(scanSel[String(r.ip||'').toLowerCase()]?'checked ':'')+'onclick=\\'toggleScanSel(\"'+r.ip+'\")\\' style=\\'width:22px;height:22px\\'> Select</label><div class=\\'itemTop\\'><div><b>'+esc(r.ip)+'</b><span class=\\'badge\\'>'+esc(r.category)+'</span><div class=\\'muted\\'>Type: '+esc(r.category)+'</div><div class=\\'muted\\'>Hostname: '+esc(r.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(r.ports||'None detected')+'</div>'+macLine(r)+'</div></div>';html+=saved?'<button class=\\'btn small secondary\\' disabled>Already Saved</button>':'<button class=\\'btn small\\' onclick=\\'saveScanned(\"'+r.ip+'\",this)\\'>Save Device</button>';html+='<button class=\\'btn small secondary\\' onclick=\\'openIp(\"'+r.ip+'\")\\'>Open</button></div>';});box.innerHTML=html;}" + "function addDevice(){var ip=el('devIp').value.trim();if(!ip){alert('Enter an IP address.');return;}if(isSaved(ip)){alert('Already Saved: a device with IP '+ip+' is already saved.');return;}var devices=getDevices();"
+            + "function openSaveScanSelected(){if(!scanSelRows().length){alert('First select a device.');return;}scanSaveOpen=true;savedSaveMsg='';renderScanResults();}"
+            + "function confirmSaveScanSelected(){var rows=scanSelRows();if(!rows.length){alert('First select a device.');return;}var inp=el('scanGroupName');var r=saveGroupNamed(inp?inp.value:savedSaveName,rows);scanSaveOpen=false;savedSaveName='';savedSaveMsg='✓ '+r.count+' device(s) saved in \"'+r.name+'\".';renderDevices();renderScanResults();}"
+            + "function copySelectedIps(){var ips=selectedSaved().map(function(d){return d.ip;});if(!ips.length){alert('First select a device.');return;}var t=ips.join(String.fromCharCode(10));function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(e){}ta.remove();}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(fb);else fb();alert(ips.length+' IP(s) copied.');}function exportSelectedCsv(){var rows=selectedSaved();if(!rows.length){alert('First select a device.');return;}function q(v){return String.fromCharCode(34)+String(v==null?'':v).split(String.fromCharCode(34)).join(String.fromCharCode(34,34))+String.fromCharCode(34);}var lines=['IP,Name,Type,Brand,Model,Serial,MAC,Ports,Status'];rows.forEach(function(d){lines.push([d.ip,d.name||'',deviceCategory(d),d.brand||d.vendor||'',d.model||'',d.serial||'',d.mac||'',d.ports||'',d.status||'Saved'].map(q).join(','));});var csv=lines.join(String.fromCharCode(10));try{var blob=new Blob([csv],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ainview-selected-devices.csv';document.body.appendChild(a);a.click();a.remove();}catch(e){}alert(rows.length+' device ki CSV tayyar hai. Agar download na ho to Copy IPs use karein.');}function openSelectedIps(){var rows=selectedSaved();if(!rows.length){alert('First select a device.');return;}if(rows.length>5&&!confirm(rows.length+' device pages will open. OK?'))return;rows.forEach(function(d){openIp(d.ip);});}function deleteSelectedSaved(){var rows=selectedSaved();if(!rows.length){alert('First select a device.');return;}if(!confirm(rows.length+' selected device delete kar dun? Ye wapas nahi ayenge.'))return;var ips=rows.map(function(d){return String(d.ip).toLowerCase();});save('netvora_devices',getDevices().filter(function(d){return ips.indexOf(String(d.ip).toLowerCase())<0;}));savedSel={};savedLastIdx=-1;renderDevices();if(scanResultsData.length)renderScanResults();alert(rows.length+' device(s) deleted.');}function savedSelToolbar(cid){var n=selectedSaved().length;var dis=n?'':' disabled';return '<div class=\\'savedSelBar\\' style=\\'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0\\'><button class=\\'btn small\\' onclick=\\'selectAllSaved()\\'>Select All ('+savedFiltered.length+' shown)</button><button class=\\'btn small secondary\\' onclick=\\'clearSavedSel()\\''+dis+'>Clear</button><b class=\\'savedSelCount\\'>'+n+' selected</b>'+(n?'<button class=\\'btn\\' id=\\'saveSelectedBtn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\'openSaveSelected()\\'>💾 Save Selected</button>':'')+'<button class=\\'btn small\\' onclick=\\'copySelectedIps()\\''+dis+'>Copy IPs</button><button class=\\'btn small\\' onclick=\\'exportSelectedCsv()\\''+dis+'>Export CSV</button><button class=\\'btn small\\' onclick=\\'openSelectedIps()\\''+dis+'>Open IPs</button><button class=\\'btn small danger\\' onclick=\\'deleteSelectedSaved()\\''+dis+'>Delete Selected</button></div>'+(savedSaveMsg?'<p class=\\'savedSaveMsg\\' style=\\'color:#15803d;font-weight:700\\'>'+esc(savedSaveMsg)+'</p>':'')+(n&&savedSaveOpen?saveSelPanelHtml('savedGroupName-'+cid,'confirmSaveSelected(\"'+cid+'\")'):'');}function savedDeviceItem(d,idx){var sel=savedSel[savedSelKey(d)];return '<div class=\\'item\\' style=\\''+(sel?'outline:2px solid #22c55e;':'')+'\\'><label style=\\'display:flex;gap:8px;align-items:center\\'><input type=\\'checkbox\\' class=\\'savedSelBox\\' '+(sel?'checked ':'')+'onclick=\\'toggleSavedSel(\"'+d.ip+'\",event,'+idx+')\\' style=\\'width:22px;height:22px\\'> Select</label><div class=\\'itemTop\\'><div><b>'+esc(d.name||d.ip)+'</b><span class=\\'badge\\'>'+esc(deviceCategory(d))+'</span>'+deviceDetails(d)+'</div></div><div class=\\'actions\\'><button class=\\'btn small\\' onclick=\\'openDeviceByIp(\"'+d.ip+'\")\\'>Open</button><button class=\\'btn danger\\' onclick=\\'deleteSavedDevice(\"'+d.ip+'\")\\'>Delete</button></div></div>';}function savedKind(d){var t=((d.type||'')+' '+(d.category||'')+' '+(d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')).toLowerCase();if(/\\bnvr\\b/.test(t))return 'NVR';if(/\\b(dvr|xvr)\\b/.test(t))return 'DVR';if(/camera|ipc|ipcam|cctv/.test(t))return 'Camera';if(/zkteco|\\bzk\\b/.test(t))return 'ZK';if(/router|switch|gateway/.test(t))return 'Router/Switch';return 'Other';}function renderSavedInto(id,searchId){var box=el(id);if(!box)return;var q=el(searchId)?el(searchId).value.trim().toLowerCase():'';var tf=el('savedTypeFilter')?el('savedTypeFilter').value:'';var bf=el('savedBrandFilter')?el('savedBrandFilter').value:'';var sf=el('savedStatusFilter')?el('savedStatusFilter').value:'';var gsel=el('savedGroupFilter');var gf=gsel?gsel.value:'';if(gsel){gsel.innerHTML=\"<option value=''>All Groups / Sites</option>\"+savedGroups().map(function(g){return \"<option\"+(g.name===gf?\" selected\":\"\")+\">\"+esc(g.name)+\"</option>\";}).join('');gf=gsel.value;}var gips=null;if(gf){gips={};savedGroups().forEach(function(g){if(g.name===gf)(g.ips||[]).forEach(function(ip){gips[String(ip).toLowerCase()]=1;});});}var devices=getDevices();var bsel=el('savedBrandFilter');if(bsel){var brands={};devices.forEach(function(d){var b=d.brand||d.vendor;if(b)brands[b]=1;});var cur=bsel.value;bsel.innerHTML='<option value=\\'\\'>All Brands</option>'+Object.keys(brands).sort().map(function(b){return '<option'+(b===cur?' selected':'')+'>'+esc(b)+'</option>';}).join('');bf=bsel.value;}var shown=0;var html='';savedFiltered=[];devices.forEach(function(d){if(gips&&!gips[String(d.ip||'').toLowerCase()])return;if(tf&&savedKind(d)!==tf)return;if(bf&&(d.brand||d.vendor||'')!==bf)return;var st=String(d.status||'').toLowerCase();if(sf==='online'&&!/online|up|reachable/.test(st))return;if(sf==='offline'&&!/offline|down|unreachable/.test(st))return;var text=((d.name||'')+' '+d.ip+' '+deviceCategory(d)+' '+(d.type||'')+' '+(d.hostname||'')+' '+(d.ports||'')+' '+(d.mac||'')+' '+(d.vendor||'')+' '+(d.notes||'')).toLowerCase();if(q&&text.indexOf(q)<0)return;savedFiltered.push(d);html+=savedDeviceItem(d,savedFiltered.length-1);shown++;});box.innerHTML='<p class=\\'muted\\'>'+shown+' / '+devices.length+' saved device(s)</p>'+savedGroupsBar()+savedSelToolbar(id)+(html||'<p class=\\'muted\\'>No saved devices found.</p>');}function renderSavedDevices(){renderSavedInto('savedList','savedSearch');renderSavedInto('devSavedList','devSavedSearch');}function cleanDuplicates(){var raw=load('netvora_devices');var clean=normalizeDevices(raw);var removed=raw.length-clean.length;save('netvora_devices',clean);renderDevices();if(scanResultsData.length)renderScanResults();alert(removed>0?('Duplicate devices removed: '+removed):'No duplicate devices found.');}function deleteSavedDevice(ip){if(!confirm('Delete saved device '+ip+'?'))return;var devices=getDevices().filter(function(d){return String(d.ip).toLowerCase()!==String(ip).toLowerCase();});save('netvora_devices',devices);renderDevices();if(scanResultsData.length)renderScanResults();}function openDeviceByIp(ip){var devices=getDevices();for(var i=0;i<devices.length;i++){if(devices[i].ip===ip){openDevice(i);return;}}}function renderScanResults(){var box=el('scanResults');if(!box)return;var sn=scanSelRows().length;var html=(sn?'<div class=\\'scanSelBar\\' style=\\'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0\\'><b>'+sn+' selected</b><button class=\\'btn\\' id=\\'saveScanSelectedBtn\\' style=\\'background:#18a058;color:#fff;font-weight:800;padding:12px 24px\\' onclick=\\'openSaveScanSelected()\\'>💾 Save Selected</button><button class=\\'btn secondary\\' onclick=\\'scanSel={};renderScanResults();\\'>Clear</button></div>':'')+(savedSaveMsg?'<p class=\\'savedSaveMsg\\' style=\\'color:#15803d;font-weight:700\\'>'+esc(savedSaveMsg)+'</p>':'')+(sn&&scanSaveOpen?saveSelPanelHtml('scanGroupName','confirmSaveScanSelected()'):'');scanResultsData.forEach(function(r){var saved=isSaved(r.ip);html+='<div class=\\'item\\'><label style=\\'display:flex;gap:8px;align-items:center;font-weight:700\\'><input type=\\'checkbox\\' class=\\'scanSelBox\\' '+(scanSel[String(r.ip||'').toLowerCase()]?'checked ':'')+'onclick=\\'toggleScanSel(\"'+r.ip+'\")\\' style=\\'width:22px;height:22px\\'> Select</label><div class=\\'itemTop\\'><div><b>'+esc(r.ip)+'</b><span class=\\'badge\\'>'+esc(r.category)+'</span><div class=\\'muted\\'>Type: '+esc(r.category)+'</div><div class=\\'muted\\'>Hostname: '+esc(r.hostname||'Not available')+'</div><div class=\\'muted\\'>Open Ports: '+esc(r.ports||'None detected')+'</div>'+macLine(r)+'</div></div>';html+=saved?'<button class=\\'btn small secondary\\' disabled>Already Saved</button>':'<button class=\\'btn small\\' onclick=\\'saveScanned(\"'+r.ip+'\",this)\\'>Save Device</button>';html+='<button class=\\'btn small secondary\\' onclick=\\'openIp(\"'+r.ip+'\")\\'>Open</button></div>';});box.innerHTML=html;}" + "function addDevice(){var ip=el('devIp').value.trim();if(!ip){alert('Enter an IP address.');return;}if(isSaved(ip)){alert('Already Saved: a device with IP '+ip+' is already saved.');return;}var devices=getDevices();"
             + "devices.unshift({name:el('devName').value.trim()||ip,ip:ip,type:el('devType').value,user:el('devUser').value.trim(),pass:el('devPass').value,notes:el('devNotes').value.trim(),category:categoryForType(el('devType').value),hostname:'',ports:'',savedAt:new Date().toLocaleString()});"
             + "save('netvora_devices',devices);el('devName').value='';el('devIp').value='';el('devUser').value='';el('devPass').value='';el('devNotes').value='';renderDevices();alert('Device saved.');}"
             + "function renderDevices(){var q=(el('devSearch').value||'').toLowerCase();var devices=getDevices();var html='';"
@@ -1550,7 +1555,7 @@ public class Bridge {
             + "if(available){el('updateStatus').textContent='Update available: v'+latest+(notes?'\\n'+notes:'')+'\\nTap Download Update to download the APK directly.';}"
             + "else{el('updateStatus').textContent='You are using the latest version'+(latest?' (v'+latest+')':'')+'.';}}"
             + "function onUpdateError(message){el('updateStatus').textContent=message;}"
-            + "function downloadUpdate(){el('updateStatus').textContent='Update app ke andar download ho raha hai...';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
+            + "function downloadUpdate(){el('updateStatus').textContent='Downloading the update inside the app...';if(window.Android)Android.downloadUpdate(latestApkUrl||'');}"
             + "(function(){if(window.Android&&Android.getVersion){var v=Android.getVersion();var nodes=document.querySelectorAll('.appVersion');for(var i=0;i<nodes.length;i++)nodes[i].textContent=v;}"
             + "refreshStats();try{getDevices();}catch(e){}refreshStats();try{renderDevices();}catch(e){}try{renderMemory();}catch(e){}refreshStats();document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshStats();});window.addEventListener('pageshow',refreshStats);setTimeout(refreshStats,300);setTimeout(refreshStats,1200);})();"
             + "</script><script>" + ExtraFeatures.js() + "</script><script>" + BandwidthFeatures.js() + "</script><script>" + NvrCompareFeatures.js() + "</script><script>" + AssistantFeatures.js() + "</script>"
@@ -1601,7 +1606,7 @@ public class Bridge {
             + "      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);\n"
             + "  }\n"
             + "  async function encryptJson(pin, obj, format) {\n"
-            + "    if (!pin || String(pin).length < 4) throw new Error('PIN kam se kam 4 characters ka rakhein.');\n"
+            + "    if (!pin || String(pin).length < 4) throw new Error('Use a PIN of at least 4 characters.');\n"
             + "    var salt = randomBytes(16);\n"
             + "    var iv = randomBytes(12);\n"
             + "    var key = await deriveKey(pin, salt, ITERATIONS);\n"
@@ -1616,14 +1621,14 @@ public class Bridge {
             + "  }\n"
             + "  async function decryptJson(pin, envelope) {\n"
             + "    if (!envelope || !envelope.salt || !envelope.iv || !envelope.data) {\n"
-            + "      throw new Error('Ye AinView vault/share file nahi lagti.');\n"
+            + "      throw new Error('This does not look like an AinView vault/share file.');\n"
             + "    }\n"
             + "    var key = await deriveKey(pin, b64decode(envelope.salt), envelope.iterations || ITERATIONS);\n"
             + "    var plain;\n"
             + "    try {\n"
             + "      plain = await subtle().decrypt({ name: 'AES-GCM', iv: b64decode(envelope.iv) }, key, b64decode(envelope.data));\n"
             + "    } catch (e) {\n"
-            + "      throw new Error('PIN ghalat hai ya file kharab hai.');\n"
+            + "      throw new Error('The PIN is wrong or the file is damaged.');\n"
             + "    }\n"
             + "    return JSON.parse(new TextDecoder().decode(plain));\n"
             + "  }\n"
@@ -1864,10 +1869,8 @@ public class Bridge {
             + "        text = cleanValue(head[3]);\n"
             + "      }\n"
             + "    }\n"
-            + "    var site = cleanSiteCandidate(text);\n";
-    }
-    private String html3() {
-        return "    if (site && site.split(/\\s+/).length > 8) {\n"
+            + "    var site = cleanSiteCandidate(text);\n"
+            + "    if (site && site.split(/\\s+/).length > 8) {\n"
             + "      notes.push(site);\n"
             + "      site = cleanSiteCandidate(site.split(/\\s+/).slice(-6).join(\" \").replace(/^(and|the|at|in|on|for)\\s+/i, \"\"));\n"
             + "    }\n"
@@ -2264,18 +2267,18 @@ public class Bridge {
             + "    return t.charCodeAt(0) === 0xfeff ? t.slice(1) : t;\n"
             + "  }\n"
             + "  async function inflateRaw(bytes) {\n"
-            + "    if (typeof DecompressionStream === \"undefined\") throw new Error(\"ZIP kholne ke liye app update / naya browser chahiye.\");\n"
+            + "    if (typeof DecompressionStream === \"undefined\") throw new Error(\"To open ZIP files, update the app / use a newer browser.\");\n"
             + "    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(\"deflate-raw\"));\n"
             + "    return new Uint8Array(await new Response(stream).arrayBuffer());\n"
             + "  }\n"
             + "  async function unzipEntries(buf) {\n"
-            + "    if (!isZipBuffer(buf)) throw new Error(\"Ye ZIP file nahi lagti.\");\n"
+            + "    if (!isZipBuffer(buf)) throw new Error(\"This does not look like a ZIP file.\");\n"
             + "    var view = new DataView(buf); var bytes = new Uint8Array(buf);\n"
             + "    var eocd = -1;\n"
             + "    for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {\n"
             + "      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }\n"
             + "    }\n"
-            + "    if (eocd < 0) throw new Error(\"ZIP file kharab hai (end record nahi mila).\");\n"
+            + "    if (eocd < 0) throw new Error(\"The ZIP file is damaged (end record not found).\");\n"
             + "    var count = view.getUint16(eocd + 10, true);\n"
             + "    var offset = view.getUint32(eocd + 16, true);\n"
             + "    var entries = [];\n"
@@ -2296,19 +2299,19 @@ public class Bridge {
             + "  return entries;\n"
             + "}\n"
             + "async function readZipEntry(bytes, view, e) {\n"
-            + "  if (e.size > 20971520) throw new Error(\"Chat file bohat bari hai (20 MB se zyada).\");\n"
+            + "  if (e.size > 20971520) throw new Error(\"The chat file is too large (over 20 MB).\");\n"
             + "  var lo = e.localOffset;\n"
-            + "  if (view.getUint32(lo, true) !== 0x04034b50) throw new Error(\"ZIP file kharab hai.\");\n"
+            + "  if (view.getUint32(lo, true) !== 0x04034b50) throw new Error(\"The ZIP file is damaged.\");\n"
             + "  var start = lo + 30 + view.getUint16(lo + 26, true) + view.getUint16(lo + 28, true);\n"
             + "  var data = bytes.slice(start, start + e.compSize);\n"
             + "  var raw = e.method === 0 ? data : (e.method === 8 ? await inflateRaw(data) : null);\n"
-            + "  if (!raw) throw new Error(\"ZIP compression type support nahi: \" + e.method);\n"
+            + "  if (!raw) throw new Error(\"Unsupported ZIP compression type: \" + e.method);\n"
             + "  return raw;\n"
             + "}\n"
             + "async function extractZipText(buf) {\n"
             + "  var entries = await unzipEntries(buf);\n"
             + "  var texts = entries.filter(function (e) { return /\\.(txt|csv)$/i.test(e.name) && e.name.indexOf(\"__MACOSX\") !== 0; });\n"
-            + "    if (!texts.length) throw new Error(\"ZIP ke andar chat .txt file nahi mili. WhatsApp export ZIP select karein.\");\n"
+            + "    if (!texts.length) throw new Error(\"No chat .txt file found inside the ZIP. Select a WhatsApp export ZIP.\");\n"
             + "    texts.sort(function (a, b) {\n"
             + "      var score = function (e) { return /_chat\\.txt$/i.test(e.name) ? 0 : (/whatsapp.*\\.txt$/i.test(e.name) ? 1 : 2); };\n"
             + "      return score(a) - score(b) || b.size - a.size;\n"
@@ -2384,10 +2387,8 @@ public class Bridge {
             + "  if(h.indexOf('section')>=0)return 'section';\n"
             + "  if(h.indexOf('device')>=0||h.indexOf('system')>=0||h.indexOf('equipment')>=0)return 'deviceType';\n"
             + "  if(h.indexOf('gateway')>=0)return 'gateway';\n"
-            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n";
-    }
-    private String html4() {
-        return "  if(h.indexOf('ip')>=0)return 'ip';\n"
+            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n"
+            + "  if(h.indexOf('ip')>=0)return 'ip';\n"
             + "  if(h.indexOf('port')>=0)return 'port';\n"
             + "  return '';\n"
             + "}\n"
@@ -2450,7 +2451,7 @@ public class Bridge {
             + "    var xml = textOf(sheet.path);\n"
             + "    if (xml) all = all.concat(rowsToEntries(parseSheetRows(xml, shared), sheet.name));\n"
             + "  });\n"
-            + "  if (!all.length) throw new Error(\"Excel file me site entries nahi mile. Columns check karein: Site, Device, Username, Password, IP.\");\n"
+            + "  if (!all.length) throw new Error(\"No site entries found in the Excel file. Check the columns: Site, Device, Username, Password, IP.\");\n"
             + "  all = dedupeEntries(all);\n"
             + "  all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });\n"
             + "  return all;\n"
@@ -2470,7 +2471,7 @@ public class Bridge {
             + "    var text = await extractZipText(buf);\n"
             + "    if (cleanValue(text)) all = all.concat(parseImport(text, \"chat.txt\"));\n"
             + "  }\n"
-            + "  if (!all.length) throw new Error(\"ZIP me site entries nahi mile. WhatsApp chat .txt, CSV ya Excel .xlsx file check karein.\");\n"
+            + "  if (!all.length) throw new Error(\"No site entries found in the ZIP. Check the WhatsApp chat .txt, CSV or Excel .xlsx file.\");\n"
             + "  all = dedupeEntries(all);\n"
             + "  all.sort(function (a, b) { return a.site.localeCompare(b.site) || a.deviceType.localeCompare(b.deviceType); });\n"
             + "  return all;\n"
@@ -2598,7 +2599,7 @@ public class Bridge {
             + "  }\n"
             + "  function touchLockTimer() {\n"
             + "    if (state.lockTimer) clearTimeout(state.lockTimer);\n"
-            + "    if (state.pin) state.lockTimer = setTimeout(function () { lockVault('Auto-lock: 5 minute guzar gaye.'); }, AUTO_LOCK_MS);\n"
+            + "    if (state.pin) state.lockTimer = setTimeout(function () { lockVault('Auto-lock: 5 minutes have passed.'); }, AUTO_LOCK_MS);\n"
             + "  }\n"
             + "  function storedEnvelope() {\n"
             + "    try {\n"
@@ -2607,7 +2608,7 @@ public class Bridge {
             + "    } catch (e) { return null; }\n"
             + "  }\n"
             + "  async function persist() {\n"
-            + "    if (!state.pin) throw new Error('Vault locked hai.');\n"
+            + "    if (!state.pin) throw new Error('The vault is locked.');\n"
             + "    var env = await encryptJson(state.pin, { entries: state.entries }, 'netvora-vault');\n"
             + "    localStorage.setItem(VAULT_KEY, JSON.stringify(env));\n"
             + "    touchLockTimer();\n"
@@ -2620,20 +2621,20 @@ public class Bridge {
             + "  }\n"
             + "  async function setPin() {\n"
             + "    var pin = el('nvNewPin').value, pin2 = el('nvNewPin2').value;\n"
-            + "    if (!pin || pin.length < 4) { status('PIN kam se kam 4 characters ka rakhein. 6 digit behtar hai.', false); return; }\n"
-            + "    if (pin !== pin2) { status('Dono PIN match nahi kar rahe.', false); return; }\n"
+            + "    if (!pin || pin.length < 4) { status('Use a PIN of at least 4 characters. 6 digits is better.', false); return; }\n"
+            + "    if (pin !== pin2) { status('The two PINs do not match.', false); return; }\n"
             + "    state.pin = pin; state.entries = [];\n"
             + "    try {\n"
             + "      await persist();\n"
             + "      el('nvNewPin').value = ''; el('nvNewPin2').value = '';\n"
             + "      renderVault();\n"
-            + "      status('Site Vault ban gaya. PIN yaad rakhein — PIN bhool gaye to data wapas nahi milega.', true);\n"
+            + "      status('Site Vault created. Remember your PIN — if you forget it, the data cannot be recovered.', true);\n"
             + "    } catch (e) { state.pin = null; status(e.message, false); }\n"
             + "  }\n"
             + "  async function unlock() {\n"
             + "    var pin = el('nvPin').value;\n"
             + "    var env = storedEnvelope();\n"
-            + "    if (!env) { status('Pehle PIN set karein.', false); return; }\n"
+            + "    if (!env) { status('Set a PIN first.', false); return; }\n"
             + "    try {\n"
             + "      var data = await decryptJson(pin, env);\n"
             + "      state.pin = pin;\n"
@@ -2641,7 +2642,7 @@ public class Bridge {
             + "      el('nvPin').value = '';\n"
             + "      touchLockTimer();\n"
             + "      renderVault();\n"
-            + "      status('Vault khul gaya. ' + state.entries.length + ' entries hain.', true);\n"
+            + "      status('Vault unlocked. ' + state.entries.length + ' entries.', true);\n"
             + "    } catch (e) { status(e.message, false); }\n"
             + "  }\n"
             + "  function normalizeEntry(e) {\n"
@@ -2653,21 +2654,21 @@ public class Bridge {
             + "    };\n"
             + "  }\n"
             + "  function deleteVault() {\n"
-            + "    if (!confirm('Poora Site Vault delete kar dun? Saari saved site details chali jayengi.')) return;\n"
-            + "    if (!confirm('Pakka? Ye wapas nahi aayega.')) return;\n"
+            + "    if (!confirm('Delete the whole Site Vault? All saved site details will be lost.')) return;\n"
+            + "    if (!confirm('Are you sure? This cannot be undone.')) return;\n"
             + "    localStorage.removeItem(VAULT_KEY);\n"
-            + "    lockVault('Site Vault delete ho gaya. Ab naya PIN set kar sakte hain.');\n"
+            + "    lockVault('Site Vault deleted. You can now set a new PIN.');\n"
             + "  }\n"
             + "  async function changePin() {\n"
             + "    var pin = el('nvChangePin').value, pin2 = el('nvChangePin2').value;\n"
-            + "    if (!pin || pin.length < 4) { status('Naya PIN kam se kam 4 characters ka rakhein.', false); return; }\n"
-            + "    if (pin !== pin2) { status('Dono naye PIN match nahi kar rahe.', false); return; }\n"
+            + "    if (!pin || pin.length < 4) { status('Use a new PIN of at least 4 characters.', false); return; }\n"
+            + "    if (pin !== pin2) { status('The two new PINs do not match.', false); return; }\n"
             + "    var old = state.pin;\n"
             + "    state.pin = pin;\n"
             + "    try {\n"
             + "      await persist();\n"
             + "      el('nvChangePin').value = ''; el('nvChangePin2').value = '';\n"
-            + "      status('Vault PIN change ho gaya.', true);\n"
+            + "      status('Vault PIN changed.', true);\n"
             + "    } catch (e) { state.pin = old; status(e.message, false); }\n"
             + "  }\n"
             + "\n"
@@ -2681,7 +2682,7 @@ public class Bridge {
             + "            else resolve(decodeUtf8(new Uint8Array(buf)));\n"
             + "          } catch (e) { reject(e); }\n"
             + "        };\n"
-            + "        reader.onerror = function () { reject(new Error(\"File parh nahi sakti.\")); };\n"
+            + "        reader.onerror = function () { reject(new Error(\"Could not read the file.\")); };\n"
             + "        reader.readAsArrayBuffer(file);\n"
             + "      });\n"
             + "    }\n"
@@ -2736,13 +2737,13 @@ public class Bridge {
             + "  return new Promise(function (resolve, reject) {\n"
             + "    var reader = new FileReader();\n"
             + "    reader.onload = function () { resolve(reader.result); };\n"
-            + "    reader.onerror = function () { reject(new Error(\"File parh nahi sakti.\")); };\n"
+            + "    reader.onerror = function () { reject(new Error(\"Could not read the file.\")); };\n"
             + "    reader.readAsArrayBuffer(file);\n"
             + "  });\n"
             + "}\n"
             + "function importPaste() {\n"
             + "    var text = el('nvPaste').value;\n"
-            + "    if (!text.trim()) { status('Pehle WhatsApp chat se copy kiya hua data paste karein.', false); return; }\n"
+            + "    if (!text.trim()) { status('First paste the data copied from the WhatsApp chat.', false); return; }\n"
             + "    showPreview(parseImport(text, ''), 'pasted data');\n"
             + "  }\n"
             + "  function showPreview(entries, sourceName) {\n"
@@ -2752,7 +2753,7 @@ public class Bridge {
             + "  state.previewSearch = \"\";\n"
             + "  state.previewSource = sourceName || \"\";\n"
             + "  renderPreview();\n"
-            + "  status(state.preview.length + \" entries mili\" + (sourceName ? \" (\" + sourceName + \")\" : \"\") + \". Site names check kar ke save karein.\", true);\n"
+            + "  status(state.preview.length + \" entries found\" + (sourceName ? \" (\" + sourceName + \")\" : \"\") + \". Check the site names, then save.\", true);\n"
             + "}\n"
             + "function syncPreviewInputs() {\n"
             + "  state.preview.forEach(function (e, i) {\n"
@@ -2793,10 +2794,10 @@ public class Bridge {
             + "  state.preview.forEach(function (e) { siteCount[(e.site || \"Unknown Site\").toLowerCase()] = true; });\n"
             + "  box.innerHTML = \"<h3>Import Preview (\" + state.preview.length + \" entries, \" + Object.keys(siteCount).length + \" sites)</h3>\" +\n"
             + "    \"<div class=\\\"nv-muted\\\">Source: \" + esc(state.previewSource || \"Paste\") + \" \\u00b7 <span id=\\\"nvPreviewCount\\\">\" + previewSelectedCount() + \" selected</span></div>\" +\n"
-            + "    \"<label>Search preview</label><input id=\\\"nvPreviewSearch\\\" placeholder=\\\"Site, device, IP ya username search karein\\\" value=\\\"\" + esc(state.previewSearch) + \"\\\" oninput=\\\"NetvoraVaultUI.previewSearch(this.value)\\\">\" +\n"
+            + "    \"<label>Search preview</label><input id=\\\"nvPreviewSearch\\\" placeholder=\\\"Search site, device, IP or username\\\" value=\\\"\" + esc(state.previewSearch) + \"\\\" oninput=\\\"NetvoraVaultUI.previewSearch(this.value)\\\">\" +\n"
             + "    \"<div class=\\\"nv-actions\\\"><button onclick=\\\"NetvoraVaultUI.previewSelectAll(true)\\\">Select all</button><button onclick=\\\"NetvoraVaultUI.previewSelectAll(false)\\\">Unselect all</button></div>\" +\n"
             + "    \"<div id=\\\"nvPreviewList\\\">\" + previewListHtml() + \"</div>\" +\n"
-            + "    \"<div class=\\\"nv-actions\\\"><button class=\\\"nv-primary\\\" onclick=\\\"NetvoraVaultUI.savePreview()\\\">Selected entries save karein</button>\" +\n"
+            + "    \"<div class=\\\"nv-actions\\\"><button class=\\\"nv-primary\\\" onclick=\\\"NetvoraVaultUI.savePreview()\\\">Save selected entries</button>\" +\n"
             + "    \"<button onclick=\\\"NetvoraVaultUI.clearPreview()\\\">Cancel</button></div>\";\n"
             + "}\n"
             + "function renderPreviewList() {\n"
@@ -2842,7 +2843,7 @@ public class Bridge {
             + "      state.preview = [];\n"
             + "      el('nvPaste').value = '';\n"
             + "      renderVault();\n"
-            + "      status(added + ' entries save ho gayi' + (skipped ? ', ' + skipped + ' duplicate skip ho gayi' : '') + '.', true);\n"
+            + "      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.', true);\n"
             + "    } catch (e) { status(e.message, false); }\n"
             + "  }\n"
             + "\n"
@@ -2891,7 +2892,7 @@ public class Bridge {
             + "      }\n"
             + "      html += entryHtml(e, i, false);\n"
             + "    });\n"
-            + "    box.innerHTML = html || '<div class=\"nv-item nv-muted\">No matching sites found. Koi entry nahi mili. Upar se WhatsApp chat import karein ya manual add karein.</div>';\n"
+            + "    box.innerHTML = html || '<div class=\"nv-item nv-muted\">No matching sites found. No entry found. Import a WhatsApp chat above or add one manually.</div>';\n"
             + "    var count = el('nvCount');\n"
             + "    if (count) count.textContent = state.entries.length + ' entries';\n"
             + "  }\n"
@@ -2904,13 +2905,13 @@ public class Bridge {
             + "      if (entryMatches(e, q)) html += entryHtml(e, i, true);\n"
             + "    });\n"
             + "    box.innerHTML = state.shared.length\n"
-            + "      ? (html || '<div class=\"nv-item nv-muted\">Search se koi entry nahi mili.</div>')\n"
+            + "      ? (html || '<div class=\"nv-item nv-muted\">No entry found for this search.</div>')\n"
             + "      : '';\n"
             + "    var wrap = el('nvSharedWrap');\n"
             + "    if (wrap) wrap.style.display = state.shared.length ? 'block' : 'none';\n"
             + "  }\n"
             + "  function copyText(text, label) {\n"
-            + "    function done() { status(label + ' copy ho gaya.', true); }\n"
+            + "    function done() { status(label + ' copied.', true); }\n"
             + "    if (window.Android && Android.copyText) { Android.copyText(text); done(); return; }\n"
             + "    if (navigator.clipboard && navigator.clipboard.writeText) {\n"
             + "      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });\n"
@@ -2923,7 +2924,7 @@ public class Bridge {
             + "    document.body.appendChild(ta);\n"
             + "    ta.select();\n"
             + "    try { document.execCommand('copy'); done(); }\n"
-            + "    catch (e) { status('Copy nahi hua. Show kar ke khud likh lein.', false); }\n"
+            + "    catch (e) { status('Copy failed. Tap Show and type it yourself.', false); }\n"
             + "    document.body.removeChild(ta);\n"
             + "  }\n"
             + "\n"
@@ -2936,26 +2937,24 @@ public class Bridge {
             + "    el('nvMUser').value = e ? e.username : '';\n"
             + "    el('nvMPass').value = e ? e.password : '';\n"
             + "    el('nvMNotes').value = e ? e.notes : '';\n"
-            + "    el('nvManualTitle').textContent = e ? 'Entry Edit Karein' : 'Manual Entry Add Karein';\n"
+            + "    el('nvManualTitle').textContent = e ? 'Edit Entry' : 'Add Manual Entry';\n"
             + "  }\n"
             + "  async function saveManual() {\n"
             + "    var e = normalizeEntry({\n"
             + "      id: state.editingId || uid(),\n"
             + "      site: el('nvMSite').value.trim(), location: el('nvMLocation').value.trim(),\n"
-            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n";
-    }
-    private String html5() {
-        return "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
+            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n"
+            + "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
             + "      password: el('nvMPass').value, notes: el('nvMNotes').value.trim(),\n"
             + "      updatedAt: new Date().toISOString()\n"
             + "    });\n"
-            + "    if (!e.site) { status('Site ka naam likhein.', false); return; }\n"
-            + "    if (e.ip && !validIp(e.ip)) { status('IP address sahi nahi hai.', false); return; }\n"
+            + "    if (!e.site) { status('Enter the site name.', false); return; }\n"
+            + "    if (e.ip && !validIp(e.ip)) { status('The IP address is not valid.', false); return; }\n"
             + "    if (state.editingId) {\n"
             + "      state.entries = state.entries.map(function (x) { return x.id === state.editingId ? e : x; });\n"
             + "    } else {\n"
             + "      var dup = state.entries.some(function (x) { return entryKey(x) === entryKey(e); });\n"
-            + "      if (dup) { status('Ye entry pehle se vault mein hai (duplicate).', false); return; }\n"
+            + "      if (dup) { status('This entry is already in the vault (duplicate).', false); return; }\n"
             + "      state.entries.push(e);\n"
             + "    }\n"
             + "    state.editingId = null;\n"
@@ -2963,19 +2962,19 @@ public class Bridge {
             + "      await persist();\n"
             + "      fillManual(null);\n"
             + "      renderEntries();\n"
-            + "      status('Entry save ho gayi.', true);\n"
+            + "      status('Entry saved.', true);\n"
             + "    } catch (err) { status(err.message, false); }\n"
             + "  }\n"
             + "  async function deleteEntry(i) {\n"
         + siteVaultSeparator()
             + "    var e = state.entries[i];\n"
             + "    if (!e) return;\n"
-            + "    if (!confirm(e.site + (e.ip ? ' (' + e.ip + ')' : '') + ' ki entry delete kar dun?')) return;\n"
+            + "    if (!confirm(e.site + (e.ip ? ' (' + e.ip + ')' : '') + ' — delete this entry?')) return;\n"
             + "    state.entries.splice(i, 1);\n"
             + "    try {\n"
             + "      await persist();\n"
             + "      renderEntries();\n"
-            + "      status('Entry delete ho gayi.', true);\n"
+            + "      status('Entry deleted.', true);\n"
             + "    } catch (err) { status(err.message, false); }\n"
             + "  }\n"
             + "  function selectedIndexes() {\n"
@@ -2988,9 +2987,9 @@ public class Bridge {
             + "    var idx = selectedIndexes();\n"
             + "    var user = el('nvCommonUser').value.trim();\n"
             + "    var pass = el('nvCommonPass').value;\n"
-            + "    if (!idx.length) { status('Pehle entries ke Share checkbox select karein, phir common username/password apply karein.', false); return; }\n"
-            + "    if (!user && !pass) { status('Common username ya password likhein.', false); return; }\n"
-            + "    if (!confirm(idx.length + ' selected entries par common ' + (user ? 'username ' : '') + (pass ? 'password' : '') + ' laga dun?')) return;\n"
+            + "    if (!idx.length) { status('First select the Share checkbox for the entries, then apply the common username/password.', false); return; }\n"
+            + "    if (!user && !pass) { status('Enter a common username or password.', false); return; }\n"
+            + "    if (!confirm(idx.length + ' selected entries: apply common ' + (user ? 'username ' : '') + (pass ? 'password' : '') + ' to them?')) return;\n"
             + "    idx.forEach(function (i) {\n"
             + "      if (user) state.entries[i].username = user;\n"
             + "      if (pass) state.entries[i].password = pass;\n"
@@ -3000,13 +2999,13 @@ public class Bridge {
             + "    try {\n"
             + "      await persist();\n"
             + "      renderEntries();\n"
-            + "      status(idx.length + ' entries update ho gayi.', true);\n"
+            + "      status(idx.length + ' entries updated.', true);\n"
             + "    } catch (e) { status(e.message, false); }\n"
             + "  }\n"
             + "  function downloadText(filename, text) {\n"
             + "    if (window.Android && Android.saveTextFile) {\n"
             + "      Android.saveTextFile(filename, text);\n"
-            + "      status('Share file save karne ke liye jagah select karein. Phir woh file colleague ko bhej dein, PIN alag se batayein.', true);\n"
+            + "      status('Choose where to save the share file. Then send that file to your colleague and tell them the PIN separately.', true);\n"
             + "      return;\n"
             + "    }\n"
             + "    var a = document.createElement('a');\n"
@@ -3015,14 +3014,14 @@ public class Bridge {
             + "    document.body.appendChild(a);\n"
             + "    a.click();\n"
             + "    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);\n"
-            + "    status('Encrypted share file download ho gayi. File colleague ko bhej dein, PIN alag se batayein.', true);\n"
+            + "    status('Encrypted share file downloaded. Send the file to your colleague and tell them the PIN separately.', true);\n"
             + "  }\n"
             + "  async function exportShare() {\n"
             + "    var idx = selectedIndexes();\n"
-            + "    if (!idx.length) { status('Share karne ke liye pehle ek site/entries select karein.', false); return; }\n"
+            + "    if (!idx.length) { status('First select a site/entries to share.', false); return; }\n"
             + "    var pin = el('nvSharePin').value, pin2 = el('nvSharePin2').value;\n"
-            + "    if (!pin || pin.length < 4) { status('Share PIN kam se kam 4 characters ka rakhein.', false); return; }\n"
-            + "    if (pin !== pin2) { status('Dono share PIN match nahi kar rahe.', false); return; }\n"
+            + "    if (!pin || pin.length < 4) { status('Use a share PIN of at least 4 characters.', false); return; }\n"
+            + "    if (pin !== pin2) { status('The two share PINs do not match.', false); return; }\n"
             + "    var entries = idx.map(function (i) { return state.entries[i]; });\n"
             + "    try {\n"
             + "      var env = await encryptJson(pin, { entries: entries }, 'netvora-share');\n"
@@ -3035,25 +3034,25 @@ public class Bridge {
             + "  async function openShareFile(input) {\n"
             + "    if (!input.files || !input.files[0]) return;\n"
             + "    state.pendingShareFile = input.files[0];\n"
-            + "    status('Share file select ho gayi. Ab us ka PIN likh kar Open dabayein.', true);\n"
+            + "    status('Share file selected. Now enter its PIN and press Open.', true);\n"
             + "    input.value = '';\n"
             + "  }\n"
             + "  async function openShare() {\n"
-            + "    if (!state.pendingShareFile) { status('Pehle .netvora share file select karein.', false); return; }\n"
+            + "    if (!state.pendingShareFile) { status('First select a .netvora share file.', false); return; }\n"
             + "    var pin = el('nvOpenSharePin').value;\n"
             + "    try {\n"
             + "      var text = await readFile(state.pendingShareFile);\n"
             + "      var env = JSON.parse(text);\n"
-            + "      if (env.format !== 'netvora-share') throw new Error('Ye AinView share file nahi hai.');\n"
+            + "      if (env.format !== 'netvora-share') throw new Error('This is not an AinView share file.');\n"
             + "      var data = await decryptJson(pin, env);\n"
             + "      state.shared = (data.entries || []).map(normalizeEntry);\n"
             + "      el('nvOpenSharePin').value = '';\n"
             + "      renderShared();\n"
-            + "      status('Share file khul gayi. ' + state.shared.length + ' entries hain. Site/IP search kar sakte hain.', true);\n"
+            + "      status('Share file opened. ' + state.shared.length + ' entries. You can search by site/IP.', true);\n"
             + "    } catch (e) { status(e.message, false); }\n"
             + "  }\n"
             + "  async function importShared() {\n"
-            + "    if (!state.pin) { status('Apne vault mein save karne ke liye pehle vault PIN se unlock karein.', false); return; }\n"
+            + "    if (!state.pin) { status('To save into your vault, first unlock it with your vault PIN.', false); return; }\n"
             + "    var existing = {};\n"
             + "    state.entries.forEach(function (e) { existing[entryKey(e)] = 1; });\n"
             + "    var added = 0;\n"
@@ -3067,44 +3066,44 @@ public class Bridge {
             + "    try {\n"
             + "      await persist();\n"
             + "      renderEntries();\n"
-            + "      status(added + ' shared entries aap ke vault mein save ho gayi.', true);\n"
+            + "      status(added + ' shared entries saved to your vault.', true);\n"
             + "    } catch (e) { status(e.message, false); }\n"
             + "  }\n"
             + "\n"
             + "  function vaultHtml() {\n"
-            + "    return '<div class=\"nv-card\"><p class=\"nv-muted\">Site usernames/passwords sirf is device par <b>encrypted</b> save hote hain. ' +\n"
-            + "      'WhatsApp chat file ya copy-paste data yahin app ke andar parha jata hai — kahin upload nahi hota. ' +\n"
-            + "      'Baaki chats ignore ho jati hain. Plain password file kabhi export nahi hoti.</p><p id=\"nvStatus\"></p></div>' +\n"
+            + "    return '<div class=\"nv-card\"><p class=\"nv-muted\">Site usernames/passwords are saved <b>encrypted</b> only on this device. ' +\n"
+            + "      'WhatsApp chat files and copy-paste data are read here inside the app — nothing is uploaded anywhere. ' +\n"
+            + "      'Other chats are ignored. A plain password file is never exported.</p><p id=\"nvStatus\"></p></div>' +\n"
             + "\n"
             + "      '<div id=\"nvLocked\">' +\n"
-            + "      '<div class=\"nv-card\" id=\"nvSetPinCard\"><h2>Pehli dafa: Vault PIN Set Karein</h2>' +\n"
-            + "      '<label>Naya PIN (6 digit behtar hai)</label><input id=\"nvNewPin\" type=\"password\" autocomplete=\"new-password\">' +\n"
-            + "      '<label>PIN dobara likhein</label><input id=\"nvNewPin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
-            + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.setPin()\">PIN Set Kar Ke Vault Banayein</button>' +\n"
-            + "      '<p class=\"nv-muted\">PIN bhool gaye to vault ka data wapas nahi milega.</p></div>' +\n"
-            + "      '<div class=\"nv-card\" id=\"nvUnlockCard\"><h2>Vault Unlock Karein</h2>' +\n"
+            + "      '<div class=\"nv-card\" id=\"nvSetPinCard\"><h2>First time: Set Vault PIN</h2>' +\n"
+            + "      '<label>New PIN (6 digits is better)</label><input id=\"nvNewPin\" type=\"password\" autocomplete=\"new-password\">' +\n"
+            + "      '<label>Enter PIN again</label><input id=\"nvNewPin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
+            + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.setPin()\">Set PIN and Create Vault</button>' +\n"
+            + "      '<p class=\"nv-muted\">If you forget the PIN, the vault data cannot be recovered.</p></div>' +\n"
+            + "      '<div class=\"nv-card\" id=\"nvUnlockCard\"><h2>Unlock Vault</h2>' +\n"
             + "      '<label>PIN</label><input id=\"nvPin\" type=\"password\" autocomplete=\"current-password\">' +\n"
             + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.unlock()\">Unlock</button>' +\n"
-            + "      '<button class=\"nv-btn nv-danger\" onclick=\"NetvoraVaultUI.deleteVault()\">PIN Bhool Gaye? Vault Delete Karein</button></div></div>' +\n"
+            + "      '<button class=\"nv-btn nv-danger\" onclick=\"NetvoraVaultUI.deleteVault()\">Forgot PIN? Delete Vault</button></div></div>' +\n"
             + "\n"
             + "      '<div id=\"nvUnlocked\" style=\"display:none\">' +\n"
             + "      '<div class=\"nv-card\"><div class=\"nv-top\"><h2>Site Vault</h2><span id=\"nvCount\" class=\"nv-badge\"></span></div>' +\n"
             + "      '<button class=\"nv-btn nv-secondary\" onclick=\"NetvoraVaultUI.lock()\">Lock Vault</button>' +\n"
-            + "      '<label>Search site / location / IP / device</label><input id=\"nvSearch\" placeholder=\"Maslan: site name ya 192.168.1.64\" oninput=\"NetvoraVaultUI.renderEntries(this.value)\">' +\n"
+            + "      '<label>Search site / location / IP / device</label><input id=\"nvSearch\" placeholder=\"For example: site name or 192.168.1.64\" oninput=\"NetvoraVaultUI.renderEntries(this.value)\">' +\n"
             + "      '<div id=\"nvEntries\"></div></div>' +\n"
             + "\n"
             + "      '<div class=\"nv-card\"><h2>WhatsApp Chat / CSV Import</h2>' +\n"
-            + "      '<p class=\"nv-muted\">WhatsApp mein us chat ko <b>Export chat → Without media</b> kar ke .txt file yahan select karein, ' +\n"
-            + "      'ya messages copy kar ke neeche paste kar dein. CSV template file bhi chalegi.</p>' +\n"
+            + "      '<p class=\"nv-muted\">In WhatsApp, use <b>Export chat → Without media</b> for that chat, then select the .txt file here, ' +\n"
+            + "      'or copy the messages and paste them below. A CSV template file also works.</p>' +\n"
             + "      '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><div class=\"nv-row\"><button class=\"nv-btn\" onclick=\"NetvoraVaultUI.pickFile()\">Choose file</button><span class=\"nv-muted\" id=\"nvImportName\">No file chosen</span></div><input id=\"nvImportFile\" type=\"file\" accept=\".zip,.txt,.csv,.xlsx,.xlsm\" style=\"display:none\" onchange=\"NetvoraVaultUI.importFile(this)\">' +\n"
-            + "      '<label>Ya data paste karein</label><textarea id=\"nvPaste\" placeholder=\"WhatsApp messages yahan paste karein\"></textarea>' +\n"
-            + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.importPaste()\">Paste Data Se Entries Nikalein</button>' +\n"
+            + "      '<label>Or paste data</label><textarea id=\"nvPaste\" placeholder=\"Paste WhatsApp messages here\"></textarea>' +\n"
+            + "      '<button class=\"nv-btn\" onclick=\"NetvoraVaultUI.importPaste()\">Extract Entries from Pasted Data</button>' +\n"
             + "      '<div id=\"nvPreview\"></div></div>' +\n"
             + "\n"
-            + "      '<div class=\"nv-card\"><h2>Vault PIN Change Karein</h2>' +\n"
-            + "      '<label>Naya PIN</label><input id=\"nvChangePin\" type=\"password\" autocomplete=\"new-password\">' +\n"
-            + "      '<label>Naya PIN dobara</label><input id=\"nvChangePin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
-            + "      '<button class=\"nv-btn nv-secondary\" onclick=\"NetvoraVaultUI.changePin()\">PIN Change Karein</button></div>' +\n"
+            + "      '<div class=\"nv-card\"><h2>Change Vault PIN</h2>' +\n"
+            + "      '<label>New PIN</label><input id=\"nvChangePin\" type=\"password\" autocomplete=\"new-password\">' +\n"
+            + "      '<label>New PIN again</label><input id=\"nvChangePin2\" type=\"password\" autocomplete=\"new-password\">' +\n"
+            + "      '<button class=\"nv-btn nv-secondary\" onclick=\"NetvoraVaultUI.changePin()\">Change PIN</button></div>' +\n"
             + "      '</div>' +\n"
             + "\n"
             + "      '';\n"
@@ -3190,7 +3189,7 @@ public class Bridge {
             + "  }\n"
             + "\n"
             + "  window.NetvoraVaultUI = {\n"
-            + "    setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault lock ho gaya.'); },\n"
+            + "    setPin: setPin, unlock: unlock, lock: function () { lockVault('Vault locked.'); },\n"
             + "    deleteVault: deleteVault, changePin: changePin,\n"
             + "    importFile: importFile,pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,\n"
             + "    clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = \"\"; state.previewSource = \"\"; renderPreview(); },\n"
@@ -3219,7 +3218,7 @@ public class Bridge {
             + "      for (var i = 0; i < checks.length; i++) {\n"
             + "        if (checks[i].getAttribute('data-site') === site) checks[i].checked = true;\n"
             + "      }\n"
-            + "      status(site + ' ki entries share ke liye select ho gayi.', true);\n"
+            + "      status(site + ' entries selected for sharing.', true);\n"
             + "    }\n"
             + "  };\n"
             + "\n"

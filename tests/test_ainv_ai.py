@@ -6,8 +6,8 @@ def read(p): return (ROOT / p).read_text(errors="ignore")
 def test_version_23():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.30" and d["version_code"] == 292
-    assert "1.5.12.31" in read("app.py")
+    assert d["version"] == "1.5.12.32" and d["version_code"] == 294
+    assert "1.5.12.32" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
@@ -37,7 +37,7 @@ def test_gemini_online_and_learning():
         assert "Kia hal" not in a and "Assalam-o-Alaikum, main" not in a, f
     a=read("assistant.js")
     assert "google_search" in a
-    assert "passwords kabhi share nahi" in a
+    assert "passwords are never shared" in a
 
 
 
@@ -46,7 +46,7 @@ def test_smart_vault_lookup_v20():
         a=read(f)
         assert "vaultLookup" in a and "extractVaultQuery" in a, f
         assert "Vault locked hai, PIN se kholo phir bataungi" in a, f
-        assert "pehla wala" in a and "Ai Settings" not in a, f
+        assert "first one" in a and "Ai Settings" not in a, f
         assert "page-settings" in a and "settingsTab" in a, f
         assert "[/password|reset|bhool/," not in a, f
 

@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.31",
-  "version_code": 293,
-  "versionCode": 293,
+  "version": "1.5.12.32",
+  "version_code": 294,
+  "versionCode": 294,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.31/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.31/AinView.exe",
-  "notes": "AinView v1.5.12.31: English labels in NVR Compare/Collect/Temporary Mode, Excel Live/Offline status counts, duplicate only on same serial with reason shown, Same IP separate.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.31/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView.exe",
+  "notes": "AinView v1.5.12.32: all-English UI, Android Downloads save fix, Clear Data, Save Site Data and Site Portal with search and full site details.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView-Setup.exe"
 }

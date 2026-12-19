@@ -149,7 +149,7 @@ for rel in ("nvr_compare.js", "net_tools.py",
             "android/app/src/main/java/com/netvora/app/NvrCompareFeatures.java"):
     text = open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
     for needle in ("Collect Data from NVR", "PPM / CRM Report", "nvcCollectBtn",
-                   "ainview_nvr_snapshots_v1", "encrypted save", "SIMULATED DATA",
+                   "ainview_nvr_snapshots_v1", "saved encrypted", "SIMULATED DATA",
                    "compareSnapshots", "ppmReportCsv", "ppmReportExcel"):
         assert needle in text, (rel, needle)
 main = open(os.path.join(

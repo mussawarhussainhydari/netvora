@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.31 NVR Compare tests.
+"""AinView v1.5.12.32 NVR Compare tests.
 
 Simulated import sample (real .xlsx bytes with sheets NVR 1 / NVR 2 plus a
 non-NVR sheet that must be ignored, CSV/paste fallback) + simulated scan
@@ -27,17 +27,17 @@ def read(rel):
 
 # --- version: app .30/293, version.json stays on released .29 pre-release ---
 import app  # noqa: E402
-assert app.VERSION == "1.5.12.31" and app.VERSION_CODE == 293
+assert app.VERSION == "1.5.12.32" and app.VERSION_CODE == 294
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.31" and vj["version_code"] == 293, vj
-assert "/v1.5.12.31/AinView.apk" in vj["apk_url"]
-assert "/v1.5.12.31/AinView.exe" in vj["exe_url"]
-assert "/v1.5.12.31/AinView-Setup.exe" in vj["setup_url"]
+assert vj["version"] == "1.5.12.32" and vj["version_code"] == 294, vj
+assert "/v1.5.12.32/AinView.apk" in vj["apk_url"]
+assert "/v1.5.12.32/AinView.exe" in vj["exe_url"]
+assert "/v1.5.12.32/AinView-Setup.exe" in vj["setup_url"]
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert 'CURRENT_VERSION = "1.5.12.31"' in main and "CURRENT_VERSION_CODE = 293" in main
+assert 'CURRENT_VERSION = "1.5.12.32"' in main and "CURRENT_VERSION_CODE = 294" in main
 assert "NvrCompareFeatures.js()" in main
 gradle = read("android/app/build.gradle")
-assert "versionCode 293" in gradle and 'versionName "1.5.12.31"' in gradle
+assert "versionCode 294" in gradle and 'versionName "1.5.12.32"' in gradle
 
 # --- 3-copy sync ---
 nvc = read("nvr_compare.js").strip()
@@ -56,7 +56,7 @@ for rel in ("assistant.js", "net_tools.py",
             "android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
     text = read(rel)
     assert "nvrcompare" in text and "AinViewNvrCompare" in text, rel
-    assert "nvr compare karo" in text, rel
+    assert "nvr compare" in text, rel
 
 
 # --- build a real .xlsx sample (SIMULATED DATA) with stdlib only ---

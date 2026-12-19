@@ -48,14 +48,14 @@ function estimateMbps(d){
 }
 function estimateBasis(d){
   var t=(s(d&&d.type)+' '+s(d&&d.model)+' '+s(d&&d.name)+' '+s(d&&d.hostname)).toLowerCase();
-  if(/nvr|dvr|xvr|recorder/.test(t))return 'NVR/DVR - camera nahi';
+  if(/nvr|dvr|xvr|recorder/.test(t))return 'NVR/DVR - not a camera';
   var mb=estimateMbps(d);
   var cls=mb>=12?'4K/8MP class':(mb>=6?'5MP class':(mb>=5?'4MP class':(mb>=4?'3MP class':(mb>=3?'2MP/1080p class':'1MP/720p class'))));
-  return 'andaza: '+cls+' = '+mb+' Mbps (asal ke liye Measured dabayein)';
+  return 'estimate: '+cls+' = '+mb+' Mbps (press Measured for the actual value)';
 }
 function deviceMbps(d){
-  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured',basis:'device se asal encoder bitrate'};
-  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual',basis:'aapka likha hua Mbps'};
+  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured',basis:'actual encoder bitrate from the device'};
+  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual',basis:'Mbps entered by you'};
   return{mbps:estimateMbps(d),source:'estimate',basis:estimateBasis(d)};
 }
 function totalMbps(list){
@@ -66,12 +66,12 @@ function totalMbps(list){
 }
 function capacityVerdict(loadMbps,capacityMbps){
   var cap=num(capacityMbps),load=num(loadMbps);
-  if(cap<=0)return{percent:0,level:'unknown',text:'Capacity maloom nahi'};
+  if(cap<=0)return{percent:0,level:'unknown',text:'Capacity unknown'};
   var pctRaw=load/cap*100;
   var pct=pctRaw<10?Math.round(pctRaw*10)/10:Math.round(pctRaw);
-  if(pctRaw>=90)return{percent:pct,level:'overload',text:'OVERLOAD - camera ruk ruk kar chal sakte hain, load kam karein ya uplink tez karein'};
-  if(pctRaw>=70)return{percent:pct,level:'warning',text:'Warning - uplink 70% se zyada bhara hai, headroom kam hai'};
-  return{percent:pct,level:'ok',text:'OK - uplink par jagah hai'};
+  if(pctRaw>=90)return{percent:pct,level:'overload',text:'OVERLOAD - cameras may stutter; reduce the load or use a faster uplink'};
+  if(pctRaw>=70)return{percent:pct,level:'warning',text:'Warning - the uplink is over 70% full; headroom is low'};
+  return{percent:pct,level:'ok',text:'OK - the uplink has room'};
 }
 function camerasForUplink(capacityMbps,perCamMbps){
   var cap=num(capacityMbps),per=num(perCamMbps)||4;
@@ -133,7 +133,7 @@ function switchCapacityText(e,perCam){
   var cams=camerasForUplink(e.up,perCam);
   return e.model+': switching capacity '+e.cap+' Gbps, uplink '+(e.up>=1000?(e.up/1000)+' Gbps':e.up+' Mbps')+
     (e.poe?', PoE budget '+e.poe+' W':'')+', ports '+e.ports+
-    '. Uplink 70% tak rakhein to lagbhag '+cams+' camera ('+(num(perCam)||4)+' Mbps each) bardasht kar sakta hai.';
+    '. Keeping the uplink at up to 70%, it can handle about '+cams+' cameras ('+(num(perCam)||4)+' Mbps each).';
 }
 
 var api={estimateMbps:estimateMbps,deviceMbps:deviceMbps,totalMbps:totalMbps,
@@ -170,13 +170,13 @@ function selectedDevices(){return state.devices.filter(function(d){return state.
 function badge(src){
   if(src==='measured')return '<span style="background:#14532d;color:#bbf7d0;padding:2px 8px;border-radius:8px;font-size:11px">MEASURED</span>';
   if(src==='manual')return '<span style="background:#1e3a5f;color:#bfdbfe;padding:2px 8px;border-radius:8px;font-size:11px">MANUAL</span>';
-  return '<span style="background:#713f12;color:#fde68a;padding:2px 8px;border-radius:8px;font-size:11px">ESTIMATE (andaza)</span>';
+  return '<span style="background:#713f12;color:#fde68a;padding:2px 8px;border-radius:8px;font-size:11px">ESTIMATE</span>';
 }
 function renderDevices(){
   var box=el('bwDevices');if(!box)return;
   collectDevices();
   if(!state.devices.length){
-    box.innerHTML='<p>Abhi koi device nahi. Pehle Device Management mein scan karein, ya neeche manual camera add karein.</p>';
+    box.innerHTML='<p>No devices yet. First scan in Device Management, or add a manual camera below.</p>';
   }else{
     box.innerHTML=state.devices.map(function(d){
       var r=deviceMbps(d);
@@ -203,14 +203,14 @@ function renderTotals(){
   var nvrName=el('bwNvr')?s(el('bwNvr').value):'';
   out.innerHTML=
    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0">'+
-   '<div>Selected camera<br><b style="font-size:24px">'+t.count+'</b></div>'+
+   '<div>Selected cameras<br><b style="font-size:24px">'+t.count+'</b></div>'+
    '<div>Total load<br><b style="font-size:24px">'+t.total+' Mbps</b></div>'+
    '<div>NVR incoming'+(nvrName?' ('+esc(nvrName)+')':'')+'<br><b style="font-size:24px">'+t.total+' Mbps</b></div>'+
    '<div>Uplink capacity<br><b style="font-size:24px">'+(cap>=1000?(cap/1000)+' Gbps':cap+' Mbps')+'</b></div></div>'+
    '<div style="background:#e5e7eb;border-radius:8px;height:16px;overflow:hidden"><div style="height:16px;width:'+Math.min(100,v.percent)+'%;background:'+color+'"></div></div>'+
    '<p><b>'+v.percent+'%</b> uplink load - '+esc(v.text)+'</p>'+
-   '<p><small>'+t.measured+' measured, '+t.estimated+' estimate/manual. Estimate asal bitrate nahi hai - '+
-   'asal number ke liye camera login de kar "Measured bitrate lo" dabayein.</small></p>';
+   '<p><small>'+t.measured+' measured, '+t.estimated+' estimate/manual. An estimate is not the actual bitrate - '+
+   'for the actual number, enter the camera login and press "Get measured bitrate".</small></p>';
 }
 function setStatus(msg){var n=el('bwStatus');if(n)n.textContent=msg;}
 
@@ -228,18 +228,18 @@ function nativeCall(kind,fnName,args,path,body){
     if(window.Android&&typeof Android[fnName]==='function'){
       pending[kind]=resolve;
       try{Android[fnName].apply(Android,args);}catch(e){resolve({error:String(e)});}
-      setTimeout(function(){if(pending[kind]){delete pending[kind];resolve({error:'Device se jawab nahi aaya (timeout).'});}},20000);
+      setTimeout(function(){if(pending[kind]){delete pending[kind];resolve({error:'No reply from the device (timeout).'});}},20000);
     }else{
-      postJson(path,body).then(resolve).catch(function(e){resolve({error:'Backend se jawab nahi aaya: '+e.message});});
+      postJson(path,body).then(resolve).catch(function(e){resolve({error:'No reply from the backend: '+e.message});});
     }
   });
 }
 function fetchMeasured(){
   var sel=selectedDevices().filter(function(d){return estimateMbps(d)>0;});
-  if(!sel.length){setStatus('Pehle ek ya zyada camera select karein.');return;}
+  if(!sel.length){setStatus('First select one or more cameras.');return;}
   var user=s(el('bwUser').value)||'admin',pass=el('bwPass').value,brand=s(el('bwBrand').value);
-  if(!pass){setStatus('Camera/NVR ka password likhein (save nahi hoga, sirf device ko jayega).');return;}
-  setStatus('Measured bitrate le raha hun... '+sel.length+' device');
+  if(!pass){setStatus('Enter the camera/NVR password (it will not be saved; it only goes to the device).');return;}
+  setStatus('Getting measured bitrate... '+sel.length+' device');
   var done=0,okCount=0;
   sel.forEach(function(d){
     var devBrand=/dahua|imou/i.test((d.brand||'')+' '+(d.model||''))?'Dahua':(/hikvision/i.test(d.brand||'')?'Hikvision':(/unv|uniview/i.test(d.brand||'')?'UNV':brand));
@@ -249,8 +249,8 @@ function fetchMeasured(){
       if(r&&num(r.mbps)>0){d.measuredMbps=num(r.mbps);okCount++;}
       if(done===sel.length){
         el('bwPass').value='';
-        setStatus(okCount+'/'+sel.length+' device se measured bitrate mila.'+
-          (okCount<sel.length?' Baaki par estimate hi rahega - brand/password/ONVIF check karein.':''));
+        setStatus(okCount+'/'+sel.length+' device(s) returned a measured bitrate.'+
+          (okCount<sel.length?' The rest will stay on estimates - check brand/password/ONVIF.':''));
         renderDevices();
       }
     });
@@ -259,28 +259,28 @@ function fetchMeasured(){
 function checkSwitch(){
   var model=s(el('bwSwitchModel').value);
   var out=el('bwSwitchOut');if(!out)return;
-  if(!model){out.innerHTML='<p>Switch ka model likhein, maslan DS-3E0526P-E ya TL-SG1016PE.</p>';return;}
+  if(!model){out.innerHTML='<p>Enter the switch model, for example DS-3E0526P-E ya TL-SG1016PE.</p>';return;}
   var spec=lookupSwitch(model)||state.onlineCache[normModel(model)]||null;
   if(spec){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'AinView built-in database')+
-      '. Final faislay se pehle switch datasheet se confirm kar lein.</small></p>';
+      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinView built-in database')+
+      '. Confirm on the switch datasheet before the final decision.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> ki details AinView ki built-in list mein nahi hain.</p>'+
-    '<p>Online specs search karun? Sirf model ka naam internet par jayega, koi password ya site data nahi.</p>'+
-    '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, online search karo</button> '+
-    '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">Nahi, rehne do</button></div>';
+    '<p><b>'+esc(model)+'</b> details are not in AinView\\'s built-in list.</p>'+
+    '<p>Search for online specs? Only the model name will go to the internet, no password or site data.</p>'+
+    '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, search online</button> '+
+    '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">No, leave it</button></div>';
   el('bwOnlineNo').onclick=function(){
-    out.innerHTML='<p>Theek hai, online search nahi kiya. Uplink capacity neeche khud select kar lein (100 Mbps / 1 Gbps / 10 Gbps).</p>';
+    out.innerHTML='<p>OK, no online search was done. Select the uplink capacity yourself below (100 Mbps / 1 Gbps / 10 Gbps).</p>';
     renderTotals();
   };
   el('bwOnlineOk').onclick=function(){
-    out.innerHTML='<p>Online specs search kar raha hun: '+esc(model)+' ...</p>';
+    out.innerHTML='<p>Searching online specs: '+esc(model)+' ...</p>';
     nativeCall('specs','fetchSwitchSpecs',[model],'/api/switch/specs',{model:model,confirm:true})
     .then(function(r){
       if(r&&r.found){
@@ -291,10 +291,10 @@ function checkSwitch(){
         out.innerHTML='<p><b>'+esc(switchCapacityText(spec2,4))+'</b></p>'+
           '<p>'+esc(r.summary||'')+'</p>'+
           (r.source?'<p><small>Source: '+esc(r.source)+'</small></p>':'')+
-          '<p><small>Online mila hua andaza hai, datasheet se confirm kar lein.</small></p>';
+          '<p><small>This is an estimate found online; confirm it on the datasheet.</small></p>';
       }else{
-        out.innerHTML='<p>Online bhi is model ki saaf details nahi mil sakin'+(r&&r.error?' ('+esc(r.error)+')':'')+
-          '. Uplink capacity khud select kar lein, ya model number dobara check karein.</p>';
+        out.innerHTML='<p>Clear details for this model were not found online either'+(r&&r.error?' ('+esc(r.error)+')':'')+
+          '. Select the uplink capacity yourself, or check the model number again.</p>';
       }
       renderTotals();
     });
@@ -303,9 +303,9 @@ function checkSwitch(){
 function checkSnmp(){
   var ip=s(el('bwSnmpIp').value),comm=el('bwSnmpComm').value;
   var out=el('bwSnmpOut');if(!out)return;
-  if(!el('bwSnmpEnable').checked){out.innerHTML='<p>SNMP check ke liye pehle enable wala tick lagayein. Community string save nahi hoti.</p>';return;}
-  if(!ip||!comm){out.innerHTML='<p>Switch IP aur SNMP community likhein.</p>';return;}
-  out.innerHTML='<p>SNMP se uplink load parh raha hun...</p>';
+  if(!el('bwSnmpEnable').checked){out.innerHTML='<p>For the SNMP check, first tick the enable box. The community string is not saved.</p>';return;}
+  if(!ip||!comm){out.innerHTML='<p>Enter the switch IP and SNMP community.</p>';return;}
+  out.innerHTML='<p>Reading the uplink load via SNMP...</p>';
   nativeCall('snmp','fetchSnmp',[ip,comm],'/api/switch/snmp',{ip:ip,community:comm}).then(function(r){
     el('bwSnmpComm').value='';
     if(r&&r.ok){
@@ -314,8 +314,8 @@ function checkSnmp(){
         ' Mbps, port speed '+(num(r.speedMbps)>=1000?(num(r.speedMbps)/1000)+' Gbps':num(r.speedMbps)+' Mbps')+
         ' ('+v.percent+'%) - '+esc(v.text)+'</p>';
     }else{
-      out.innerHTML='<p>SNMP jawab nahi mila'+(r&&r.error?' ('+esc(r.error)+')':'')+
-        '. Switch managed hai? SNMP on hai? Community sahi hai?</p>';
+      out.innerHTML='<p>No SNMP reply'+(r&&r.error?' ('+esc(r.error)+')':'')+
+        '. Is the switch managed? Is SNMP on? Is the community correct?</p>';
     }
   });
 }
@@ -350,43 +350,43 @@ function buildPage(){
     sec.id='bandwidthTab';sec.className='tab';sec.style.display='none';
   }
   sec.innerHTML='<h2>Bandwidth / Load</h2>'+
-   '<p>Camera select karein: ek camera ka Mbps, saare selected ka total, NVR incoming aur switch uplink load ek saath dikhega. '+
-   'Jahan asal data na mile wahan <b>ESTIMATE (andaza)</b> saaf likha hoga.</p>'+
+   '<p>Select cameras: one camera\\'s Mbps, the total for all selected, NVR incoming and switch uplink load will show together. '+
+   'Where actual data is not available, <b>ESTIMATE</b> will be clearly shown.</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+
-   '<button type="button" id="bwRefresh">Devices refresh</button>'+
-   '<button type="button" id="bwAll">Sab select</button>'+
-   '<button type="button" id="bwNone">Selection saaf</button></div>'+
+   '<button type="button" id="bwRefresh">Refresh devices</button>'+
+   '<button type="button" id="bwAll">Select all</button>'+
+   '<button type="button" id="bwNone">Clear selection</button></div>'+
    '<div id="bwDevices"></div>'+
-   '<h3>Manual camera add</h3><p>IP <input id="bwManIp" placeholder="192.168.1.101"> '+
-   'Mbps (khali = estimate) <input id="bwManMbps" type="number" style="width:90px"> '+
+   '<h3>Add manual camera</h3><p>IP <input id="bwManIp" placeholder="192.168.1.101"> '+
+   'Mbps (blank = estimate) <input id="bwManMbps" type="number" style="width:90px"> '+
    '<button type="button" id="bwManAdd">Add</button></p>'+
-   '<h3>Measured bitrate (asal)</h3>'+
+   '<h3>Measured bitrate (actual)</h3>'+
    '<p>Brand <select id="bwBrand"><option>Hikvision</option><option>Dahua</option><option>ONVIF</option><option>UNV</option></select> '+
    'Username <input id="bwUser" value="admin" style="width:110px"> '+
    'Password <input id="bwPass" type="password"> '+
-   '<button type="button" id="bwMeasured">Measured bitrate lo</button></p>'+
-   '<p><small>Password save nahi hota, sirf selected device ko jata hai, phir field saaf ho jata hai.</small></p>'+
+   '<button type="button" id="bwMeasured">Get measured bitrate</button></p>'+
+   '<p><small>The password is not saved; it only goes to the selected device, then the field is cleared.</small></p>'+
    '<h3>Total / NVR / Uplink</h3>'+
-   '<p>NVR naam/IP (optional) <input id="bwNvr" placeholder="NVR-1 / 192.168.1.200"> '+
+   '<p>NVR name/IP (optional) <input id="bwNvr" placeholder="NVR-1 / 192.168.1.200"> '+
    'Uplink <select id="bwUplink"><option value="100">100 Mbps</option>'+
    '<option value="1000" selected>1 Gbps</option><option value="10000">10 Gbps</option></select></p>'+
    '<div id="bwTotals"></div><p id="bwStatus"></p>'+
    '<h3>Switch model capacity</h3>'+
    '<p>Model <input id="bwSwitchModel" placeholder="DS-3E0526P-E / TL-SG1016PE / PFS4226-24ET-360" style="width:280px"> '+
-   '<button type="button" id="bwSwitchCheck">Capacity check</button></p>'+
+   '<button type="button" id="bwSwitchCheck">Check capacity</button></p>'+
    '<div id="bwSwitchOut"></div>'+
    '<h3>Switch uplink measured load (SNMP)</h3>'+
-   '<p><label><input type="checkbox" id="bwSnmpEnable"> SNMP check enable (managed switch)</label><br>'+
+   '<p><label><input type="checkbox" id="bwSnmpEnable"> Enable SNMP check (managed switch)</label><br>'+
    'Switch IP <input id="bwSnmpIp" placeholder="192.168.1.1"> '+
    'Community <input id="bwSnmpComm" type="password"> '+
-   '<button type="button" id="bwSnmpBtn">Uplink load parho</button></p>'+
+   '<button type="button" id="bwSnmpBtn">Read uplink load</button></p>'+
    '<div id="bwSnmpOut"></div>';
   (document.querySelector('main')||document.body).appendChild(sec);
   el('bwRefresh').onclick=renderDevices;
   el('bwAll').onclick=function(){state.devices.forEach(function(d){state.selected[d.ip]=true;});renderDevices();};
   el('bwNone').onclick=function(){state.selected={};renderDevices();};
   el('bwManAdd').onclick=function(){
-    var ip=s(el('bwManIp').value);if(!ip){setStatus('Manual camera ki IP likhein.');return;}
+    var ip=s(el('bwManIp').value);if(!ip){setStatus('Enter the manual camera IP.');return;}
     state.manual=state.manual||[];
     state.manual.push({ip:ip,type:'Camera',manualMbps:num(el('bwManMbps').value)});
     state.selected[ip]=true;renderDevices();

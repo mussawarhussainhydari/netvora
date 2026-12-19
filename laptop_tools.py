@@ -40,7 +40,7 @@ def diagnose():
         out["disk"] = {"total_gb": _gb(du.total), "free_gb": _gb(du.free),
                        "used_pct": round(du.used * 100 / du.total) if du.total else 0}
         if out["disk"]["used_pct"] >= 90:
-            out["notes"].append("Disk taqreeban full hai, ye slow ki bari wajah ho sakti hai.")
+            out["notes"].append("The disk is almost full; that can be a big reason for slowness.")
     except Exception:
         out["disk"] = {}
     if IS_WIN:
@@ -97,18 +97,18 @@ def diagnose():
         used = out["ram_total_gb"] - out["ram_free_gb"]
         out["ram_used_pct"] = round(used * 100 / out["ram_total_gb"]) if out["ram_total_gb"] else 0
         if out["ram_used_pct"] >= 85:
-            out["notes"].append("RAM zyada bhari hui hai, kuch program band karne se laptop tez hoga.")
+            out["notes"].append("RAM is heavily used; closing some programs will make the laptop faster.")
     if out.get("cpu_pct", 0) >= 85:
-        out["notes"].append("CPU load zyada hai, upar walay program sab se zyada load le rahe hain.")
+        out["notes"].append("CPU load is high; the programs above are using the most load.")
     if not out["notes"]:
-        out["notes"].append("Koi bari rukawat nazar nahi aayi; CPU/RAM/disk normal lag rahe hain.")
+        out["notes"].append("No big bottleneck found; CPU/RAM/disk look normal.")
     return out
 
 
 def app_check(name):
     name = str(name or "").strip()
     if not _NAME_RE.match(name):
-        return {"ok": False, "message": "App ka saaf naam bataen, maslan: chrome open nahi ho raha check karo."}
+        return {"ok": False, "message": "Tell me the clear app name, for example: check why Chrome is not opening."}
     proc = name.replace(" ", "").lower()
     out = {"app": name, "running": False, "errors": []}
     if IS_WIN:
@@ -129,13 +129,13 @@ def app_check(name):
         out["running"] = bool(out["processes"])
         out["installed_path"] = shutil.which(proc) or ""
     if out["running"]:
-        out["message"] = name + " chal raha hai (process mil gaya). Agar screen par nazar nahi aa raha to wo hang ho sakta hai; bolo to band karke dobara khol dun?"
+        out["message"] = name + " is running (process found). If it is not visible on screen it may be hung; shall I close and reopen it?"
     elif out.get("installed_path"):
-        out["message"] = name + " install hai lekin chal nahi raha. Bolo to main khol kar check kar dun?"
+        out["message"] = name + " is installed but not running. Shall I open it and check?"
     else:
-        out["message"] = name + " is laptop par mila nahi. Naam check karo, ya bolo to install kar dun (pehle confirm karungi)."
+        out["message"] = name + " was not found on this laptop. Check the name, or shall I install it (I will confirm first)?"
     if out["errors"]:
-        out["message"] += " Pichle 2 din mein is ke error bhi mile hain: " + "; ".join(out["errors"])
+        out["message"] += " Errors for it were also found in the last 2 days: " + "; ".join(out["errors"])
     return out
 
 
@@ -169,8 +169,8 @@ def network_check():
             txt, _ = _run(cmd, timeout=5)
             m = re.search(r"time[=<]([0-9.]+)\s*ms", txt or "")
             out[key] = float(m.group(1)) if m else -1
-    out["message"] = ("Network theek lag raha hai." if out.get("internet_ms", -1) >= 0
-                      else "Internet tak ping nahi gaya; Wi-Fi/router check karo.")
+    out["message"] = ("The network looks fine." if out.get("internet_ms", -1) >= 0
+                      else "Ping to the internet failed; check Wi-Fi/router.")
     return out
 
 
@@ -178,11 +178,11 @@ def _safe_path(path):
     p = os.path.abspath(os.path.expanduser(str(path or "").strip().strip('"')))
     low = p.lower().replace("/", "\\") if IS_WIN else p.lower()
     if len(p) <= 3 or p == os.path.expanduser("~"):
-        return None, "Ye jagah delete nahi karungi, ye system/home hai."
+        return None, "I will not delete this location; it is system/home."
     for d in _SYSTEM_DIRS:
         dd = d if IS_WIN else d
         if low == dd or low.startswith(dd + ("\\" if IS_WIN else "/")):
-            return None, "System folder delete nahi hota, safety ke liye roka hai."
+            return None, "System folders cannot be deleted; blocked for safety."
     return p, ""
 
 
@@ -190,27 +190,27 @@ def do_action(action, target, confirm=False):
     action = str(action or "").strip().lower()
     target = str(target or "").strip()
     if action not in ("install", "uninstall", "download", "delete", "open", "kill"):
-        return {"ok": False, "message": "Ye kaam meri allowed list mein nahi hai."}
+        return {"ok": False, "message": "This task is not in my allowed list."}
     if action in ("install", "uninstall", "delete", "kill") and confirm is not True:
         return {"ok": False, "need_confirm": True,
-                "message": "Pehle chat mein haan bolo, phir karungi."}
+                "message": "Please say yes in chat first, then I will do it."}
     if action in ("install", "uninstall"):
         if not _NAME_RE.match(target):
-            return {"ok": False, "message": "Software ka saaf naam batao."}
+            return {"ok": False, "message": "Tell me the clear software name."}
         if not IS_WIN or not shutil.which("winget"):
-            return {"ok": False, "message": "Is laptop par winget nahi mila, is liye auto install/uninstall nahi ho sakta. Windows App Installer update karke dobara try karo."}
+            return {"ok": False, "message": "winget was not found on this laptop, so auto install/uninstall is not possible. Update Windows App Installer and try again."}
         verb = "install" if action == "install" else "uninstall"
         txt, code = _run(["winget", verb, "--name", target, "--accept-source-agreements",
                           "--accept-package-agreements", "--disable-interactivity"], timeout=600)
         tail = "\n".join((txt or "").splitlines()[-4:])
         return {"ok": code == 0,
-                "message": (target + (" install ho gaya." if action == "install" else " uninstall ho gaya.")
-                            if code == 0 else "Kaam pura nahi hua. " + tail +
-                            "\nAgar Windows ne admin (UAC) permission mangi ho to Yes dabana hoga.")}
+                "message": (target + (" installed." if action == "install" else " uninstalled.")
+                            if code == 0 else "The task did not complete. " + tail +
+                            "\nIf Windows asked for admin (UAC) permission, you will need to press Yes.")}
     if action == "download":
         u = urllib.parse.urlparse(target)
         if u.scheme not in ("http", "https") or not u.netloc:
-            return {"ok": False, "message": "Download ke liye pura http/https link do."}
+            return {"ok": False, "message": "Give a full http/https link for the download."}
         name = os.path.basename(u.path) or "download.bin"
         dest_dir = os.path.join(os.path.expanduser("~"), "Downloads")
         os.makedirs(dest_dir, exist_ok=True)
@@ -225,30 +225,30 @@ def do_action(action, target, confirm=False):
                     f.write(chunk); total += len(chunk)
             os.replace(dest + ".part", dest)
             return {"ok": True, "path": dest, "bytes": total,
-                    "message": "Download ho gaya: " + dest + " (" + str(round(total / 1024)) + " KB)"}
+                    "message": "Downloaded: " + dest + " (" + str(round(total / 1024)) + " KB)"}
         except Exception as e:
-            return {"ok": False, "message": "Download nahi hua: " + str(e)}
+            return {"ok": False, "message": "Download failed: " + str(e)}
     if action == "delete":
         p, err = _safe_path(target)
         if err:
             return {"ok": False, "message": err}
         if not os.path.exists(p):
-            return {"ok": False, "message": "Ye file/folder mila nahi: " + p}
+            return {"ok": False, "message": "This file/folder was not found: " + p}
         if IS_WIN:
             esc = p.replace("'", "''")
             txt, code = _ps("$s=New-Object -ComObject Shell.Application;"
                             "$f=$s.Namespace(0).ParseName('%s');"
                             "if($f){$f.InvokeVerb('delete');Write-Output 'OK'}else{Write-Output 'FAIL'}" % esc)
             if "OK" in txt:
-                return {"ok": True, "message": "Recycle Bin mein bhej diya: " + p + " (wahan se wapas bhi aa sakta hai)"}
-            return {"ok": False, "message": "Delete nahi hua: " + p}
+                return {"ok": True, "message": "Sent to Recycle Bin: " + p + " (it can be restored from there)"}
+            return {"ok": False, "message": "Delete failed: " + p}
         trash = os.path.join(os.path.expanduser("~"), ".local", "share", "Trash", "files")
         os.makedirs(trash, exist_ok=True)
         dest = os.path.join(trash, os.path.basename(p))
         if os.path.exists(dest):
             dest += "." + str(os.getpid())
         shutil.move(p, dest)
-        return {"ok": True, "message": "Trash mein bhej diya: " + p}
+        return {"ok": True, "message": "Sent to Trash: " + p}
     if action == "open":
         if os.path.exists(os.path.expanduser(target)):
             p = os.path.abspath(os.path.expanduser(target))
@@ -256,27 +256,27 @@ def do_action(action, target, confirm=False):
                 os.startfile(p)  # noqa
             else:
                 _run(["xdg-open", p], timeout=5)
-            return {"ok": True, "message": "Khol diya: " + p}
+            return {"ok": True, "message": "Opened: " + p}
         if not _NAME_RE.match(target):
-            return {"ok": False, "message": "App ya file ka saaf naam/path batao."}
+            return {"ok": False, "message": "Tell me the clear app or file name/path."}
         proc = target.replace(" ", "").lower()
         if IS_WIN:
             txt, code = _ps("Start-Process '%s'" % proc.replace("'", ""))
-            return {"ok": code == 0, "message": target + " khol diya." if code == 0 else target + " nahi khula, naam check karo."}
+            return {"ok": code == 0, "message": target + " opened." if code == 0 else target + " did not open; check the name."}
         exe = shutil.which(proc)
         if not exe:
-            return {"ok": False, "message": target + " is laptop par mila nahi."}
+            return {"ok": False, "message": target + " was not found on this laptop."}
         subprocess.Popen([exe], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True, "message": target + " khol diya."}
+        return {"ok": True, "message": target + " opened."}
     if action == "kill":
         if not _NAME_RE.match(target):
-            return {"ok": False, "message": "Program ka saaf naam batao."}
+            return {"ok": False, "message": "Tell me the clear program name."}
         proc = target.replace(" ", "").lower()
         if proc in ("explorer", "winlogon", "csrss", "lsass", "system", "ainview", "netvora"):
-            return {"ok": False, "message": "Ye system/AinView program hai, band nahi karungi."}
+            return {"ok": False, "message": "This is a system/AinView program; I will not close it."}
         if IS_WIN:
             txt, code = _run(["taskkill", "/IM", proc + ".exe", "/F"])
-            return {"ok": code == 0, "message": target + " band kar diya." if code == 0 else target + " band nahi hua ya chal hi nahi raha tha."}
+            return {"ok": code == 0, "message": target + " closed." if code == 0 else target + " did not close, or it was not running."}
         txt, code = _run(["pkill", "-f", proc])
-        return {"ok": code == 0, "message": target + " band kar diya." if code == 0 else target + " band nahi hua ya chal hi nahi raha tha."}
-    return {"ok": False, "message": "Samajh nahi aaya."}
+        return {"ok": code == 0, "message": target + " closed." if code == 0 else target + " did not close, or it was not running."}
+    return {"ok": False, "message": "I did not understand."}

@@ -10,7 +10,7 @@ assert.strictEqual(fcParseAction('koi json nahi'),null);
 assert.strictEqual(fcParseAction('{broken'),null);
 // panel, STOP, confirm, loop cap, phone honesty, no-key honesty
 for(const n of ['id="fcStop"','id="fcStart"','fcConfirm','maxSteps:15',
-  'sirf laptop (Windows) par hai','Gemini API key dalo',
-  'Password kabhi type mat karo','Mouse tum hilao ge to control tumhara'])
+  'only on the laptop (Windows)','Gemini API key in Settings',
+  'If you move the mouse, control is yours'])
   assert(s.includes(n),'missing: '+n);
 console.log('full_control.test.js PASS');

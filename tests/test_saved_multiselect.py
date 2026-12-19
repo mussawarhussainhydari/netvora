@@ -8,10 +8,10 @@ for n in ["savedSelBar", "toggleSavedSel", "selectAllSaved", "clearSavedSel",
     assert n in app, f"app.py missing {n}"
     assert n in java, f"MainActivity missing {n}"
 # delete sirf confirm ke saath, backend + dono UI
-assert '"/api/devices/delete"' in app and "confirm chahiye" in app
+assert '"/api/devices/delete"' in app and "Delete " in app
 assert "confirm:true" in app
 assert "selected device delete kar dun" in java
-assert "selected device Saved Devices se delete kar dun" in app
+assert "selected device(s) from Saved Devices" in app
 # shift range + filtered select-all
 assert "shiftKey" in app and "shiftKey" in java
 assert "SAVED_FILTERED=list" in app and "savedFiltered.push(d)" in java

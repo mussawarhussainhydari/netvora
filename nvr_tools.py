@@ -220,7 +220,7 @@ def test_camera_login(brand, ip, port, user, password):
 
 
 # ---------------------------------------------------------------------------
-# Collect Data from NVR (v1.5.12.31): device info, channels, HDD health and
+# Collect Data from NVR (v1.5.12.32): device info, channels, HDD health and
 # recording backup-days estimate for PPM/CRM reports. Official APIs only.
 # The admin password is used for these requests only: never saved, never
 # logged, never included in the returned snapshot. Camera passwords that an
@@ -445,7 +445,7 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
             channels_xml = ''
         code_s, status_xml = http_get(base + '/ISAPI/ContentMgmt/InputProxy/channels/status', user, password)
         if code_s != 200:
-            snap['warnings'].append('Channel status API HTTP %s, online/offline Unknown rahega.' % code_s)
+            snap['warnings'].append('Channel status API HTTP %s, online/offline will stay Unknown.' % code_s)
             status_xml = ''
         snap['channels'] = parse_hik_channels(channels_xml, status_xml)
         code_h, hdd_xml = http_get(base + '/ISAPI/ContentMgmt/Storage/hdd', user, password)
@@ -471,8 +471,8 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
         days = backup_days_from(earliest, end) if earliest else None
         if days is not None:
             snap['backupDays'] = days
-            snap['backupNote'] = ('Estimate: sab se purani recording %s mili, '
-                                  'lagbhag %s din backup.' % (earliest, days))
+            snap['backupNote'] = ('Estimate: oldest recording found %s, '
+                                  'about %s days of backup.' % (earliest, days))
         else:
             snap['backupNote'] = ('Backup days not available from API (recording search '
                                   'HTTP %s / no old recording found).' % code_r)

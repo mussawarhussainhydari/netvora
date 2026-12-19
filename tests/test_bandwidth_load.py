@@ -15,8 +15,8 @@ for rel in ["bandwidth.js", "net_tools.py",
             "android/app/src/main/java/com/netvora/app/BandwidthFeatures.java"]:
     text = open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
     assert "NetvoraBandwidth" in text, rel
-    assert "ESTIMATE (andaza)" in text, rel
-    assert "Online specs search karun" in text, rel
+    assert "ESTIMATE" in text, rel
+    assert "online specs?" in text, rel
     assert "bwSwitchModel" in text, rel
 
 node = subprocess.run(["node", "-e", """
@@ -27,7 +27,7 @@ assert.equal(a.estimateMbps({type:'Camera',model:'DS-2CD2043 4MP'}),5);
 assert.equal(a.estimateMbps({type:'Camera'}),3);
 assert.equal(a.estimateMbps({type:'NVR'}),0);
 // measured beats estimate, manual beats estimate
-assert.deepEqual(a.deviceMbps({type:'Camera',measuredMbps:6.5}),{mbps:6.5,source:'measured',basis:'device se asal encoder bitrate'});
+assert.deepEqual(a.deviceMbps({type:'Camera',measuredMbps:6.5}),{mbps:6.5,source:'measured',basis:'actual encoder bitrate from the device'});
 assert.equal(a.deviceMbps({type:'Camera',manualMbps:2}).source,'manual');
 assert.equal(a.deviceMbps({type:'Camera'}).source,'estimate');
 // totals: 1 measured 6 + 2 estimate 3+5 = 14
@@ -78,9 +78,9 @@ assert parsed["1.3.6.1.2.1.2.2.1.10.1"] == 123456, parsed
 
 # version pins
 v = json.load(open(os.path.join(ROOT, "version.json")))
-assert v["version"] == "1.5.12.30" and v["version_code"] == 292, v
+assert v["version"] == "1.5.12.32" and v["version_code"] == 294, v
 import app
-assert app.VERSION == "1.5.12.31" and app.VERSION_CODE == 293
+assert app.VERSION == "1.5.12.32" and app.VERSION_CODE == 294
 html = app.HTML.replace("/*netvora-extra-marker*/", app.EXTRA_JS)
 assert "NetvoraBandwidth" in html and "Bandwidth / Load" in html
 print("bandwidth_load tests ok")

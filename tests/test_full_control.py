@@ -4,9 +4,9 @@ sys.path.insert(0, str(R))
 import full_control as fc
 
 # version
-assert 'VERSION = "1.5.12.31"' in (R/"app.py").read_text()
-assert "VERSION_CODE = 293" in (R/"app.py").read_text()
-assert "versionCode 293" in (R/"android/app/build.gradle").read_text()
+assert 'VERSION = "1.5.12.32"' in (R/"app.py").read_text()
+assert "VERSION_CODE = 294" in (R/"app.py").read_text()
+assert "versionCode 294" in (R/"android/app/build.gradle").read_text()
 
 # whitelist + clamp
 a, err = fc.validate_action({"action": "click", "x": 5000, "y": -5, "target": "OK"}, 1920, 1080)
@@ -57,8 +57,8 @@ for f in ("assistant.js", "net_tools.py",
           "android/app/src/main/java/com/netvora/app/AssistantFeatures.java"):
     s = (R/f).read_text()
     for needle in ("fcPanelHtml", "fcStop", "STOP", "fcConfirm",
-                   "Full Control is phase mein sirf laptop",
+                   "Full Control is only on the laptop",
                    "password kabhi nahi bheje"):
         assert needle in s, (f, needle)
-    assert "1.5.12.31" in s, f
+    assert "1.5.12.32" in s, f
 print("test_full_control PASS")

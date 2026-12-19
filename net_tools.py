@@ -473,7 +473,7 @@ var body=state.freeOpen?('<div style="margin-top:8px;line-height:1.7;max-height:
 freeEl.innerHTML=head+body;
 var tg=$('nvFreeToggle');if(tg)tg.onclick=function(){state.freeOpen=!state.freeOpen;renderFree();};
 }
-function openDeviceIp(ip){if(!ip)return;var url='http://'+ip;try{if(window.Android&&typeof Android.openUrl==='function'){Android.openUrl(url);return;}}catch(e){}fetch('/api/open-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok)msg(ip+' browser mein khul raha hai: '+url);else window.open(url,'_blank');}).catch(function(){window.open(url,'_blank');});}
+function openDeviceIp(ip){if(!ip)return;var url='http://'+ip;try{if(window.Android&&typeof Android.openUrl==='function'){Android.openUrl(url);return;}}catch(e){}fetch('/api/open-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok)msg(ip+' opening in the browser: '+url);else window.open(url,'_blank');}).catch(function(){window.open(url,'_blank');});}
 window.openDeviceIp=openDeviceIp;
 function renderTable(){
 var host=$('nvScanTable');if(!host)return;
@@ -484,7 +484,7 @@ rows.sort(function(a,b){if(state.sortKey==='ip')return (ipNum(a.ip)-ipNum(b.ip))
 var saved=savedSet();
 var narrow=(window.innerWidth||1024)<760;
 function saveBtn(d,idx){return '<button type="button" data-save="'+idx+'" '+(saved[d.ip]?'disabled':'')+' style="padding:8px 16px;border-radius:7px;border:0;cursor:pointer;background:'+(saved[d.ip]?'#14532d':'#2563eb')+';color:#fff;font-weight:700">'+(saved[d.ip]?'Saved':'Save')+'</button>';}
-function ipLink(d){return '<a href="http://'+esc(d.ip)+'" data-open-ip="'+esc(d.ip)+'" title="Browser mein kholein: http://'+esc(d.ip)+'" style="color:#0b5ed7;font-weight:700;text-decoration:underline;word-break:break-all">'+esc(d.ip)+'</a>';}
+function ipLink(d){return '<a href="http://'+esc(d.ip)+'" data-open-ip="'+esc(d.ip)+'" title="Open in browser: http://'+esc(d.ip)+'" style="color:#0b5ed7;font-weight:700;text-decoration:underline;word-break:break-all">'+esc(d.ip)+'</a>';}
 var head='<div style="margin:10px 0"><b>Online devices ('+rows.length+' / '+state.devices.length+')</b>'+(state.free.length?' &nbsp; '+state.free.length+' IPs free':'')+'</div>';
 if(narrow){
  var cards=rows.map(function(d){
@@ -493,8 +493,8 @@ if(narrow){
   return '<div class="nvScanCard" style="background:#ffffff;color:#111827;border:1px solid #22385c;border-radius:12px;padding:12px;margin:0 0 10px;box-sizing:border-box;width:100%">'
    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:17px">'+ipLink(d)+'</div>'+saveBtn(d,idx)+'</div>'
    +row('Brand',esc(d.brand))
-   +row('Model',d.model?esc(d.model):'<span style="color:#b45309">Model nahi mila (SADP/ONVIF try karein)</span>')
-   +row('Serial',d.serial?esc(d.serial):'<span style="color:#b45309">Serial nahi mila</span>')
+   +row('Model',d.model?esc(d.model):'<span style="color:#b45309">Model not found (try SADP/ONVIF)</span>')
+   +row('Serial',d.serial?esc(d.serial):'<span style="color:#b45309">Serial not found</span>')
    +row('MAC',esc(d.mac||'—'))
    +row('Type',esc(d.type||'—'))
    +(d.hostname?row('Hostname',esc(d.hostname)):'')
@@ -505,7 +505,7 @@ if(narrow){
  host.innerHTML=head+(cards||'<div style="padding:14px">No devices'+(state.query?' match this search in '+esc(state.brand):' yet - press Scan')+'</div>');
 }else{
  var thead=['ip:IP','brand:Brand','model:Model','serial:Serial Number','mac:MAC Address','type:Type','hostname:Hostname','ports:Ports','status:Status'].map(function(h){var p=h.split(':');return '<th data-sort="'+p[0]+'" style="text-align:left;padding:9px 8px;cursor:pointer;white-space:nowrap;color:#ffffff;font-weight:700;font-size:13px;letter-spacing:.02em">'+p[1]+(state.sortKey===p[0]?(state.sortDir>0?' ^':' v'):'')+'</th>';}).join('')+'<th style="padding:9px 8px;color:#ffffff;font-weight:700">Save</th>';
- var body=rows.map(function(d,rowIdx){var idx=state.devices.indexOf(d);return '<tr style="border-top:1px solid #d7e3ef;background:'+(rowIdx%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px;white-space:nowrap">'+ipLink(d)+'</td><td style="padding:7px 8px">'+esc(d.brand)+'</td><td style="padding:7px 8px">'+(d.model?esc(d.model):'<span style="color:#b45309">— Model nahi mila (SADP/ONVIF try karein)</span>')+'</td><td style="padding:7px 8px">'+(d.serial?esc(d.serial):'<span style="color:#b45309">— Serial nahi mila</span>')+'</td><td style="padding:7px 8px;white-space:nowrap">'+esc(d.mac)+'</td><td style="padding:7px 8px">'+esc(d.type)+'</td><td style="padding:7px 8px">'+esc(d.hostname)+'</td><td style="padding:7px 8px">'+esc(d.ports.join(', '))+'</td><td style="padding:7px 8px;color:#4ade80">'+esc(d.status)+'</td><td style="padding:7px 8px">'+saveBtn(d,idx)+'</td></tr>';}).join('');
+ var body=rows.map(function(d,rowIdx){var idx=state.devices.indexOf(d);return '<tr style="border-top:1px solid #d7e3ef;background:'+(rowIdx%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px;white-space:nowrap">'+ipLink(d)+'</td><td style="padding:7px 8px">'+esc(d.brand)+'</td><td style="padding:7px 8px">'+(d.model?esc(d.model):'<span style="color:#b45309">— Model not found (try SADP/ONVIF)</span>')+'</td><td style="padding:7px 8px">'+(d.serial?esc(d.serial):'<span style="color:#b45309">— Serial not found</span>')+'</td><td style="padding:7px 8px;white-space:nowrap">'+esc(d.mac)+'</td><td style="padding:7px 8px">'+esc(d.type)+'</td><td style="padding:7px 8px">'+esc(d.hostname)+'</td><td style="padding:7px 8px">'+esc(d.ports.join(', '))+'</td><td style="padding:7px 8px;color:#4ade80">'+esc(d.status)+'</td><td style="padding:7px 8px">'+saveBtn(d,idx)+'</td></tr>';}).join('');
  host.innerHTML=head+'<div style="overflow:auto;max-height:65vh;border:1px solid #22385c;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#12233f">'+thead+'</tr></thead><tbody>'+(body||'<tr><td colspan="10" style="padding:14px">No devices'+(state.query?' match this search in '+esc(state.brand):' yet - press Scan')+'</td></tr>')+'</tbody></table></div>';
 }
 host.querySelectorAll('[data-save]').forEach(function(btn){btn.onclick=function(){saveRow(parseInt(btn.getAttribute('data-save'),10),btn);};});
@@ -517,7 +517,7 @@ if(tabs)tabs.querySelectorAll('[data-brand]').forEach(function(btn){btn.onclick=
 }
 function updateHomeCounts(){var t=$('nvHomeTotal'),sv=$('nvHomeSaved');if(t)t.textContent=state.devices.length;if(sv)sv.textContent=readSavedDevices().length;}
 function exportCsv(){var rows=[['IP','Brand','Model','Serial Number','MAC Address','Type','Hostname','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.brand,d.model,d.serial,d.mac,d.type,d.hostname,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
-function manualAdd(){var ip=prompt('Device IP likhein (maslan 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){msg('Valid IP likhein.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' list mein add ho gaya. Save button se Saved Devices mein save karein.');}
+function manualAdd(){var ip=prompt('Enter the device IP (for example 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){msg('Enter a valid IP.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' added to the list. Use the Save button to save it in Saved Devices.');}
 function saveRow(idx,btn){
 var d=state.devices[idx];if(!d)return;syncGlobals();
 var done=function(){writeSavedDevice(d);renderTable();};
@@ -642,16 +642,16 @@ if($('nvScanner'))return;
 var anchor=$('sip')||$('scanStart')||$('scanOut')||$('scanResults');if(!anchor)return;
 var section=anchor.closest('section')||anchor.closest('[id^="page-"]')||anchor.parentElement;
 var panel=document.createElement('div');panel.id='nvScanner';panel.className='card';
-panel.innerHTML='<h3>Device Management - IP Scanner</h3><div id="nvNetInfo" style="margin:8px 0;color:#93c5fd">Detecting your network...</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button type="button" id="nvModeCurrent" style="padding:8px 14px;border-radius:8px;border:1px solid #35507a;background:#2563eb;color:#fff;cursor:pointer">Current Subnet</button><button type="button" id="nvModeRange" style="padding:8px 14px;border-radius:8px;border:1px solid #35507a;background:#12233f;color:#dbeafe;cursor:pointer">Specified Range</button></div><div id="nvModeNote" style="margin:4px 0 8px;padding:8px 12px;border-radius:8px;background:#e8f4ec;color:#14532d;font-size:14px">Current Subnet: aapke network ki range khud detect ho gayi hai (Start/End band hain).</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Interface<br><select id="nvIface" style="display:none;padding:9px;border-radius:8px"></select></label><label>Start IP<br><input id="nvStart" style="padding:9px;border-radius:8px"></label><label>End IP<br><input id="nvEnd" style="padding:9px;border-radius:8px"></label><button type="button" id="nvScanBtn" style="padding:10px 22px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700">Scan</button><button type="button" id="nvDiscoverBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#0e7490;color:#fff;cursor:pointer">Discover SADP / ONVIF</button><button type="button" id="nvManualBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#475569;color:#fff;cursor:pointer">Manually Add</button><button type="button" id="nvExportBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#15803d;color:#fff;cursor:pointer">Export CSV</button></div><div id="nvScanMsg" style="margin:10px 0"></div><div id="nvBrandTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div><input id="nvSearch" placeholder="Search by IP / MAC / serial / model / hostname" style="width:100%;padding:10px;border-radius:8px;margin-bottom:6px"><div id="nvScanTable"></div><div id="nvFreeIps" style="margin-top:14px"></div><div id="nvDiscoveryOut" style="margin-top:10px"></div>';
+panel.innerHTML='<h3>Device Management - IP Scanner</h3><div id="nvNetInfo" style="margin:8px 0;color:#93c5fd">Detecting your network...</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button type="button" id="nvModeCurrent" style="padding:8px 14px;border-radius:8px;border:1px solid #35507a;background:#2563eb;color:#fff;cursor:pointer">Current Subnet</button><button type="button" id="nvModeRange" style="padding:8px 14px;border-radius:8px;border:1px solid #35507a;background:#12233f;color:#dbeafe;cursor:pointer">Specified Range</button></div><div id="nvModeNote" style="margin:4px 0 8px;padding:8px 12px;border-radius:8px;background:#e8f4ec;color:#14532d;font-size:14px">Current Subnet: your network range was detected automatically (Start/End are locked).</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Interface<br><select id="nvIface" style="display:none;padding:9px;border-radius:8px"></select></label><label>Start IP<br><input id="nvStart" style="padding:9px;border-radius:8px"></label><label>End IP<br><input id="nvEnd" style="padding:9px;border-radius:8px"></label><button type="button" id="nvScanBtn" style="padding:10px 22px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700">Scan</button><button type="button" id="nvDiscoverBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#0e7490;color:#fff;cursor:pointer">Discover SADP / ONVIF</button><button type="button" id="nvManualBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#475569;color:#fff;cursor:pointer">Manually Add</button><button type="button" id="nvExportBtn" style="padding:10px 16px;border-radius:8px;border:0;background:#15803d;color:#fff;cursor:pointer">Export CSV</button></div><div id="nvScanMsg" style="margin:10px 0"></div><div id="nvBrandTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div><input id="nvSearch" placeholder="Search by IP / MAC / serial / model / hostname" style="width:100%;padding:10px;border-radius:8px;margin-bottom:6px"><div id="nvScanTable"></div><div id="nvFreeIps" style="margin-top:14px"></div><div id="nvDiscoveryOut" style="margin-top:10px"></div>';
 if(section&&section.firstChild)section.insertBefore(panel,section.firstChild);else anchor.parentElement.insertBefore(panel,anchor);
 $('nvScanBtn').onclick=runScan;
 state.mode='current';
-function setMode(m){state.mode=m;var c=$('nvModeCurrent'),r=$('nvModeRange');if(c){c.style.background=m==='current'?'#2563eb':'#12233f';c.style.color=m==='current'?'#fff':'#dbeafe';c.style.fontWeight=m==='current'?'700':'400';c.setAttribute('aria-pressed',m==='current'?'true':'false');}if(r){r.style.background=m==='range'?'#2563eb':'#12233f';r.style.color=m==='range'?'#fff':'#dbeafe';r.style.fontWeight=m==='range'?'700':'400';r.setAttribute('aria-pressed',m==='range'?'true':'false');}var dis=(m==='current');['nvStart','nvEnd'].forEach(function(id){var el=$(id);if(el){el.disabled=dis;el.readOnly=dis;el.style.background=dis?'#e5e7eb':'#ffffff';el.style.color=dis?'#475569':'#111827';el.style.opacity=dis?'0.75':'1';}});var note=$('nvModeNote');if(note){note.textContent=dis?'Current Subnet: aapke network ki range khud detect ho gayi hai (Start/End band hain).':'Specified Range: Start IP aur End IP khud likhein, phir Scan dabayein.';note.style.background=dis?'#e8f4ec':'#fff7e6';note.style.color=dis?'#14532d':'#7c4a03';}if(m==='current')detectNetwork();}
+function setMode(m){state.mode=m;var c=$('nvModeCurrent'),r=$('nvModeRange');if(c){c.style.background=m==='current'?'#2563eb':'#12233f';c.style.color=m==='current'?'#fff':'#dbeafe';c.style.fontWeight=m==='current'?'700':'400';c.setAttribute('aria-pressed',m==='current'?'true':'false');}if(r){r.style.background=m==='range'?'#2563eb':'#12233f';r.style.color=m==='range'?'#fff':'#dbeafe';r.style.fontWeight=m==='range'?'700':'400';r.setAttribute('aria-pressed',m==='range'?'true':'false');}var dis=(m==='current');['nvStart','nvEnd'].forEach(function(id){var el=$(id);if(el){el.disabled=dis;el.readOnly=dis;el.style.background=dis?'#e5e7eb':'#ffffff';el.style.color=dis?'#475569':'#111827';el.style.opacity=dis?'0.75':'1';}});var note=$('nvModeNote');if(note){note.textContent=dis?'Current Subnet: your network range was detected automatically (Start/End are locked).':'Specified Range: enter the Start IP and End IP yourself, then press Scan.';note.style.background=dis?'#e8f4ec':'#fff7e6';note.style.color=dis?'#14532d':'#7c4a03';}if(m==='current')detectNetwork();}
 if($('nvModeCurrent'))$('nvModeCurrent').onclick=function(){setMode('current');};
 if($('nvModeRange'))$('nvModeRange').onclick=function(){setMode('range');};
 if($('nvExportBtn'))$('nvExportBtn').onclick=exportCsv;
 if($('nvManualBtn'))$('nvManualBtn').onclick=manualAdd;
-if($('nvDiscoverBtn'))$('nvDiscoverBtn').onclick=function(){msg('SADP / ONVIF discovery probes bhej raha hai...');fetch('/api/discover').then(function(r){return r.json();}).then(function(j){setDevices(scanPayloadDevices(j),null);msg((j&&j.message)||'Discovery complete: '+state.devices.length+' device(s) table mein hain.');}).catch(function(e){msg('Discovery failed: '+e.message);});};
+if($('nvDiscoverBtn'))$('nvDiscoverBtn').onclick=function(){msg('Sending SADP / ONVIF discovery probes...');fetch('/api/discover').then(function(r){return r.json();}).then(function(j){setDevices(scanPayloadDevices(j),null);msg((j&&j.message)||'Discovery complete: '+state.devices.length+' device(s) in the table.');}).catch(function(e){msg('Discovery failed: '+e.message);});};
 $('nvSearch').addEventListener('input',function(){state.query=this.value;var old=$('search');if(old)old.value=this.value;renderTable();});
 hideOld();buildHomeTiles();setMode('current');
 var existing=[];
@@ -707,14 +707,14 @@ function estimateMbps(d){
 }
 function estimateBasis(d){
   var t=(s(d&&d.type)+' '+s(d&&d.model)+' '+s(d&&d.name)+' '+s(d&&d.hostname)).toLowerCase();
-  if(/nvr|dvr|xvr|recorder/.test(t))return 'NVR/DVR - camera nahi';
+  if(/nvr|dvr|xvr|recorder/.test(t))return 'NVR/DVR - not a camera';
   var mb=estimateMbps(d);
   var cls=mb>=12?'4K/8MP class':(mb>=6?'5MP class':(mb>=5?'4MP class':(mb>=4?'3MP class':(mb>=3?'2MP/1080p class':'1MP/720p class'))));
-  return 'andaza: '+cls+' = '+mb+' Mbps (asal ke liye Measured dabayein)';
+  return 'estimate: '+cls+' = '+mb+' Mbps (press Measured for the actual value)';
 }
 function deviceMbps(d){
-  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured',basis:'device se asal encoder bitrate'};
-  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual',basis:'aapka likha hua Mbps'};
+  if(d&&num(d.measuredMbps)>0)return{mbps:num(d.measuredMbps),source:'measured',basis:'actual encoder bitrate from the device'};
+  if(d&&num(d.manualMbps)>0)return{mbps:num(d.manualMbps),source:'manual',basis:'Mbps entered by you'};
   return{mbps:estimateMbps(d),source:'estimate',basis:estimateBasis(d)};
 }
 function totalMbps(list){
@@ -725,12 +725,12 @@ function totalMbps(list){
 }
 function capacityVerdict(loadMbps,capacityMbps){
   var cap=num(capacityMbps),load=num(loadMbps);
-  if(cap<=0)return{percent:0,level:'unknown',text:'Capacity maloom nahi'};
+  if(cap<=0)return{percent:0,level:'unknown',text:'Capacity unknown'};
   var pctRaw=load/cap*100;
   var pct=pctRaw<10?Math.round(pctRaw*10)/10:Math.round(pctRaw);
-  if(pctRaw>=90)return{percent:pct,level:'overload',text:'OVERLOAD - camera ruk ruk kar chal sakte hain, load kam karein ya uplink tez karein'};
-  if(pctRaw>=70)return{percent:pct,level:'warning',text:'Warning - uplink 70% se zyada bhara hai, headroom kam hai'};
-  return{percent:pct,level:'ok',text:'OK - uplink par jagah hai'};
+  if(pctRaw>=90)return{percent:pct,level:'overload',text:'OVERLOAD - cameras may stutter; reduce the load or use a faster uplink'};
+  if(pctRaw>=70)return{percent:pct,level:'warning',text:'Warning - the uplink is over 70% full; headroom is low'};
+  return{percent:pct,level:'ok',text:'OK - the uplink has room'};
 }
 function camerasForUplink(capacityMbps,perCamMbps){
   var cap=num(capacityMbps),per=num(perCamMbps)||4;
@@ -792,7 +792,7 @@ function switchCapacityText(e,perCam){
   var cams=camerasForUplink(e.up,perCam);
   return e.model+': switching capacity '+e.cap+' Gbps, uplink '+(e.up>=1000?(e.up/1000)+' Gbps':e.up+' Mbps')+
     (e.poe?', PoE budget '+e.poe+' W':'')+', ports '+e.ports+
-    '. Uplink 70% tak rakhein to lagbhag '+cams+' camera ('+(num(perCam)||4)+' Mbps each) bardasht kar sakta hai.';
+    '. Keeping the uplink at up to 70%, it can handle about '+cams+' cameras ('+(num(perCam)||4)+' Mbps each).';
 }
 
 var api={estimateMbps:estimateMbps,deviceMbps:deviceMbps,totalMbps:totalMbps,
@@ -829,13 +829,13 @@ function selectedDevices(){return state.devices.filter(function(d){return state.
 function badge(src){
   if(src==='measured')return '<span style="background:#14532d;color:#bbf7d0;padding:2px 8px;border-radius:8px;font-size:11px">MEASURED</span>';
   if(src==='manual')return '<span style="background:#1e3a5f;color:#bfdbfe;padding:2px 8px;border-radius:8px;font-size:11px">MANUAL</span>';
-  return '<span style="background:#713f12;color:#fde68a;padding:2px 8px;border-radius:8px;font-size:11px">ESTIMATE (andaza)</span>';
+  return '<span style="background:#713f12;color:#fde68a;padding:2px 8px;border-radius:8px;font-size:11px">ESTIMATE</span>';
 }
 function renderDevices(){
   var box=el('bwDevices');if(!box)return;
   collectDevices();
   if(!state.devices.length){
-    box.innerHTML='<p>Abhi koi device nahi. Pehle Device Management mein scan karein, ya neeche manual camera add karein.</p>';
+    box.innerHTML='<p>No devices yet. First scan in Device Management, or add a manual camera below.</p>';
   }else{
     box.innerHTML=state.devices.map(function(d){
       var r=deviceMbps(d);
@@ -862,14 +862,14 @@ function renderTotals(){
   var nvrName=el('bwNvr')?s(el('bwNvr').value):'';
   out.innerHTML=
    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0">'+
-   '<div>Selected camera<br><b style="font-size:24px">'+t.count+'</b></div>'+
+   '<div>Selected cameras<br><b style="font-size:24px">'+t.count+'</b></div>'+
    '<div>Total load<br><b style="font-size:24px">'+t.total+' Mbps</b></div>'+
    '<div>NVR incoming'+(nvrName?' ('+esc(nvrName)+')':'')+'<br><b style="font-size:24px">'+t.total+' Mbps</b></div>'+
    '<div>Uplink capacity<br><b style="font-size:24px">'+(cap>=1000?(cap/1000)+' Gbps':cap+' Mbps')+'</b></div></div>'+
    '<div style="background:#e5e7eb;border-radius:8px;height:16px;overflow:hidden"><div style="height:16px;width:'+Math.min(100,v.percent)+'%;background:'+color+'"></div></div>'+
    '<p><b>'+v.percent+'%</b> uplink load - '+esc(v.text)+'</p>'+
-   '<p><small>'+t.measured+' measured, '+t.estimated+' estimate/manual. Estimate asal bitrate nahi hai - '+
-   'asal number ke liye camera login de kar "Measured bitrate lo" dabayein.</small></p>';
+   '<p><small>'+t.measured+' measured, '+t.estimated+' estimate/manual. An estimate is not the actual bitrate - '+
+   'for the actual number, enter the camera login and press "Get measured bitrate".</small></p>';
 }
 function setStatus(msg){var n=el('bwStatus');if(n)n.textContent=msg;}
 
@@ -887,18 +887,18 @@ function nativeCall(kind,fnName,args,path,body){
     if(window.Android&&typeof Android[fnName]==='function'){
       pending[kind]=resolve;
       try{Android[fnName].apply(Android,args);}catch(e){resolve({error:String(e)});}
-      setTimeout(function(){if(pending[kind]){delete pending[kind];resolve({error:'Device se jawab nahi aaya (timeout).'});}},20000);
+      setTimeout(function(){if(pending[kind]){delete pending[kind];resolve({error:'No reply from the device (timeout).'});}},20000);
     }else{
-      postJson(path,body).then(resolve).catch(function(e){resolve({error:'Backend se jawab nahi aaya: '+e.message});});
+      postJson(path,body).then(resolve).catch(function(e){resolve({error:'No reply from the backend: '+e.message});});
     }
   });
 }
 function fetchMeasured(){
   var sel=selectedDevices().filter(function(d){return estimateMbps(d)>0;});
-  if(!sel.length){setStatus('Pehle ek ya zyada camera select karein.');return;}
+  if(!sel.length){setStatus('First select one or more cameras.');return;}
   var user=s(el('bwUser').value)||'admin',pass=el('bwPass').value,brand=s(el('bwBrand').value);
-  if(!pass){setStatus('Camera/NVR ka password likhein (save nahi hoga, sirf device ko jayega).');return;}
-  setStatus('Measured bitrate le raha hun... '+sel.length+' device');
+  if(!pass){setStatus('Enter the camera/NVR password (it will not be saved; it only goes to the device).');return;}
+  setStatus('Getting measured bitrate... '+sel.length+' device');
   var done=0,okCount=0;
   sel.forEach(function(d){
     var devBrand=/dahua|imou/i.test((d.brand||'')+' '+(d.model||''))?'Dahua':(/hikvision/i.test(d.brand||'')?'Hikvision':(/unv|uniview/i.test(d.brand||'')?'UNV':brand));
@@ -908,8 +908,8 @@ function fetchMeasured(){
       if(r&&num(r.mbps)>0){d.measuredMbps=num(r.mbps);okCount++;}
       if(done===sel.length){
         el('bwPass').value='';
-        setStatus(okCount+'/'+sel.length+' device se measured bitrate mila.'+
-          (okCount<sel.length?' Baaki par estimate hi rahega - brand/password/ONVIF check karein.':''));
+        setStatus(okCount+'/'+sel.length+' device(s) returned a measured bitrate.'+
+          (okCount<sel.length?' The rest will stay on estimates - check brand/password/ONVIF.':''));
         renderDevices();
       }
     });
@@ -918,28 +918,28 @@ function fetchMeasured(){
 function checkSwitch(){
   var model=s(el('bwSwitchModel').value);
   var out=el('bwSwitchOut');if(!out)return;
-  if(!model){out.innerHTML='<p>Switch ka model likhein, maslan DS-3E0526P-E ya TL-SG1016PE.</p>';return;}
+  if(!model){out.innerHTML='<p>Enter the switch model, for example DS-3E0526P-E ya TL-SG1016PE.</p>';return;}
   var spec=lookupSwitch(model)||state.onlineCache[normModel(model)]||null;
   if(spec){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (aapki ijazat se)':'AinView built-in database')+
-      '. Final faislay se pehle switch datasheet se confirm kar lein.</small></p>';
+      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinView built-in database')+
+      '. Confirm on the switch datasheet before the final decision.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> ki details AinView ki built-in list mein nahi hain.</p>'+
-    '<p>Online specs search karun? Sirf model ka naam internet par jayega, koi password ya site data nahi.</p>'+
-    '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, online search karo</button> '+
-    '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">Nahi, rehne do</button></div>';
+    '<p><b>'+esc(model)+'</b> details are not in AinView\'s built-in list.</p>'+
+    '<p>Search for online specs? Only the model name will go to the internet, no password or site data.</p>'+
+    '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, search online</button> '+
+    '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">No, leave it</button></div>';
   el('bwOnlineNo').onclick=function(){
-    out.innerHTML='<p>Theek hai, online search nahi kiya. Uplink capacity neeche khud select kar lein (100 Mbps / 1 Gbps / 10 Gbps).</p>';
+    out.innerHTML='<p>OK, no online search was done. Select the uplink capacity yourself below (100 Mbps / 1 Gbps / 10 Gbps).</p>';
     renderTotals();
   };
   el('bwOnlineOk').onclick=function(){
-    out.innerHTML='<p>Online specs search kar raha hun: '+esc(model)+' ...</p>';
+    out.innerHTML='<p>Searching online specs: '+esc(model)+' ...</p>';
     nativeCall('specs','fetchSwitchSpecs',[model],'/api/switch/specs',{model:model,confirm:true})
     .then(function(r){
       if(r&&r.found){
@@ -950,10 +950,10 @@ function checkSwitch(){
         out.innerHTML='<p><b>'+esc(switchCapacityText(spec2,4))+'</b></p>'+
           '<p>'+esc(r.summary||'')+'</p>'+
           (r.source?'<p><small>Source: '+esc(r.source)+'</small></p>':'')+
-          '<p><small>Online mila hua andaza hai, datasheet se confirm kar lein.</small></p>';
+          '<p><small>This is an estimate found online; confirm it on the datasheet.</small></p>';
       }else{
-        out.innerHTML='<p>Online bhi is model ki saaf details nahi mil sakin'+(r&&r.error?' ('+esc(r.error)+')':'')+
-          '. Uplink capacity khud select kar lein, ya model number dobara check karein.</p>';
+        out.innerHTML='<p>Clear details for this model were not found online either'+(r&&r.error?' ('+esc(r.error)+')':'')+
+          '. Select the uplink capacity yourself, or check the model number again.</p>';
       }
       renderTotals();
     });
@@ -962,9 +962,9 @@ function checkSwitch(){
 function checkSnmp(){
   var ip=s(el('bwSnmpIp').value),comm=el('bwSnmpComm').value;
   var out=el('bwSnmpOut');if(!out)return;
-  if(!el('bwSnmpEnable').checked){out.innerHTML='<p>SNMP check ke liye pehle enable wala tick lagayein. Community string save nahi hoti.</p>';return;}
-  if(!ip||!comm){out.innerHTML='<p>Switch IP aur SNMP community likhein.</p>';return;}
-  out.innerHTML='<p>SNMP se uplink load parh raha hun...</p>';
+  if(!el('bwSnmpEnable').checked){out.innerHTML='<p>For the SNMP check, first tick the enable box. The community string is not saved.</p>';return;}
+  if(!ip||!comm){out.innerHTML='<p>Enter the switch IP and SNMP community.</p>';return;}
+  out.innerHTML='<p>Reading the uplink load via SNMP...</p>';
   nativeCall('snmp','fetchSnmp',[ip,comm],'/api/switch/snmp',{ip:ip,community:comm}).then(function(r){
     el('bwSnmpComm').value='';
     if(r&&r.ok){
@@ -973,8 +973,8 @@ function checkSnmp(){
         ' Mbps, port speed '+(num(r.speedMbps)>=1000?(num(r.speedMbps)/1000)+' Gbps':num(r.speedMbps)+' Mbps')+
         ' ('+v.percent+'%) - '+esc(v.text)+'</p>';
     }else{
-      out.innerHTML='<p>SNMP jawab nahi mila'+(r&&r.error?' ('+esc(r.error)+')':'')+
-        '. Switch managed hai? SNMP on hai? Community sahi hai?</p>';
+      out.innerHTML='<p>No SNMP reply'+(r&&r.error?' ('+esc(r.error)+')':'')+
+        '. Is the switch managed? Is SNMP on? Is the community correct?</p>';
     }
   });
 }
@@ -1009,22 +1009,22 @@ function buildPage(){
     sec.id='bandwidthTab';sec.className='tab';sec.style.display='none';
   }
   sec.innerHTML='<h2>Bandwidth / Load</h2>'+
-   '<p>Camera select karein: ek camera ka Mbps, saare selected ka total, NVR incoming aur switch uplink load ek saath dikhega. '+
-   'Jahan asal data na mile wahan <b>ESTIMATE (andaza)</b> saaf likha hoga.</p>'+
+   '<p>Select cameras: one camera\'s Mbps, the total for all selected, NVR incoming and switch uplink load will show together. '+
+   'Where actual data is not available, <b>ESTIMATE</b> will be clearly shown.</p>'+
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'+
-   '<button type="button" id="bwRefresh">Devices refresh</button>'+
-   '<button type="button" id="bwAll">Sab select</button>'+
-   '<button type="button" id="bwNone">Selection saaf</button></div>'+
+   '<button type="button" id="bwRefresh">Refresh devices</button>'+
+   '<button type="button" id="bwAll">Select all</button>'+
+   '<button type="button" id="bwNone">Clear selection</button></div>'+
    '<div id="bwDevices"></div>'+
-   '<h3>Manual camera add</h3><p>IP <input id="bwManIp" placeholder="192.168.1.101"> '+
-   'Mbps (khali = estimate) <input id="bwManMbps" type="number" style="width:90px"> '+
+   '<h3>Add manual camera</h3><p>IP <input id="bwManIp" placeholder="192.168.1.101"> '+
+   'Mbps (blank = estimate) <input id="bwManMbps" type="number" style="width:90px"> '+
    '<button type="button" id="bwManAdd">Add</button></p>'+
-   '<h3>Measured bitrate (asal)</h3>'+
+   '<h3>Measured bitrate (actual)</h3>'+
    '<p>Brand <select id="bwBrand"><option>Hikvision</option><option>Dahua</option><option>ONVIF</option><option>UNV</option></select> '+
    'Username <input id="bwUser" value="admin" style="width:110px"> '+
    'Password <input id="bwPass" type="password"> '+
-   '<button type="button" id="bwMeasured">Measured bitrate lo</button></p>'+
-   '<p><small>Password save nahi hota, sirf selected device ko jata hai, phir field saaf ho jata hai.</small></p>'+
+   '<button type="button" id="bwMeasured">Get measured bitrate</button></p>'+
+   '<p><small>The password is not saved; it only goes to the selected device, then the field is cleared.</small></p>'+
    '<h3>Total / NVR / Uplink</h3>'+
    '<p>NVR name/IP (optional) <input id="bwNvr" placeholder="NVR-1 / 192.168.1.200"> '+
    'Uplink <select id="bwUplink"><option value="100">100 Mbps</option>'+
@@ -1032,20 +1032,20 @@ function buildPage(){
    '<div id="bwTotals"></div><p id="bwStatus"></p>'+
    '<h3>Switch model capacity</h3>'+
    '<p>Model <input id="bwSwitchModel" placeholder="DS-3E0526P-E / TL-SG1016PE / PFS4226-24ET-360" style="width:280px"> '+
-   '<button type="button" id="bwSwitchCheck">Capacity check</button></p>'+
+   '<button type="button" id="bwSwitchCheck">Check capacity</button></p>'+
    '<div id="bwSwitchOut"></div>'+
    '<h3>Switch uplink measured load (SNMP)</h3>'+
-   '<p><label><input type="checkbox" id="bwSnmpEnable"> SNMP check enable (managed switch)</label><br>'+
+   '<p><label><input type="checkbox" id="bwSnmpEnable"> Enable SNMP check (managed switch)</label><br>'+
    'Switch IP <input id="bwSnmpIp" placeholder="192.168.1.1"> '+
    'Community <input id="bwSnmpComm" type="password"> '+
-   '<button type="button" id="bwSnmpBtn">Uplink load parho</button></p>'+
+   '<button type="button" id="bwSnmpBtn">Read uplink load</button></p>'+
    '<div id="bwSnmpOut"></div>';
   (document.querySelector('main')||document.body).appendChild(sec);
   el('bwRefresh').onclick=renderDevices;
   el('bwAll').onclick=function(){state.devices.forEach(function(d){state.selected[d.ip]=true;});renderDevices();};
   el('bwNone').onclick=function(){state.selected={};renderDevices();};
   el('bwManAdd').onclick=function(){
-    var ip=s(el('bwManIp').value);if(!ip){setStatus('Manual camera ki IP likhein.');return;}
+    var ip=s(el('bwManIp').value);if(!ip){setStatus('Enter the manual camera IP.');return;}
     state.manual=state.manual||[];
     state.manual.push({ip:ip,type:'Camera',manualMbps:num(el('bwManMbps').value)});
     state.selected[ip]=true;renderDevices();
@@ -1078,7 +1078,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinView NVR Compare v1.5.12.31 (original code).
+/* AinView NVR Compare v1.5.12.32 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -1086,8 +1086,8 @@ else buildPage();
    serial/MAC identity is available on one side).
    Categories: Matched Online, IP Changed, On Network Not in NVR,
    In NVR Not on Network, Duplicate (same SERIAL in 2+ NVR/channel only); Same IP = same IP but
-   serial different/blank, confirm duplicate nahi. Scan se pehle Live/Offline
-   Excel Status (Live/Offline) se aata hai, scan categories zero rehti hain.
+   serial different/blank, not a confirmed duplicate. Before a scan, Live/Offline
+   comes from the Excel Status and scan categories stay empty.
    Nothing is uploaded; the Excel file is parsed in the browser/app. */
 (function(){
 'use strict';
@@ -1613,7 +1613,7 @@ function ppmReportCsv(snap,diff){
   return ppmReportRows(snap,diff).map(function(r){return r.map(csvCell).join(',');}).join('\n')+'\n';
 }
 function ppmReportExcel(snap,diff){
-  /* SpreadsheetML (.xls) — Excel mein khulta hai, koi library nahi chahiye. */
+  /* SpreadsheetML (.xls) - opens in Excel, no library needed. */
   function cell(v){
     var x=esc(v);
     return '<Cell><Data ss:Type="'+(typeof v==='number'?'Number':'String')+'">'+x+'</Data></Cell>';
@@ -1665,7 +1665,7 @@ function simulatedCollect(){
 }
 /* ---------------- Total Report workbook (.xlsx, real Excel file) ----------------
    Minimal xlsx writer: stored (uncompressed) zip entries + sheet XML with
-   inline strings. Same code laptop + Android, koi library nahi. */
+   inline strings. Same code on laptop + Android, no library. */
 var CRC_TABLE=null;
 function crc32(bytes){
   if(!CRC_TABLE){
@@ -1887,18 +1887,18 @@ window.AinViewNvrCompare=api;
 
 /* ---------------- UI ---------------- */
 var STORE_KEY='ainview_nvr_compare_v1';
-var state={entries:[],manualScan:null,scanDone:false,simulated:false,importedName:'',result:null,scanSource:'latest scan',view:{kind:'total',value:''},panel:'',page:'main'};
+var state={entries:[],manualScan:null,scanDone:false,simulated:false,importedName:'',siteName:'',result:null,scanSource:'latest scan',view:{kind:'total',value:''},panel:'',page:'main'};
 try{
   var saved=JSON.parse(localStorage.getItem(STORE_KEY)||'null');
   if(saved&&Array.isArray(saved.entries)){
     state.entries=saved.entries;state.manualScan=saved.manualScan||null;state.scanDone=!!saved.scanDone;
-    state.simulated=!!saved.simulated;state.importedName=saved.importedName||'';
+    state.simulated=!!saved.simulated;state.importedName=saved.importedName||'';state.siteName=saved.siteName||'';
   }
 }catch(e){}
 function el(id){return document.getElementById(id);}
 function persist(){
   try{localStorage.setItem(STORE_KEY,JSON.stringify({entries:state.entries,
-    manualScan:state.manualScan,scanDone:state.scanDone,simulated:state.simulated,importedName:state.importedName}));}catch(e){}
+    manualScan:state.manualScan,scanDone:state.scanDone,simulated:state.simulated,importedName:state.importedName,siteName:state.siteName}));}catch(e){}
 }
 function latestScanDevices(){
   var lists=[];
@@ -1954,7 +1954,7 @@ function badge(cat){
 }
 function liveOffline(result,scan){
   var scanDone=state.scanDone&&scan.length;
-  /* Live/Offline: scan ho to compare result, warna NVR status. */
+  /* Live/Offline: compare result after a scan, otherwise the NVR status. */
   var byKey={};
   result.rows.forEach(function(r){
     if(r.nvr&&r.channel)byKey[r.nvr+'|'+r.channel]=r.category;
@@ -2017,8 +2017,8 @@ function render(){
     g.total++;if(st==='Live')g.live++;else if(st==='Offline')g.offline++;
   });
   if(banner)banner.style.display=state.simulated?'block':'none';
-  /* panels: sirf chuna hua option khula */
-  ['import','collect','scan','report'].forEach(function(name){
+  /* panels: only the selected option is open */
+  ['import','collect','scan','report','sites','clear','sitedetail'].forEach(function(name){
     var p=el('nvcPanel-'+name);
     if(p)p.style.display=state.page===name?'block':'none';
   });
@@ -2068,7 +2068,7 @@ function render(){
   });
   if(head)head.textContent=viewTitle()+' ('+items.length+')';
   if(!state.entries.length&&!scan.length){
-    box.innerHTML='<p class="nvc-empty">Upar se Import Excel ya Collect from NVR chunein.</p>';
+    box.innerHTML='<p class="nvc-empty">Choose Import Excel or Collect from NVR above.</p>';
     return;
   }
   if(!items.length){box.innerHTML='<p class="nvc-empty">'+(!state.scanDone&&state.view.kind==='category'&&state.view.value!=='Duplicate'&&state.view.value!=='Same IP'?'Scan not done yet. Run Scan Compare first.':'No camera in this section.')+'</p>';return;}
@@ -2107,11 +2107,11 @@ function importEntries(entries,name){
   state.entries=entries;state.importedName=name||'';state.simulated=false;state.manualScan=null;state.scanDone=false;state.panel='';state.page='main';state.view={kind:'total',value:''};
   persist();render();
   var nvrs={};entries.forEach(function(e){nvrs[e.nvr]=1;});
-  setStatus(entries.length+' channels imported ('+Object.keys(nvrs).join(', ')+'). The list is saved only on this devices.');
+  setStatus(entries.length+' channels imported ('+Object.keys(nvrs).join(', ')+'). The list is saved only on this device.');
 }
 function readFile(file){
   if(!file)return;
-  setStatus('File parh rahi hun: '+file.name+' ...');
+  setStatus('Reading file: '+file.name+' ...');
   var done=function(buf){
     if(/\.xlsx$|\.xlsm$/i.test(file.name)){
       parseXlsxBuffer(buf).then(function(entries){importEntries(entries,file.name);})
@@ -2129,16 +2129,223 @@ function readFile(file){
     r.readAsArrayBuffer(file);
   }
 }
+
+/* ---- file download: Android native bridge (verified) / desktop blob ---- */
+var dlSeq=0,dlPending={};
+function bytesToB64(bytes){
+  var bin='',CH=0x8000;
+  for(var i=0;i<bytes.length;i+=CH)
+    bin+=String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+CH,bytes.length)));
+  return btoa(bin);
+}
+function saveDownload(filename,data,mime){
+  /* data: Uint8Array or string. Resolves {ok,name,message,verified}. */
+  var bytes=(typeof data==='string')?new TextEncoder().encode(data):data;
+  if(window.Android&&typeof Android.saveFileBase64==='function'){
+    return new Promise(function(resolve){
+      var id='dl'+(++dlSeq)+'_'+Date.now();
+      dlPending[id]=resolve;
+      window.onFileSaved=function(cbId,ok,name,message){
+        var r=dlPending[cbId];if(!r)return;delete dlPending[cbId];
+        r({ok:!!ok,name:name||filename,message:message||'',verified:!!ok});
+      };
+      setTimeout(function(){
+        if(dlPending[id]){delete dlPending[id];
+          resolve({ok:false,name:filename,verified:false,
+            message:'Save timed out. The file was not confirmed in Downloads.'});}
+      },30000);
+      try{Android.saveFileBase64(id,filename,mime||'application/octet-stream',bytesToB64(bytes));}
+      catch(e){delete dlPending[id];
+        resolve({ok:false,name:filename,verified:false,message:'Save failed: '+(e&&e.message?e.message:e)});}
+    });
+  }
+  try{
+    var blob=new Blob([bytes],{type:mime||'application/octet-stream'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=filename;
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+    return Promise.resolve({ok:true,name:filename,verified:false,
+      message:'Download started: '+filename});
+  }catch(e){
+    return Promise.resolve({ok:false,name:filename,verified:false,
+      message:'Download failed: '+(e&&e.message?e.message:e)});
+  }
+}
+function reportSaved(res,what){
+  if(res.ok&&res.verified)setStatus(what+' saved to Downloads/'+res.name+'.');
+  else if(res.ok)setStatus(res.message);
+  else setStatus(res.message||(what+' could not be saved.'),false);
+}
+/* ---- clear current data + saved sites ---- */
+var SITES_KEY='ainview_nvr_sites_v1';
+function loadSites(){
+  try{var o=JSON.parse(localStorage.getItem(SITES_KEY)||'{}');
+    return o&&typeof o==='object'?o:{};}catch(e){return {};}
+}
+function storeSites(all){try{localStorage.setItem(SITES_KEY,JSON.stringify(all));}catch(e){}}
+function clearData(){
+  state.entries=[];state.manualScan=null;state.scanDone=false;state.simulated=false;
+  state.importedName='';state.siteName='';state.page='main';state.view={kind:'total',value:''};
+  lastSnapshot=null;lastDiff=null;
+  persist();render();renderReportPreview();
+  setStatus('Current data cleared. Saved sites were not deleted. Import or collect the next site.');
+}
+function saveSite(name){
+  name=s(name);
+  if(!name){setStatus('Enter a site name first, then tap Save Site Data.',false);return false;}
+  if(!state.entries.length&&!lastSnapshot){
+    setStatus('No data to save yet. Import Excel or collect from an NVR first.',false);return false;}
+  var all=loadSites();
+  all[name]={name:name,savedAt:new Date().toISOString(),entries:state.entries,
+    manualScan:state.manualScan,scanDone:state.scanDone,simulated:state.simulated,
+    importedName:state.importedName,lastSnapshot:lastSnapshot,lastDiff:lastDiff,
+    snapshots:loadSnapshots()};
+  storeSites(all);state.siteName=name;persist();renderSites();
+  setStatus('Site data saved: '+name+' ('+state.entries.length+' cameras).');
+  return true;
+}
+function openSite(name){
+  var rec=loadSites()[name];
+  if(!rec){setStatus('Saved site not found: '+name,false);return false;}
+  state.entries=rec.entries||[];state.manualScan=rec.manualScan||null;
+  state.scanDone=!!rec.scanDone;state.simulated=!!rec.simulated;
+  state.importedName=rec.importedName||'';state.siteName=name;
+  state.page='main';state.view={kind:'total',value:''};
+  lastSnapshot=rec.lastSnapshot||null;lastDiff=rec.lastDiff||null;
+  if(rec.snapshots){try{localStorage.setItem(SNAP_KEY,JSON.stringify(rec.snapshots));}catch(e){}}
+  persist();render();renderReportPreview();window.scrollTo(0,0);
+  setStatus('Opened saved site: '+name+' ('+state.entries.length+' cameras).');
+  return true;
+}
+function deleteSite(name){
+  var all=loadSites();if(!all[name])return false;
+  delete all[name];storeSites(all);renderSites();
+  setStatus('Saved site deleted: '+name+'.');
+  return true;
+}
+function siteSnapshots(rec){
+  var snaps=[],all=rec.snapshots||{};
+  Object.keys(all).forEach(function(k){
+    var list=all[k];
+    if(Array.isArray(list)&&list.length)snaps.push(list[list.length-1]);
+  });
+  if(rec.lastSnapshot&&!snaps.some(function(x){
+    return snapshotKey(x)===snapshotKey(rec.lastSnapshot);}))snaps.push(rec.lastSnapshot);
+  return snaps;
+}
+function siteSummary(rec){
+  var entries=rec.entries||[],live=0,offline=0,perNvr={};
+  entries.forEach(function(e){
+    var st=/^(live|online)$/i.test(e.status||'')?'Live':
+      (/offline/i.test(e.status||'')?'Offline':'Unknown');
+    if(st==='Live')live++;else if(st==='Offline')offline++;
+    var g=perNvr[e.nvr]=perNvr[e.nvr]||{total:0,live:0,offline:0};
+    g.total++;if(st==='Live')g.live++;else if(st==='Offline')g.offline++;
+  });
+  var result=compare(entries,rec.manualScan||[],{scanDone:!!rec.scanDone});
+  return {total:entries.length,live:live,offline:offline,perNvr:perNvr,
+    duplicate:result.totals.duplicate,sameIp:result.totals.sameIp,
+    nvrCount:Object.keys(perNvr).length,result:result};
+}
+function renderSites(){
+  var box=el('nvcSitesList');if(!box)return;
+  var q=el('nvcSiteSearch')?s(el('nvcSiteSearch').value).toLowerCase():'';
+  var all=loadSites(),names=Object.keys(all).sort()
+    .filter(function(n){return !q||n.toLowerCase().indexOf(q)>=0;});
+  if(!names.length){
+    box.innerHTML='<p class="nvc-empty">'+(q?
+      'No site found for this search.':'No saved sites yet. Save the current data with a site name.')+'</p>';
+    return;
+  }
+  box.innerHTML=names.map(function(name){
+    var r=all[name],sum=siteSummary(r),when=r.savedAt?String(r.savedAt).slice(0,10):'';
+    return '<div class="nvc-item"><div class="nvc-item-top"><b>'+esc(name)+'</b>'+
+      '<span class="nvc-tag nvc-tag-mid">'+sum.total+' cameras</span></div>'+
+      '<div class="nvc-line"><span>Saved</span>'+esc(when)+'</div>'+
+      '<div class="nvc-line"><span>NVRs</span>'+sum.nvrCount+
+      ' &bull; Live '+sum.live+' &bull; Offline '+sum.offline+
+      ' &bull; Duplicate '+sum.duplicate+'</div>'+
+      '<button type="button" class="nvc-btn" data-nvc-portal-site="'+esc(name)+'">Open Site Portal</button>'+
+      '<button type="button" class="nvc-btn nvc-btn2" data-nvc-open-site="'+esc(name)+'">Load in Compare</button>'+
+      '<button type="button" class="nvc-btn nvc-btn2" data-nvc-del-site="'+esc(name)+'">Delete</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-nvc-portal-site]').forEach(function(b){
+    b.onclick=function(){openSiteDetail(b.getAttribute('data-nvc-portal-site'));};});
+  box.querySelectorAll('[data-nvc-open-site]').forEach(function(b){
+    b.onclick=function(){openSite(b.getAttribute('data-nvc-open-site'));};});
+  box.querySelectorAll('[data-nvc-del-site]').forEach(function(b){
+    b.onclick=function(){
+      if(b.getAttribute('data-armed')==='1')deleteSite(b.getAttribute('data-nvc-del-site'));
+      else{b.setAttribute('data-armed','1');b.textContent='Tap again to delete';}
+    };});
+}
+var portalSite='',portalNvr='';
+function openSiteDetail(name,nvr){
+  portalSite=name;portalNvr=nvr||'';
+  state.page='sitedetail';render();renderSiteDetail();window.scrollTo(0,0);
+}
+function renderSiteDetail(){
+  var box=el('nvcSiteDetail');if(!box)return;
+  var rec=loadSites()[portalSite];
+  if(!rec){box.innerHTML='<p class="nvc-empty">Site not found.</p>';return;}
+  var sum=siteSummary(rec),snaps=siteSnapshots(rec);
+  var snapByNvr={};snaps.forEach(function(x){snapByNvr[x.nvrName]=x;});
+  function row(k,v){return '<div class="nvc-line"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';}
+  var h='<div class="nvc-report"><b>'+esc(portalSite)+'</b>'+
+    row('Saved',rec.savedAt?String(rec.savedAt).slice(0,10):'—')+
+    row('Cameras','Total '+sum.total+' • Live '+sum.live+' • Offline '+sum.offline)+
+    row('NVRs',sum.nvrCount)+
+    row('Duplicate',sum.duplicate+' (Same IP '+sum.sameIp+')')+'</div>';
+  h+='<div class="nvc-nvrs">'+Object.keys(sum.perNvr).sort().map(function(name){
+    var g=sum.perNvr[name],snap=snapByNvr[name];
+    return '<button type="button" class="nvc-nvr" data-nvc-portal-nvr="'+esc(name)+'">'+
+      '<span class="nvc-nvr-name">'+esc(name)+'</span>'+
+      '<span class="nvc-nvr-num">Camera '+g.total+'</span>'+
+      '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+'</span>'+
+      (snap?'<span class="nvc-nvr-sub">'+esc(snap.device.model||snap.brand||'')+
+        (snap.device.firmware?' • FW '+esc(snap.device.firmware):'')+'</span>'+
+        '<span class="nvc-nvr-sub">HDD '+(snap.storage&&snap.storage.length?
+          esc(snap.storage.map(function(x){return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; ')):'Not available')+
+        ' • Backup '+(snap.backupDays==null?'Not available':snap.backupDays+' days')+'</span>'
+       :'<span class="nvc-nvr-sub">Model / HDD: collect from NVR to add</span>')+
+      '</button>';
+  }).join('')+'</div>';
+  h+='<button type="button" class="nvc-btn" id="nvcPortalReport">Download Site Report Excel</button>';
+  var entries=(rec.entries||[]).filter(function(e){return !portalNvr||e.nvr===portalNvr;});
+  h+='<h3 class="nvc-page-title">'+esc(portalNvr||'All Cameras')+' ('+entries.length+')</h3>';
+  h+=entries.map(function(e){
+    var st=/^(live|online)$/i.test(e.status||'')?'Live':
+      (/offline/i.test(e.status||'')?'Offline':'Unknown');
+    return '<div class="nvc-item"><div class="nvc-item-top"><b>'+esc(e.name||'—')+'</b>'+
+      '<span class="nvc-tag '+(st==='Live'?'nvc-tag-live':st==='Offline'?'nvc-tag-off':'nvc-tag-mid')+'">'+st+'</span></div>'+
+      '<div class="nvc-line"><span>IP</span><b>'+esc(e.ip||'—')+'</b></div>'+
+      '<div class="nvc-line"><span>Serial</span><b class="nvc-serial">'+esc(e.serial||'—')+'</b></div>'+
+      '<div class="nvc-line"><span>Model</span>'+esc(e.model||'—')+'</div>'+
+      '<div class="nvc-line"><span>NVR</span>'+esc(e.nvr+' / Ch '+e.channel)+'</div></div>';
+  }).join('');
+  box.innerHTML=h;
+  box.querySelectorAll('[data-nvc-portal-nvr]').forEach(function(b){
+    b.onclick=function(){openSiteDetail(portalSite,b.getAttribute('data-nvc-portal-nvr'));};});
+  el('nvcPortalReport').onclick=function(){
+    var bytes=buildTotalReportXlsx(snaps,rec.entries||[],sum.result,
+      {site:portalSite,simulated:!!rec.simulated});
+    var fname='ainview-'+portalSite.replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()+
+      '-report-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    setStatus('Saving site report...');
+    saveDownload(fname,bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .then(function(res){reportSaved(res,'Site report');});
+  };
+}
+api.openSiteDetail=openSiteDetail;api.siteSummary=siteSummary;
+api.clearData=clearData;api.saveSite=saveSite;api.openSite=openSite;
+api.deleteSite=deleteSite;api.listSites=function(){return Object.keys(loadSites()).sort();};
+api.saveDownload=saveDownload;api.state=state;
 function exportCsv(){
   var result=compare(state.entries,currentScan(),{scanDone:state.scanDone});
-  var csv=toCsv(result);
-  var blob=new Blob([csv],{type:'text/csv'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download='ainview-nvr-compare-report.csv';
-  document.body.appendChild(a);a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
-  setStatus('CSV report download ho gayi ('+result.rows.length+' rows).');
+  setStatus('Saving CSV report...');
+  saveDownload('ainview-nvr-compare-report.csv',toCsv(result),'text/csv')
+    .then(function(res){reportSaved(res,'CSV report ('+result.rows.length+' rows)');});
 }
 /* ---- Collect from NVR UI: snapshot store + encrypted password ---- */
 var SNAP_KEY='ainview_nvr_snapshots_v1';
@@ -2177,8 +2384,8 @@ function deviceCryptoKey(){
   return crypto.subtle.importKey('raw',b64decode(raw),'AES-GCM',false,['encrypt','decrypt'])
     .catch(function(){return null;});
 }
-/* Password sirf is device par AES-GCM encrypted save hota hai (device key).
-   Chat, Gemini, logs ya repo mein kabhi nahi jata. */
+/* The password is saved only on this device, AES-GCM encrypted (device key).
+   It never goes to chat, Gemini, logs or the repo. */
 function rememberPassword(ip,user,pass){
   if(!pass)return Promise.resolve(false);
   return deviceCryptoKey().then(function(key){
@@ -2238,7 +2445,7 @@ function applySnapshot(snap,prevOverride){
   var prev=(prevOverride!==undefined)?prevOverride:saveSnapshot(snap);
   lastSnapshot=snap;
   lastDiff=prev?compareSnapshots(prev,snap):null;
-  /* Collected channels feed NVR Compare directly (Excel ki zaroorat nahi). */
+  /* Collected channels feed NVR Compare directly (no Excel needed). */
   var entries=channelsToEntries(snap);
   if(entries.length){
     state.entries=state.entries.filter(function(e){return e.nvr!==snap.nvrName;}).concat(entries);
@@ -2274,7 +2481,7 @@ function doCollect(){
       site=s(el('nvcSite').value),label=s(el('nvcLabel').value)||'NVR 1',
       remember=el('nvcRemember').checked;
   if(!ip||!user||!pass){setStatus('Enter the NVR IP, username and admin password.',false);return;}
-  setStatus('NVR se data collect kar rahi hun ('+brand+' '+ip+')...');
+  setStatus('Collecting data from NVR ('+brand+' '+ip+')...');
   el('nvcCollectBtn').disabled=true;
   collectRequest({brand:brand,ip:ip,port:port,user:user,password:pass,site:site,label:label})
     .then(function(result){
@@ -2294,15 +2501,11 @@ function doCollect(){
     })
     .catch(function(e){
       el('nvcCollectBtn').disabled=false;
-      setStatus('Collect fail: '+(e&&e.message?e.message:e),false);
+      setStatus('Collect failed: '+(e&&e.message?e.message:e),false);
     });
 }
 function downloadText(filename,text,mime){
-  var blob=new Blob([text],{type:mime||'text/plain'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download=filename;
-  document.body.appendChild(a);a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
+  return saveDownload(filename,text,mime||'text/plain');
 }
 function buildPage(){
   if(el('nvrCompareTab')||el('page-nvrcompare'))return;
@@ -2337,7 +2540,9 @@ function buildPage(){
    '<button type="button" class="nvc-opt" id="nvcOpt-import">Import Excel</button>'+
    '<button type="button" class="nvc-opt" id="nvcOpt-collect">Collect from NVR</button>'+
    '<button type="button" class="nvc-opt" id="nvcOpt-scan">Scan Compare</button>'+
-   '<button type="button" class="nvc-opt" id="nvcOpt-report">Total Report Excel</button></div>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-report">Total Report Excel</button>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-sites">Site Portal</button>'+
+   '<button type="button" class="nvc-opt" id="nvcOpt-clear">Clear Data</button></div>'+
    '<div class="nvc-cards" id="nvcTotals"></div>'+
    '<div class="nvc-nvrs" id="nvcPerNvr"></div></div>'+
    '<div class="nvc-panel" id="nvcPanel-import" style="display:none">'+
@@ -2373,6 +2578,19 @@ function buildPage(){
    '<button type="button" class="nvc-btn nvc-btn2" id="nvcPpmExcel">PPM/CRM Report Excel</button>'+
    '<button type="button" class="nvc-btn nvc-btn2" id="nvcExport">Export CSV report</button>'+
    '<div id="nvcReport"></div></div>'+
+   '<div class="nvc-panel" id="nvcPanel-sites" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Site Portal</h3>'+
+   '<label class="nvc-field">Search site<input id="nvcSiteSearch" placeholder="Type site name"></label>'+
+   '<label class="nvc-field">Save current data as site<input id="nvcSiteName" placeholder="e.g. Dar Al Buteen"></label>'+
+   '<button type="button" class="nvc-btn" id="nvcSaveSite">Save Site Data</button>'+
+   '<div id="nvcSitesList"></div></div>'+
+   '<div class="nvc-panel" id="nvcPanel-clear" style="display:none">'+
+   '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button><h3 class="nvc-page-title">Clear Data</h3>'+
+   '<p class="nvc-empty">This clears the current imported / collected / scan data so you can check the next site. Saved sites are not deleted.</p>'+
+   '<button type="button" class="nvc-btn" id="nvcClearData" style="background:#b91c1c">Clear Current Data</button></div>'+
+   '<div class="nvc-panel" id="nvcPanel-sitedetail" style="display:none">'+
+   '<button type="button" class="nvc-back" id="nvcPortalBack">&larr; Back to Site Portal</button>'+
+   '<h3 class="nvc-page-title">Site Details</h3><div id="nvcSiteDetail"></div></div>'+
    '<div id="nvcView-detail" style="display:none">'+
    '<button type="button" class="nvc-back" data-nvc-back="1">&larr; Back</button>'+
    '<h3 class="nvc-page-title" id="nvcDetailTitle">Total Camera</h3>'+
@@ -2383,10 +2601,7 @@ function buildPage(){
   el('nvcImportPaste').onclick=function(){
     importEntries(parseDelimited(el('nvcPaste').value,el('nvcNvrName').value),'paste');
   };
-  el('nvcClear').onclick=function(){
-    state.entries=[];state.manualScan=null;state.scanDone=false;state.simulated=false;state.importedName='';
-    persist();render();setStatus('Imported NVR list cleared.');
-  };
+  el('nvcClear').onclick=function(){clearData();};
   el('nvcUseScan').onclick=function(){
     state.manualScan=null;state.scanDone=true;state.simulated=false;state.panel='';state.page='main';state.view={kind:'total',value:''};persist();render();window.scrollTo(0,0);
     setStatus('Using latest scan: '+latestScanDevices().length+' devices. If the scan is old, run a new scan in Device Management first.');
@@ -2405,11 +2620,28 @@ function buildPage(){
   };
   el('nvcExport').onclick=exportCsv;
   el('nvcSearch').oninput=render;
-  ['import','collect','scan','report'].forEach(function(name){
+  ['import','collect','scan','report','sites','clear'].forEach(function(name){
     el('nvcOpt-'+name).onclick=function(){
-      state.page=name;render();window.scrollTo(0,0);
+      state.page=name;render();if(name==='sites')renderSites();window.scrollTo(0,0);
     };
   });
+  el('nvcSaveSite').onclick=function(){
+    if(saveSite(el('nvcSiteName').value))el('nvcSiteName').value='';
+  };
+  el('nvcSiteSearch').oninput=renderSites;
+  el('nvcPortalBack').onclick=function(){
+    state.page='sites';render();renderSites();window.scrollTo(0,0);
+  };
+  var clearBtn=el('nvcClearData');
+  clearBtn.onclick=function(){
+    if(clearBtn.getAttribute('data-armed')==='1'){
+      clearBtn.removeAttribute('data-armed');clearBtn.textContent='Clear Current Data';
+      clearData();
+    }else{
+      clearBtn.setAttribute('data-armed','1');
+      clearBtn.textContent='Tap again to clear current data';
+    }
+  };
   document.querySelectorAll('[data-nvc-back]').forEach(function(b){
     b.onclick=function(){state.page='main';render();window.scrollTo(0,0);};
   });
@@ -2422,13 +2654,15 @@ function buildPage(){
   };
   el('nvcPpmCsv').onclick=function(){
     if(!lastSnapshot){setStatus('Collect from the NVR first, then the PPM report will export.',false);return;}
-    downloadText('ainview-ppm-report.csv',ppmReportCsv(lastSnapshot,lastDiff),'text/csv');
-    setStatus('PPM/CRM CSV report download ho gayi.');
+    setStatus('Saving PPM/CRM CSV report...');
+    downloadText('ainview-ppm-report.csv',ppmReportCsv(lastSnapshot,lastDiff),'text/csv')
+      .then(function(res){reportSaved(res,'PPM/CRM CSV report');});
   };
   el('nvcPpmExcel').onclick=function(){
     if(!lastSnapshot){setStatus('Collect from the NVR first, then the PPM report will export.',false);return;}
-    downloadText('ainview-ppm-report.xls',ppmReportExcel(lastSnapshot,lastDiff),'application/vnd.ms-excel');
-    setStatus('PPM/CRM Excel report download ho gayi.');
+    setStatus('Saving PPM/CRM Excel report...');
+    downloadText('ainview-ppm-report.xls',ppmReportExcel(lastSnapshot,lastDiff),'application/vnd.ms-excel')
+      .then(function(res){reportSaved(res,'PPM/CRM Excel report');});
   };
   el('nvcTotalReport').onclick=function(){
     var all=loadSnapshots(),snaps=[];
@@ -2445,14 +2679,16 @@ function buildPage(){
     var result=compare(state.entries,currentScan(),{scanDone:state.scanDone});
     var bytes=buildTotalReportXlsx(snaps,state.entries,result,
       {site:lastSnapshot?lastSnapshot.site:'',simulated:state.simulated});
-    var blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    var a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download='ainview-total-report-'+new Date().toISOString().slice(0,10)+'.xlsx';
-    document.body.appendChild(a);a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
-    setStatus('Total Report Excel download ho gayi: Summary + per-NVR sheets + Offline + Duplicate/IP-Changed'+
-      (state.simulated?' (SIMULATED DATA)':'')+'.');
+    var fname='ainview-total-report-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    setStatus('Saving Total Report Excel...');
+    saveDownload(fname,bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+      .then(function(res){
+        if(res.ok&&res.verified)
+          setStatus('Total Report Excel saved to Downloads/'+res.name+
+            ': Summary + per-NVR sheets + Offline + Duplicate/IP-Changed'+
+            (state.simulated?' (SIMULATED DATA)':'')+'.');
+        else reportSaved(res,'Total Report Excel');
+      });
   };
   var recall=function(){
     recallPassword(s(el('nvcIp').value),s(el('nvcUser').value)).then(function(pw){
@@ -2489,7 +2725,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.31 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.32 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -2555,9 +2791,9 @@ function cleanFinalText(txt){
 function spokenText(html){
  var txt=cleanFinalText(plainText(html));
  if(/Password:|••••|Copy Password/.test(txt)){
-   return 'Password mil gaya hai. Password chat mein likha hai, Show dabaa kar dekh lein. Main password bolti nahi hun.';
+   return 'Password found. The password is written in chat; tap Show to see it. I never speak passwords.';
  }
- return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
+ return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya|Copied/g,'').replace(/\s+/g,' ').trim().slice(0,600);
 }
 function voiceOn(){try{return localStorage.getItem('ainv_voice_on')!=='0';}catch(e){return true;}}
 var VOICE_CHOICES=['Aoede','Kore','Puck','Charon','Fenrir','Leda','Zephyr','phone-ur'];
@@ -2621,7 +2857,7 @@ function voiceUnavailableNote(){
  var log=$('ainvLog');if(!log)return;
  var d=document.createElement('div');
  d.style.cssText='font-size:13px;opacity:.85;margin:6px 48px 6px 0;line-height:1.5';
- d.textContent='Is device par Urdu voice available nahi hai, is liye voice jawab nahi sunaya. Online Gemini voice ke liye internet aur API key check karein; Hindi voice Urdu keh kar nahi sunai jayegi.';
+ d.textContent='Urdu voice is not available on this device, so the voice reply was not played. For online Gemini voice, check your internet and API key; a Hindi voice will not be played as Urdu.';
  log.appendChild(d);log.scrollTop=log.scrollHeight;
 }
 window.AinVAiVoiceUnavailable=voiceUnavailableNote;
@@ -2629,7 +2865,7 @@ function voiceFailNote(voice){
  var log=$('ainvLog');if(!log)return;
  var d=$('ainvVoiceFailNote');
  if(!d){d=document.createElement('div');d.id='ainvVoiceFailNote';d.style.cssText='font-size:13px;opacity:.85;margin:6px 48px 6px 0;line-height:1.5';log.appendChild(d);}
- d.textContent='Select ki hui awaz ('+voice+') is waqt nahi chal saki, is liye koi dusri awaz nahi sunai. Internet aur API key check karein, ya Settings mein dusri awaz select karein.';
+ d.textContent='The selected voice ('+voice+') could not play right now, so no other voice was played. Check your internet and API key, or select another voice in Settings.';
  log.scrollTop=log.scrollHeight;
 }
 function speakNow(text,key,onState){
@@ -2706,14 +2942,14 @@ function updateLiveBtn(){
  b.classList.toggle('ainvLiveOnline',state==='online');
  b.classList.toggle('ainvLiveActive',state==='active');
  b.classList.toggle('ainvLiveOffline',state==='offline');
- b.setAttribute('aria-label',state==='active'?'Live Voice band karein':'Live Voice');
- b.setAttribute('title',state==='active'?'Live chal raha hai - band karne ke liye dabayen':(state==='online'?'Live Voice (online)':'Live Voice (offline - Settings mein Gemini key dalen)'));
+ b.setAttribute('aria-label',state==='active'?'Stop Live Voice':'Live Voice');
+ b.setAttribute('title',state==='active'?'Live is running - tap to stop':(state==='online'?'Live Voice (online)':'Live Voice (offline - add a Gemini key in Settings)'));
 }
 function liveLine(who,text){
  var box=$('ainvLiveTranscript');if(!box)return null;
  var d=document.createElement('div');
  d.style.cssText='margin:6px 0;line-height:1.5;font-size:14px';
- d.innerHTML='<b style="color:'+(who==='Aap'?'#facc15':'#5eead4')+'">'+who+':</b> <span></span>';
+ d.innerHTML='<b style="color:'+(who==='You'?'#facc15':'#5eead4')+'">'+who+':</b> <span></span>';
  d.querySelector('span').textContent=text;
  box.appendChild(d);box.scrollTop=box.scrollHeight;
  return d.querySelector('span');
@@ -2740,18 +2976,18 @@ function liveMicErrorMsg(err){
  var name=(err&&(err.name||err.code))||'';
  var detail=(err&&err.message)?(' ('+err.message+')'):'';
  if(name==='NotAllowedError'||name==='SecurityError'||name==='PERMISSION_DENIED')
-  return 'Mic permission band hai. Phone Settings mein AinView ko Microphone allow karke dobara try karein.';
+  return 'Microphone permission is off. Allow Microphone for AinView in phone Settings and try again.';
  if(name==='NotFoundError'||name==='DevicesNotFoundError'||name==='NO_MIC')
-  return 'Is device par microphone nahi mila. Headset/mic check karke dobara try karein.';
+  return 'No microphone was found on this device. Check your headset/mic and try again.';
  if(name==='NotReadableError'||name==='TrackStartError'||name==='MIC_BUSY')
-  return 'Mic is waqt kisi aur app ke paas busy hai. Dusri call/recording band karke dobara try karein.'+detail;
+  return 'The mic is busy with another app right now. End the other call/recording and try again.'+detail;
  if(name==='OverconstrainedError'||name==='ConstraintNotSatisfiedError')
-  return 'Mic ki settings is device par support nahi huin. Dobara try karein.'+detail;
+  return 'The mic settings are not supported on this device. Please try again.'+detail;
  if(name==='INSECURE_CONTEXT')
-  return 'Live Voice ke liye secure page chahiye. App update karke dobara try karein.';
+  return 'Live Voice needs a secure page. Update the app and try again.';
  if(name==='MIC_TIMEOUT')
-  return 'Mic start hone mein dair ho gayi. Dobara Live button dabayen.';
- return 'Live Voice mic start nahi ho saka'+detail+'. Dobara try karein, masla rahe to ye message Sana ko bhej dein.';
+  return 'The mic took too long to start. Tap the Live button again.';
+ return 'The Live Voice mic could not start'+detail+'. Try again; if the problem continues, send this message to Sana.';
 }
 function liveSendPcmB64(b64){
  if(!LIVE.active||!LIVE.setupDone||!LIVE.ws||LIVE.ws.readyState!==1)return;
@@ -2785,9 +3021,9 @@ function livePlayChunk(b64){
   var src=LIVE.ctxOut.createBufferSource();src.buffer=buf;src.connect(LIVE.ctxOut.destination);
   var t=Math.max(LIVE.ctxOut.currentTime,LIVE.nextTime||0);
   src.start(t);LIVE.nextTime=t+buf.duration;LIVE.sources.push(src);
-  liveStatus('AinV Ai bol rahi hai... (beech mein bol sakte hain)','#facc15');
+  liveStatus('AinV Ai is speaking... (you can interrupt)','#facc15');
   src.onended=function(){LIVE.sources=LIVE.sources.filter(function(x){return x!==src;});
-   if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');};
+   if(LIVE.active&&!LIVE.sources.length)liveStatus('Listening, please speak...');};
  }catch(e){}
 }
 function liveMaybeCommand(text){
@@ -2796,7 +3032,7 @@ function liveMaybeCommand(text){
  var isCmd=/\b(scan|kholo|open|saved|vault|dhundo|search|laptop|slow|check karo|bandwidth|calculator|reset|password)\b/.test(t);
  if(!isCmd)return;
  LIVE.lastCmd=t;LIVE.lastCmdAt=Date.now();
- liveLine('Kaam','Command mili: "'+text+'" — app sath sath kar rahi hai, live connection chalta rahega.');
+ liveLine('Task','Command received: "'+text+'" — the app is doing it alongside; the live connection will stay on.');
  try{handle(text,{live:true});}catch(e){}
 }
 function liveOnMessage(ev){
@@ -2807,16 +3043,16 @@ function liveOnMessage(ev){
  var msg;try{msg=JSON.parse(data);}catch(e){return;}
  if(msg.error){var em=(msg.error&&msg.error.message)||JSON.stringify(msg.error);
   liveFail('Live server error ('+LIVE.model+'): '+em);return;}
- if(msg.goAway){liveFail('Live server ne session band karne ko kaha hai (goAway). Dobara Live button dabayen.');return;}
+ if(msg.goAway){liveFail('The Live server asked to close the session (goAway). Tap the Live button again.');return;}
  if(msg.setupComplete){LIVE.setupDone=true;
   if(LIVE.connectTimer){clearTimeout(LIVE.connectTimer);LIVE.connectTimer=null;}
-  liveStatus('Live connected ('+LIVE.model+') — sun rahi hun, bolen...');
-  liveLine('AinV Ai','Live connect ho gaya hai. Bolen, main sun rahi hun aur kaam bhi sath sath kar dungi.');return;}
+  liveStatus('Live connected ('+LIVE.model+') — listening, please speak...');
+  liveLine('AinV Ai','Live is connected. Please speak; I am listening and will do the task alongside.');return;}
  var sc=msg.serverContent;if(!sc)return;
- if(sc.interrupted){liveFlushPlayback();liveStatus('Sun rahi hun, bolen...');}
+ if(sc.interrupted){liveFlushPlayback();liveStatus('Listening, please speak...');}
  if(sc.inputTranscription&&sc.inputTranscription.text){
   LIVE.inText+=sc.inputTranscription.text;
-  if(!LIVE.inLine)LIVE.inLine=liveLine('Aap','');
+  if(!LIVE.inLine)LIVE.inLine=liveLine('You','');
   if(LIVE.inLine)LIVE.inLine.textContent=LIVE.inText;
   if(sc.inputTranscription.finished){var said=LIVE.inText.trim();LIVE.inText='';LIVE.inLine=null;if(said)liveMaybeCommand(said);}
  }
@@ -2831,29 +3067,29 @@ function liveOnMessage(ev){
   if(d&&d.data)livePlayChunk(d.data);
  }
  if(sc.turnComplete){LIVE.outText='';LIVE.outLine=null;
-  if(LIVE.active&&!LIVE.sources.length)liveStatus('Sun rahi hun, bolen...');}
+  if(LIVE.active&&!LIVE.sources.length)liveStatus('Listening, please speak...');}
 }
 function liveConnect(model){
  LIVE.model=model;LIVE.lastClose='';
- liveStatus('Live connect kar rahi hun... ('+model+')','#facc15');
+ liveStatus('Connecting Live... ('+model+')','#facc15');
  var url='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(geminiKey());
- var ws;try{ws=new WebSocket(url);}catch(e){liveFail('Live connection shuru nahi ho saka ('+model+'): '+(e&&e.message||e));return;}
+ var ws;try{ws=new WebSocket(url);}catch(e){liveFail('The Live connection could not start ('+model+'): '+(e&&e.message||e));return;}
  LIVE.ws=ws;LIVE.setupDone=false;
  if(LIVE.connectTimer)clearTimeout(LIVE.connectTimer);
  LIVE.connectTimer=setTimeout(function(){
   if(!LIVE.active||LIVE.setupDone||LIVE.ws!==ws)return;
   try{ws.onclose=null;ws.close();}catch(e){}
   if(!LIVE.triedFallback){LIVE.triedFallback=true;
-   liveStatus('Pehla model jawab nahi de raha, dusre model se connect kar rahi hun...','#facc15');
+   liveStatus('The first model is not responding; connecting with the second model...','#facc15');
    liveConnect(LIVE_FALLBACK_MODEL);return;}
-  liveFail('Live connect nahi hua: 10 second mein server se setupComplete jawab nahi aaya ('+model+'). Internet aur Gemini API key check karein; key par Live API access/quota bhi check karein. Ye message Sana ko bhej dein agar masla rahe.');
+  liveFail('Live did not connect: no setupComplete reply from the server within 10 seconds ('+model+'). Check your internet and Gemini API key, including Live API access/quota on the key. Send this message to Sana if the problem continues.');
  },10000);
  ws.onopen=function(){
-  liveStatus('Server se jud gayi, Live setup bhej rahi hun... ('+model+')','#facc15');
+  liveStatus('Connected to the server; sending Live setup... ('+model+')','#facc15');
   ws.send(JSON.stringify({setup:{model:'models/'+model,
    generationConfig:{responseModalities:['AUDIO'],
     speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:LIVE.voice}}}},
-   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. Hamesha smooth Urdu lehje mein Roman Urdu ya Urdu mein jawab do, chhota aur saaf. Walaikum Assalam SIRF tab bolo jab user ne khud salam kiya ho; baghair salam ke kabhi mat bolo. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo.'}]},
+   systemInstruction:{parts:[{text:'Tum AinV Ai ho, Mussawar ki CCTV/network site assistant. '+(LANG==='en'?'Reply in English, short and clear.':LANG==='ur'?'Reply in Urdu script, short and clear.':'Hamesha smooth Urdu lehje mein Roman Urdu mein jawab do, chhota aur saaf.')+' Walaikum Assalam SIRF tab bolo jab user ne khud salam kiya ho; baghair salam ke kabhi mat bolo. Agar user app ka kaam bole (scan, page kholna, saved device ya site dhundna, laptop check, bandwidth hisaab) to sirf mukhtasar kaho ke kar rahi hun, app khud woh kaam kar degi. Password kabhi mat mango, kabhi mat bolo, kabhi repeat mat karo. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo.'}]},
    inputAudioTranscription:{},outputAudioTranscription:{}}}));
  };
  ws.onmessage=liveOnMessage;
@@ -2865,10 +3101,10 @@ function liveConnect(model){
   var code=(ev&&ev.code)?ev.code:'';
   var detail='code '+code+(reason?': '+reason:'')+(LIVE.lastClose?' ('+LIVE.lastClose+')':'');
   if(!LIVE.setupDone&&!LIVE.triedFallback){LIVE.triedFallback=true;
-   liveStatus('Pehla model band ho gaya ('+detail+'), dusre model se connect kar rahi hun...','#facc15');
+   liveStatus('The first model closed ('+detail+'); connecting with the second model...','#facc15');
    liveConnect(LIVE_FALLBACK_MODEL);return;}
-  if(LIVE.setupDone)liveFail('Live connection band ho gaya ('+model+', '+detail+'). Dobara Live button dabayen.');
-  else liveFail('Live connect nahi hua ('+model+', '+detail+'). Asal server wajah yehi hai: API key, Live API access/quota aur internet check karein. Koi nakli live mode nahi chalaya gaya.');
+  if(LIVE.setupDone)liveFail('The Live connection closed ('+model+', '+detail+'). Tap the Live button again.');
+  else liveFail('Live did not connect ('+model+', '+detail+'). This is the actual server reason: check the API key, Live API access/quota and internet. No fake live mode was started.');
  };
 }
 function liveStartMic(){
@@ -2887,7 +3123,7 @@ function liveStartMic(){
  }
  LIVE.nativeMic=false;
  if(typeof window!=='undefined'&&window.isSecureContext===false)
-  return Promise.reject({name:'INSECURE_CONTEXT',message:'page secure nahi hai'});
+  return Promise.reject({name:'INSECURE_CONTEXT',message:'page is not secure'});
  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(stream){
   LIVE.stream=stream;
   var AC=window.AudioContext||window.webkitAudioContext;
@@ -2914,12 +3150,12 @@ function startLive(){
  var panel=$('ainvLivePanel');if(panel)panel.style.display='block';
  var box=$('ainvLiveTranscript');if(box)box.innerHTML='';
  LIVE.inLine=null;LIVE.outLine=null;LIVE.inText='';LIVE.outText='';LIVE.triedFallback=false;
- if(voiceName()==='phone-ur'){liveFail('Live Voice ke liye Settings mein Gemini awaz select karein (maslan Aoede). Phone Urdu awaz live nahi chal sakti, aur select ki hui awaz ke ilawa koi dusri awaz nahi chalegi.');return;}
- if(!geminiKey()){liveFail('Live Voice ke liye Settings mein apni free Gemini API key dalen. Key ke baghair live connect nahi ho sakta.');return;}
+ if(voiceName()==='phone-ur'){liveFail('For Live Voice, select a Gemini voice in Settings (for example Aoede). The Phone Urdu voice cannot run live, and no voice other than the selected one will be used.');return;}
+ if(!geminiKey()){liveFail('For Live Voice, add your free Gemini API key in Settings. Live cannot connect without a key.');return;}
  if(typeof WebSocket==='undefined'||(!liveNativeMicAvailable()&&(typeof navigator==='undefined'||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia))){
-  liveFail('Is device par Live Voice ke liye mic/stream available nahi hai. Voice note wala option istemal karein.');return;}
+  liveFail('Mic/stream for Live Voice is not available on this device. Use the voice note option.');return;}
  LIVE.voice=voiceName();LIVE.active=true;updateLiveBtn();
- liveStatus('Step 1/3: Mic check kar rahi hun...','#facc15');
+ liveStatus('Step 1/3: Checking the mic...','#facc15');
  liveStartMic().then(function(){
    LIVE.starting=false;var b=$('ainvLiveBtn');if(b)b.disabled=false;
    if(LIVE.active)liveConnect(LIVE_MODEL);})
@@ -2940,7 +3176,7 @@ function stopLive(silent){
  try{if(LIVE.ctxOut)LIVE.ctxOut.close();}catch(e){}LIVE.ctxOut=null;
  var panel=$('ainvLivePanel');if(panel)panel.style.display='none';
  updateLiveBtn();
- if(was&&!silent)liveLine('AinV Ai','Live band kar diya hai. Mic aur connection dono band hain.');
+ if(was&&!silent)liveLine('AinV Ai','Live is stopped. Both the mic and the connection are off.');
 }
 function waveBars(seed){
  var out='',x=seed||7;
@@ -2957,16 +3193,16 @@ function voiceBubble(opts){
  d.className='ainvVoiceNote';
  d.style.cssText=(mine?'background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.35);margin:8px 0 8px 40px;':'background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);margin:8px 48px 8px 0;')+'border-radius:14px;padding:11px 13px;line-height:1.5';
  var secs=opts.seconds||Math.max(2,Math.round(String(opts.text||'').split(/\s+/).length/2.4));
- d.innerHTML='<b style="color:'+(mine?'#facc15':'#5eead4')+'">'+(mine?translateText('Aap'):'AinV Ai')+'</b>'
+ d.innerHTML='<b style="color:'+(mine?'#facc15':'#5eead4')+'">'+(mine?translateText('You'):'AinV Ai')+'</b>'
   +'<div style="display:flex;align-items:center;gap:10px;margin-top:4px">'
-  +'<button type="button" class="ainvVnPlay" aria-label="Voice note play karein" style="width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#06231c;background:#5eead4;border:none">'+PLAY_SVG+'</button>'
+  +'<button type="button" class="ainvVnPlay" aria-label="Play voice note" style="width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#06231c;background:#5eead4;border:none">'+PLAY_SVG+'</button>'
   +'<span style="flex:1;min-width:0;color:'+(mine?'#facc15':'#5eead4')+';white-space:nowrap;overflow:hidden">'+waveBars(opts.seed)+'</span>'
   +'<span style="font-size:13px;opacity:.85">'+fmtDur(secs)+'</span></div>'
   +(opts.transcript?'<div style="font-size:13px;opacity:.8;margin-top:6px">'+esc(opts.transcript)+'</div>':'');
  log.appendChild(d);log.scrollTop=log.scrollHeight;
  var btn=d.querySelector('.ainvVnPlay'),playing=false,timer=null;
  var bubbleKey='vn-'+(++SPEAK_SEQ);
- function setPlay(on){playing=on;btn.innerHTML=on?PAUSE_SVG:PLAY_SVG;btn.setAttribute('aria-label',on?'Voice note roken':'Voice note play karein');if(!on&&timer){clearTimeout(timer);timer=null;}}
+ function setPlay(on){playing=on;btn.innerHTML=on?PAUSE_SVG:PLAY_SVG;btn.setAttribute('aria-label',on?'Stop voice note':'Play voice note');if(!on&&timer){clearTimeout(timer);timer=null;}}
  btn.onclick=function(){
   if(playing){stopAllAudio();return;}
   if(opts.audioUrl){
@@ -2983,7 +3219,7 @@ function voiceBubble(opts){
  };
  return {el:d,play:function(){if(!playing)btn.onclick();}};
 }
-function isInterim(html){return /soch rahi|thinking|check kar rahi|Kar rahi hun|intezaar karo|khol rahi hun/i.test(plainText(html));}
+function isInterim(html){return /soch rahi|thinking|working on it|checking|opening|check kar rahi|Kar rahi hun|intezaar karo|khol rahi hun/i.test(plainText(html));}
 function showTyping(){
  var el=$('ainvTyping');if(!el)return;
  el.style.display='flex';
@@ -3008,10 +3244,10 @@ function say(html){
  var d=document.createElement('div');
  d.style.cssText='background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);border-radius:14px;padding:11px 13px;margin:8px 48px 8px 0;line-height:1.55';
  d.innerHTML='<b style="color:#5eead4">AinV Ai</b><br>'+html
-  +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Awaz sunen" title="Awaz sunen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#ffffff;background:#047857;border:1px solid #065f46;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff" style="display:block;flex:none" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>';
+  +'<div style="margin-top:8px"><button type="button" class="ainvSpeakBtn" data-ainv-speak="'+sid+'" aria-label="Listen" title="Listen" style="width:30px;height:30px;border-radius:50%;cursor:pointer;color:#ffffff;background:#047857;border:1px solid #065f46;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="#ffffff" style="display:block;flex:none" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>';
  log.appendChild(d);
  var sb=d.querySelector('[data-ainv-speak]');
- if(sb)sb.onclick=function(){var k=sb.getAttribute('data-ainv-speak');speakNow(SPEAK_TEXTS[k],'speak-'+k,function(on){sb.style.background=on?'#b45309':'#047857';sb.setAttribute('aria-label',on?'Awaz roken':'Awaz sunen');});};
+ if(sb)sb.onclick=function(){var k=sb.getAttribute('data-ainv-speak');speakNow(SPEAK_TEXTS[k],'speak-'+k,function(on){sb.style.background=on?'#b45309':'#047857';sb.setAttribute('aria-label',on?'Stop voice':'Listen');});};
  log.scrollTop=log.scrollHeight;
  if(VOICE_REPLY&&voiceOn()){
    var pv=voiceBubble({mine:false,text:SPEAK_TEXTS[sid],seed:13});
@@ -3022,7 +3258,7 @@ function userSay(text){
  var log=$('ainvLog');if(!log)return;
  var d=document.createElement('div');
  d.style.cssText='background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:11px 13px;margin:8px 0 8px 40px;line-height:1.55';
- d.innerHTML='<b style="color:#facc15">'+translateText('Aap')+'</b><br>'+esc(text);
+ d.innerHTML='<b style="color:#facc15">'+translateText('You')+'</b><br>'+esc(text);
  log.appendChild(d);log.scrollTop=log.scrollHeight;
 }
 var CTX={lastMatches:[],lastEntry:null,lastQuery:'',history:[],pendingAction:null};
@@ -3059,7 +3295,7 @@ function learnedAnswer(t){
 function renderLearned(){
  var box=$('ainvLearned');if(!box)return;
  var list=learnedList();
- if(!list.length){box.innerHTML='<span style="opacity:.75">Abhi kuch nahi sikhaya. Maslan likhein: seekho: gate camera ka IP = 192.168.1.64</span>';return;}
+ if(!list.length){box.innerHTML='<span style="opacity:.75">Nothing taught yet. For example, write: seekho: gate camera ka IP = 192.168.1.64</span>';return;}
  box.innerHTML=list.map(function(it,i){
    return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1"><b>'+esc(it.q)+'</b> = '+esc(it.a)+'</span><button type="button" class="ainvChip" data-ainv-del="'+i+'">Delete</button></div>';
  }).join('');
@@ -3071,14 +3307,14 @@ function renderLearned(){
 function geminiKey(){try{return localStorage.getItem('ainv_gemini_key')||'';}catch(e){return '';}}
 function geminiModel(){try{return localStorage.getItem('ainv_gemini_model')||'gemini-3.5-flash-lite';}catch(e){return 'gemini-3.5-flash-lite';}}
 function keyStatus(){
- var msg=geminiKey()?(translateText('Online AI on hai')+' (model: '+geminiModel()+'). '+translateText('Key is device par save hai.')):(translateText('Online AI off hai')+': '+translateText('Settings page par apni free Gemini API key dalen.'));
+ var msg=geminiKey()?(translateText('Online AI is on')+' (model: '+geminiModel()+'). '+translateText('Key is saved on this device.')):(translateText('Online AI is off')+': '+translateText('Add your free Gemini API key on the Settings page.'));
  var el=$('ainvKeyStatus');if(el)el.textContent=msg;
  var st=$('ainvOnlineStatus');if(st){st.textContent=geminiKey()?'● Online':'○ Offline';st.style.color=geminiKey()?'#5eead4':'#facc15';}
  updateLiveBtn();
 }
 function offlineContext(){
  return savedDevices().then(function(list){
-   return 'Offline data summary (passwords kabhi share nahi hote): '+savedBreakdownText(list)+', sikhaye hue jawab '+learnedList().length+'.';
+   return 'Offline data summary (passwords are never shared): '+savedBreakdownText(list)+', learned answers '+learnedList().length+'.';
  }).catch(function(){return '';});
 }
 function geminiCall(model,text,useSearch,ctx){
@@ -3111,10 +3347,10 @@ function geminiQueued(fn){
 }
 function askGemini(text){
  if(!geminiKey()){
-   return Promise.resolve('Online jawab ke liye Gemini API key chahiye. Sidebar mein Settings page par apni free key dalen (aistudio.google.com/apikey se banti hai, card nahi chahiye). Tab tak offline commands chalte rahenge: "scan karo", "al ghurair ka password batao", "seekho: sawal = jawab".');
+   return Promise.resolve('A Gemini API key is needed for online replies. Add your free key on the Settings page in the sidebar (create it at aistudio.google.com/apikey; no card needed). Until then, offline commands will keep working: "scan", "show the al ghurair password", "seekho: question = answer".');
  }
  if(typeof navigator!=='undefined'&&navigator.onLine===false){
-   return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakti. Offline commands try karein, ya internet on karke dobara poochhein.');
+   return Promise.resolve('There is no internet, so the online AI cannot reply. Try offline commands, or turn the internet on and ask again.');
  }
  var useSearch=/\b(search|latest|news|price|qeemat|firmware)\b/.test(norm(text));
  return offlineContext().then(function(ctx){
@@ -3125,9 +3361,9 @@ function askGemini(text){
   var saw429=false,saw503=false,lastStatus=0;
   function attempt(i,retried){
    if(i>=chain.length){
-     if(saw429&&!saw503)return 'Free limit is waqt full hai Mussawar, saare free model busy/limit par hain. Ek minute ruk kar dobara poochho, aksar minute wali limit hoti hai. Offline kaam (scan, saved, vault) phir bhi chalega.';
-     if(saw503)return 'Google ka server is waqt busy hai (503), ye limit khatam nahi hai. Maine doosre free model se bhi try kiya. Thodi dair baad dobara poochho; offline kaam phir bhi chalega.';
-     return 'Online AI se jawab nahi aaya (error '+lastStatus+'). Internet check karke dobara try karein.';
+     if(saw429&&!saw503)return 'The free limit is full right now, Mussawar; all free models are busy or at their limit. Wait a minute and ask again; it is usually the per-minute limit. Offline work (scan, saved, vault) will still work.';
+     if(saw503)return 'The Google server is busy right now (503); this is not the limit ending. I also tried another free model. Ask again after a short while; offline work will still work.';
+     return 'No reply came from the online AI (error '+lastStatus+'). Check your internet and try again.';
    }
    var model=chain[i];GEMINI_LAST=Date.now();
    return geminiCall(model,text,useSearch,ctx).then(function(res){
@@ -3149,7 +3385,7 @@ function askGemini(text){
       if(!retried)return geminiWait(1200).then(function(){return attempt(i,true);});
       return attempt(i+1,false);
     }
-    if(res.status===400||res.status===401||res.status===403)return 'Gemini API key ghalat ya band lagti hai. Settings page mein key dobara check karke dalen.';
+    if(res.status===400||res.status===401||res.status===403)return 'The Gemini API key looks wrong or disabled. Check and re-enter the key on the Settings page.';
     return attempt(i+1,false);
    }).catch(function(){
      lastStatus=0;
@@ -3159,7 +3395,7 @@ function askGemini(text){
   }
   return geminiQueued(function(){return attempt(0,false);});
  }).catch(function(){
-   return 'Internet tak nahi pohanch saki. Connection check karein; offline commands phir bhi chalte rahenge.';
+   return 'Could not reach the internet. Check your connection; offline commands will still keep working.';
  });
 }
 /* Voice note samajhna: transcript pehle, na mile to Gemini audio (apni key). */
@@ -3180,7 +3416,7 @@ function handleVoiceNote(audioUrl,seconds,transcript,b64,mime){
   if(txt){handle(txt,{voice:true});}
   else{
     VOICE_REPLY=true;
-    say('Awaz samajh nahi aayi. Dobara voice note bhejen ya likh dein.');
+    say('Could not understand the voice. Send the voice note again or type it.');
   }
  }
  if(transcript){go(transcript);return;}
@@ -3196,30 +3432,30 @@ function calcAnswer(t){
  var watts=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:watt|w\b)/,0);
  if(/poe/.test(t)&&cams){
    var w=watts||8,total=cams*w;
-   return 'PoE hisaab: '+cams+' camera x '+w+'W = <b>'+total.toFixed(0)+'W</b> total load. Switch ka PoE budget is se zyada hona chahiye (maslan '+(Math.ceil(total*1.25/10)*10)+'W ya bara), warna kuch camera band ho sakte hain.';
+   return 'PoE calculation: '+cams+' cameras x '+w+'W = <b>'+total.toFixed(0)+'W</b> total load. The switch PoE budget should be higher than this (for example '+(Math.ceil(total*1.25/10)*10)+'W or more), otherwise some cameras may turn off.';
  }
  if(!cams)return null;
  var per=mp>=8?12:mp>=4?5:mp>=2?3:4;
  if(/h\.?264/.test(t))per=Math.round(per*1.8*10)/10;
  var totalMbps=cams*per;
- var out=cams+' camera'+(mp?' ('+mp+'MP)':'')+' ka andaza bitrate <b>'+per+' Mbps</b> per camera, total <b>'+totalMbps+' Mbps</b> NVR incoming. 20% headroom ke saath uplink kam az kam <b>'+Math.ceil(totalMbps*1.2)+' Mbps</b> free hona chahiye.';
+ var out='Estimated bitrate for '+cams+' cameras'+(mp?' ('+mp+'MP)':'')+': <b>'+per+' Mbps</b> per camera, total <b>'+totalMbps+' Mbps</b> NVR incoming. With 20% headroom, the uplink should have at least <b>'+Math.ceil(totalMbps*1.2)+' Mbps</b> free.';
  if(days||/disk|recording|storage|hdd|tb/.test(t)){
    var d=days||7,gb=totalMbps*d*86400/8/1000;
-   out+='<br>'+d+' din recording ke liye takreeban <b>'+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB)</b> disk chahiye. 10-20% margin mila kar '+(gb*1.15/1000).toFixed(2)+' TB rakhein.';
+   out+='<br>For '+d+' days of recording you need about <b>'+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB)</b> of disk. Allow a 10-20% margin: '+(gb*1.15/1000).toFixed(2)+' TB.';
  }
- out+='<br><span style="opacity:.8">Ye ESTIMATE hai; asal Mbps camera ki Video settings / NVR channel bitrate se confirm hota hai.</span>';
+ out+='<br><span style="opacity:.8">This is an ESTIMATE; confirm the actual Mbps from the camera Video settings / NVR channel bitrate.</span>';
  return out;
 }
 var KB=[
- [/offline|band ho|nahi chal|no video|signal nahi/, 'Camera offline check, is tartib se:<br>1) PoE switch par port light aur camera ki power check karein.<br>2) Cable/connector test karein, doosri port par laga kar dekhein.<br>3) IP ping karein; reply na aaye to IP conflict ya cable masla hai.<br>4) NVR channel par IP, username, password aur protocol (ONVIF/manufacturer) dobara check karein.<br>5) AinView se scan karke dekhein camera network par nazar aata hai ya nahi.'],
- [/stutter|ruk ruk|slow|lag|freeze/, 'Camera ruk ruk kar chalna aam tor par bandwidth/uplink load hai. Har camera ka Mbps jama karein; total uplink capacity ke 70% se zyada ho to stutter hota hai. VLAN/IP series badalne se bandwidth nahi banti - rasta chaura karna padta hai: alag uplink, NVR core switch par, 10G ya LACP. AinView Bandwidth / Load page par total check karein.'],
- [/vlan|trunk|guest/, 'VLAN matlab ek switch ke andar alag alag network. AP par office + guest dono SSID hon to port <b>Trunk</b> rakhein taake dono VLAN ek cable par alag alag jayen. Guest ko camera tak rokne ke liye router/firewall par inter-VLAN block rule zaroor lagayen; sirf VLAN security nahi hai. Teen VLAN ke liye teen uplink nahi chahiye, ek trunk uplink sab le jata hai.'],
- [/poe|power.*camera|camera.*power/, 'PoE mein do cheezein dekhein: per-port watt (aam camera 6-12W, PTZ zyada) aur switch ka total PoE budget. Total load budget se zyada ho to kuch port band ho jate hain. Maslan likhein: "16 camera poe" to main hisaab kar dungi.'],
- [/ip conflict|duplicate ip|same ip/, 'IP conflict ki nishani: camera kabhi aata hai kabhi jata hai, ping reply time badalta hai. Hal: scan karke duplicate IP dhundein, har camera ko static IP ya DHCP reservation dein, aur range ka record rakhein. AinView Batch IP Plan se saaf plan ban sakta hai.'],
- [/recording nahi|record nahi|not recording|playback/, 'NVR recording na kare to check karein: HDD status/health aur format, recording schedule on hai ya nahi, channel recording enable, date/time sahi, aur disk full par overwrite setting. Pehle live view confirm karein, phir playback.'],
- [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset sirf official tareeqay se hota hai:<br><b>Hikvision:</b> SADP/HiTools mein Forgot Password, XML/QR export, supplier ko bhejein, key mile to wahi apply karein.<br><b>Dahua:</b> ConfigTool/DMSS QR ya NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>AinView Device Reset page request tayyar kar deta hai. Main password crack ya bypass nahi karti.'],
- [/subnet|usable ip|kitne ip|24/, '/24 subnet mein 256 address hote hain: .0 network, .255 broadcast, gateway aam tor par .1. Camera ke liye takreeban <b>253 IP</b> bachte hain. 300 camera ek /24 mein nahi aayenge; doosra subnet ya /23 chahiye.'],
- [/bitrate|mbps.*camera|camera.*mbps/, 'Camera ka Mbps dekhne ke tareeqay: NVR channel bitrate/throughput screen, camera web page Video settings mein Max Bitrate (CBR fixed rehta hai, VBR scene ke hisaab se badalta hai), ya managed switch port statistics. Andaza: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
+ [/offline|band ho|nahi chal|no video|signal nahi/, 'Camera offline checks, in this order:<br>1) Check the port light on the PoE switch and the camera power.<br>2) Test the cable/connector; try another port.<br>3) Ping the IP; no reply means an IP conflict or a cable problem.<br>4) Recheck the IP, username, password and protocol (ONVIF/manufacturer) on the NVR channel.<br>5) Scan with AinView to see whether the camera appears on the network.'],
+ [/stutter|ruk ruk|slow|lag|freeze/, 'A stuttering camera is usually bandwidth/uplink load. Add up the Mbps of every camera; stuttering happens when the total is over 70% of uplink capacity. Changing the VLAN/IP series does not create bandwidth - the path must be widened: a separate uplink, the NVR on the core switch, 10G or LACP. Check the total on the AinView Bandwidth / Load page.'],
+ [/vlan|trunk|guest/, 'A VLAN means separate networks inside one switch. If the AP has both office and guest SSIDs, keep the port as <b>Trunk</b> so both VLANs travel separately on one cable. To stop guests reaching the cameras, always add an inter-VLAN block rule on the router/firewall; a VLAN alone is not security. Three VLANs do not need three uplinks; one trunk uplink carries them all.'],
+ [/poe|power.*camera|camera.*power/, 'With PoE, check two things: per-port watts (a normal camera is 6-12W, PTZ more) and the switch total PoE budget. If the total load exceeds the budget, some ports turn off. For example, write "16 camera poe" and I will calculate it.'],
+ [/ip conflict|duplicate ip|same ip/, 'Signs of an IP conflict: the camera comes and goes, and ping reply times change. Fix: scan to find the duplicate IP, give every camera a static IP or DHCP reservation, and keep a record of the range. AinView Batch IP Plan can make a clean plan.'],
+ [/recording nahi|record nahi|not recording|playback/, 'If the NVR is not recording, check: HDD status/health and format, whether the recording schedule is on, channel recording enabled, correct date/time, and the overwrite setting when the disk is full. Confirm live view first, then playback.'],
+ [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset is done only through the official process:<br><b>Hikvision:</b> Forgot Password in SADP/HiTools, export the XML/QR, send it to the supplier, and apply the key you receive.<br><b>Dahua:</b> ConfigTool/DMSS QR or the NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>The AinView Device Reset page prepares the request. I do not crack or bypass passwords.'],
+ [/subnet|usable ip|kitne ip|24/, 'A /24 subnet has 256 addresses: .0 network, .255 broadcast, and the gateway is usually .1. About <b>253 IPs</b> are left for cameras. 300 cameras will not fit in one /24; you need another subnet or a /23.'],
+ [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
 ];
 function savedDevices(){
  try{var d=JSON.parse(localStorage.getItem('netvora_devices')||'[]');if(Array.isArray(d)&&d.length)return Promise.resolve(d);}catch(e){}
@@ -3264,27 +3500,27 @@ function savedAnswer(t){
  return savedDevices().then(function(list){
   CTX.lastSaved=list;
   var b=savedBreakdown(list);
-  if(!b.total)return 'Saved Devices mein abhi koi device nahi hai Mussawar. Scan karke Save dabao, phir main gin kar bata dungi.';
+  if(!b.total)return 'There are no devices in Saved Devices yet, Mussawar. Scan and tap Save, then I will count and tell you.';
   function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' <b>'+o[k]+'</b>';}).join(', ');}
   var want=/\bnvr\b/.test(t)?'NVR':/\b(dvr|xvr)\b/.test(t)?'DVR':/camera|cam\b/.test(t)?'Camera':'';
   var brandWant='';Object.keys(b.brands).forEach(function(br){if(t.indexOf(br.toLowerCase())>=0)brandWant=br;});
-  var head='Total saved device <b>'+b.total+'</b> hain Mussawar.<br>Type: '+part(b.kinds)+'.<br>Brand: '+part(b.brands)+'.';
+  var head='Total saved devices: <b>'+b.total+'</b>, Mussawar.<br>Type: '+part(b.kinds)+'.<br>Brand: '+part(b.brands)+'.';
   if(b.online||b.offline)head+='<br>Online <b>'+b.online+'</b>, Offline <b>'+b.offline+'</b>.';
   var match=list.filter(function(d){return (!want||deviceKind(d)===want)&&(!brandWant||deviceBrand(d)===brandWant);});
   if((want||brandWant)&&match.length){
-    head+='<br><br>'+(want||brandWant)+' wale <b>'+match.length+'</b>:<br>'+match.slice(0,16).map(function(d){
+    head+='<br><br>'+(want||brandWant)+' matching <b>'+match.length+'</b>:<br>'+match.slice(0,16).map(function(d){
       return '&bull; <b>'+esc(d.name||d.hostname||d.ip||'Device')+'</b> '+esc(d.ip||'')+' '+esc(deviceBrand(d))+(d.model?' '+esc(d.model):'');
     }).join('<br>');
   }
-  head+='<br>Saved Devices page par filter bhi laga diye hain: All / Camera / NVR / DVR / Brand / Online / Offline, search ke saath.';
+  head+='<br>Filters are also set on the Saved Devices page: All / Camera / NVR / DVR / Brand / Online / Offline, with search.';
   return head;
  });
 }
 function searchSaved(q){
  return savedDevices().then(function(list){
   var hits=list.filter(function(d){return JSON.stringify(d).toLowerCase().indexOf(q)>=0;});
-  if(!hits.length)return 'Saved Devices mein "'+esc(q)+'" nahi mila. Total saved: '+list.length+'.';
-  return 'Saved Devices mein '+hits.length+' mila:<br>'+hits.slice(0,8).map(function(d){
+  if(!hits.length)return '"'+esc(q)+'" was not found in Saved Devices. Total saved: '+list.length+'.';
+  return 'Found '+hits.length+' in Saved Devices:<br>'+hits.slice(0,8).map(function(d){
    return '&bull; <b>'+esc(d.name||d.ip||'Device')+'</b> '+esc(d.ip||'')+' '+esc(d.brand||d.type||'')+(d.mac?' MAC '+esc(d.mac):'');
   }).join('<br>');
  });
@@ -3356,9 +3592,9 @@ function entryAnswer(e){
      +'<button type="button" class="ainvChip" data-ainv-show="1">Show</button>'
      +'<button type="button" class="ainvChip" data-ainv-copy="1">Copy Password</button>';
  }
- if(!user&&!pass)html+='Is entry mein username/password save nahi hai Mussawar. Site Vault mein is entry ko khol kar username/password likh kar save kar do, phir main yahin bata dungi.';
- else if(!pass)html+='Is entry mein password save nahi hai.';
- else if(!user)html+='<br>Is entry mein username save nahi hai.';
+ if(!user&&!pass)html+='No username/password is saved in this entry, Mussawar. Open this entry in Site Vault, enter the username/password and save it, then I will tell you here.';
+ else if(!pass)html+='No password is saved in this entry.';
+ else if(!user)html+='<br>No username is saved in this entry.';
  return html;
 }
 function wireEntryButtons(){
@@ -3379,7 +3615,7 @@ function wireEntryButtons(){
      var v=entryPass(CTX.lastEntry);
      if(window.Android&&Android.copyText)Android.copyText(v);
      else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v);
-     b.textContent='Copy ho gaya';
+     b.textContent='Copied';
    };
  });
 }
@@ -3390,31 +3626,31 @@ function vaultLookup(t){
  if(!st||!st.pin){
    openPage('vault');
    setTimeout(function(){prefillVaultSearch(q);},400);
-   return 'Vault locked hai, PIN se kholo phir bataungi. Site Vault khol diya hai'+(q?' aur "'+esc(q)+'" search laga di hai':'')+'. Vault khulne ke baad yahi sawal dobara poochh lena, jawab chat mein dungi.';
+   return 'The vault is locked; unlock it with your PIN and I will tell you. Opened Site Vault'+(q?' and set the search to "'+esc(q)+'"':'')+'. After the vault opens, ask the same question again and I will answer in chat.';
  }
  if(!q){
-   return 'Kis site ka check karun? Naam batao, maslan: "bcg sharjah camp password batao". Vault mein '+(st.entries||[]).length+' entries hain.';
+   return 'Which site should I check? Tell me the name, for example: "bcg sharjah camp password". There are '+(st.entries||[]).length+' entries in the vault.';
  }
  prefillVaultSearch(q);
  var matches=vaultMatches(q,t)||[];
  CTX.lastMatches=matches;
  if(!matches.length){
    var near=(st.entries||[]).filter(function(e){return String(e.site||'').toLowerCase().indexOf(q.split(' ')[0])>=0;}).slice(0,5);
-   return 'Vault mein "'+esc(q)+'" nahi mila Mussawar.'+(near.length?'<br>Qareebi naam ye hain:<br>'+near.map(function(e){return '&bull; <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'');}).join('<br>')+'<br>In mein se konsi site hai, naam bol do.':' Site ka naam thoda aur saaf batao.');
+   return '"'+esc(q)+'" was not found in the vault, Mussawar.'+(near.length?'<br>Nearby names are:<br>'+near.map(function(e){return '&bull; <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'');}).join('<br>')+'<br>Which of these sites is it? Tell me the name.':' Please give the site name a little more clearly.');
  }
  if(matches.length===1){
-   return 'Mil gaya:<br>'+entryAnswer(matches[0]);
+   return 'Found:<br>'+entryAnswer(matches[0]);
  }
- return 'Vault mein "'+esc(q)+'" ki '+matches.length+' entries mili hain, konsi wali?<br>'
+ return 'Found '+matches.length+' entries for "'+esc(q)+'" in the vault. Which one?<br>'
    +matches.map(function(e,i){
      var u=entryUser(e);
      return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.deviceType?' ('+esc(e.deviceType)+')':'')+(u?' — '+esc(u):'')+(e.ip?' — '+esc(e.ip):'');
    }).join('<br>')
-   +'<br>"pehla wala" ya number bol do, usi ka password bata dungi.';
+   +'<br>Say "first one" or the number, and I will tell you that password.';
 }
 function searchVault(q){return vaultLookup('site vault mein '+q+' dhundo');}
 function helpText(){
- return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "nvr compare karo" - NVR list vs network scan<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop slow hai check karo" / "chrome open nahi ho raha check karo" (laptop par)<br>&bull; "full control: Notepad kholo aur Salam likho" (laptop screen dekh kar control)<br>&bull; "vlc install karo" / "ye file delete karo" - pehle confirm karungi<br>&bull; Koi bhi CCTV/network sawal online poochhein';
+ return 'I am <b>AinV Ai</b>. When online, I think and search with Gemini to answer; offline, I search the app data.<br>&bull; "scan"<br>&bull; "show saved devices" or "search 192.168.0.169"<br>&bull; "show the al ghurair password" (Roman Urdu spellings also work)<br>&bull; "nvr compare" - NVR list vs network scan<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 days recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop is slow, check it" (on the laptop)<br>&bull; "full control: open Notepad and type Salam" (control by looking at the laptop screen)<br>&bull; "install vlc" / "delete this file" - I will confirm first<br>&bull; Ask any CCTV/network question online';
 }
 /* Laptop control (desktop only): diagnose bina confirm, action confirm ke baad.
    Whitelist actions backend mein hain; Gemini output se kabhi command nahi chalti. */
@@ -3422,23 +3658,23 @@ function laptopPost(path,body){
  return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
   .then(function(r){return r.json();});
 }
-function laptopOnly(){return 'Ye laptop wala kaam hai Mussawar, phone se nahi hoga. Laptop par AinView khol kar AinV Ai ko yahi bolo, main wahan check karke bata dungi.';}
+function laptopOnly(){return 'This is a laptop task, Mussawar; it cannot be done from the phone. Open AinView on the laptop and tell AinV Ai the same thing, and I will check and tell you there.';}
 function fmtDiagnose(d){
  var h='<b>Laptop diagnosis</b><br>';
  if(d.os)h+='System: '+esc(d.os)+'<br>';
  if(d.cpu_pct!=null)h+='CPU load: <b>'+esc(d.cpu_pct)+'%</b> ('+esc(d.cpu_cores)+' cores)<br>';
  else if(d.load)h+='CPU load average: <b>'+esc(d.load.join(', '))+'</b> ('+esc(d.cpu_cores)+' cores)<br>';
- if(d.ram_total_gb)h+='RAM: <b>'+esc(d.ram_total_gb-d.ram_free_gb)+' / '+esc(d.ram_total_gb)+' GB</b> use ('+esc(d.ram_used_pct)+'%)<br>';
+ if(d.ram_total_gb)h+='RAM: <b>'+esc(d.ram_total_gb-d.ram_free_gb)+' / '+esc(d.ram_total_gb)+' GB</b> used ('+esc(d.ram_used_pct)+'%)<br>';
  if(d.disk&&d.disk.total_gb)h+='Disk: <b>'+esc(d.disk.free_gb)+' GB free</b> / '+esc(d.disk.total_gb)+' GB ('+esc(d.disk.used_pct)+'% full)<br>';
  if(d.battery_pct)h+='Battery: <b>'+esc(d.battery_pct)+'%</b><br>';
  if(d.startup_count)h+='Startup programs: '+esc(d.startup_count)+'<br>';
- if(d.top&&d.top.length)h+='Sab se zyada load walay program:<br>'+d.top.map(function(p){return '&bull; <b>'+esc(p.name)+'</b> — RAM '+esc(p.ram_mb)+' MB'+(p.cpu_pct?' , CPU '+esc(p.cpu_pct)+'%':'');}).join('<br>')+'<br>';
- if(d.notes&&d.notes.length)h+='<b>Natija:</b> '+esc(d.notes.join(' '));
+ if(d.top&&d.top.length)h+='Top programs by load:<br>'+d.top.map(function(p){return '&bull; <b>'+esc(p.name)+'</b> — RAM '+esc(p.ram_mb)+' MB'+(p.cpu_pct?' , CPU '+esc(p.cpu_pct)+'%':'');}).join('<br>')+'<br>';
+ if(d.notes&&d.notes.length)h+='<b>Result:</b> '+esc(d.notes.join(' '));
  return h;
 }
 function confirmAction(action,target,label){
  CTX.pendingAction={action:action,target:target};
- return label+'<br><b>Kar dun?</b> "haan" bolo to karungi, "nahi" bolo to ruk jaungi.';
+ return label+'<br><b>Shall I do it?</b> Say "yes" and I will do it; say "no" and I will stop.';
 }
 function laptopRoute(t,text){
  var fcAns=fcRoute(t,text);
@@ -3446,63 +3682,63 @@ function laptopRoute(t,text){
  var m;
  if(/\b(laptop|pc|computer|system)\b/.test(t)&&/(slow|hang|check|diagnos|error|masla|theek|tez)/.test(t)&&!/install|uninstall|delete/.test(t)){
    if(isAndroid)return laptopOnly();
-   say('Laptop check kar rahi hun...');
+   say('Checking the laptop...');
    laptopPost('/api/laptop/diagnose').then(function(d){say(fmtDiagnose(d));})
-    .catch(function(){say('Laptop diagnosis nahi ho saka. AinView dobara khol kar try karo.');});
+    .catch(function(){say('Laptop diagnosis could not be done. Reopen AinView and try again.');});
    return '';
  }
  if(/(network|internet|wifi|wi-fi).*(check|slow|nahi|masla)|check.*(network|internet|wifi)/.test(t)){
    if(isAndroid)return laptopOnly();
-   say('Network check kar rahi hun...');
+   say('Checking the network...');
    laptopPost('/api/laptop/network').then(function(d){
-     say('<b>Network check</b><br>'+(d.ip?'Laptop IP: <b>'+esc(d.ip)+'</b><br>':'')+(d.gateway?'Gateway: <b>'+esc(d.gateway)+'</b>'+(d.gateway_ms>=0?' ('+esc(d.gateway_ms)+' ms)':' (reply nahi)')+'<br>':'')+(d.ssid?'Wi-Fi: <b>'+esc(d.ssid)+'</b>'+(d.signal?' signal '+esc(d.signal):'')+'<br>':'')+(d.interface?'Interface: '+esc(d.interface)+'<br>':'')+'Internet ping: <b>'+(d.internet_ms>=0?esc(d.internet_ms)+' ms':'reply nahi')+'</b><br>'+esc(d.message||''));
-   }).catch(function(){say('Network check nahi ho saka.');});
+     say('<b>Network check</b><br>'+(d.ip?'Laptop IP: <b>'+esc(d.ip)+'</b><br>':'')+(d.gateway?'Gateway: <b>'+esc(d.gateway)+'</b>'+(d.gateway_ms>=0?' ('+esc(d.gateway_ms)+' ms)':' (no reply)')+'<br>':'')+(d.ssid?'Wi-Fi: <b>'+esc(d.ssid)+'</b>'+(d.signal?' signal '+esc(d.signal):'')+'<br>':'')+(d.interface?'Interface: '+esc(d.interface)+'<br>':'')+'Internet ping: <b>'+(d.internet_ms>=0?esc(d.internet_ms)+' ms':'no reply')+'</b><br>'+esc(d.message||''));
+   }).catch(function(){say('Network check could not be done.');});
    return '';
  }
  m=t.match(/^(.+?)\s+(?:app\s+)?(?:open nahi ho raha|open nahi hota|nahi khul raha|error aa raha hai|error check karo|check karo)$/);
  if(m&&!/laptop|pc|computer|camera|nvr|site|vault/.test(m[1])){
    if(isAndroid)return laptopOnly();
    var appName=m[1].replace(/\b(app|software|program)\b/g,'').trim();
-   say(esc(appName)+' check kar rahi hun...');
-   laptopPost('/api/laptop/app-check',{name:appName}).then(function(d){say(esc(d.message||'Check ho gaya.'));})
-    .catch(function(){say('App check nahi ho saka.');});
+   say('Checking '+esc(appName)+'...');
+   laptopPost('/api/laptop/app-check',{name:appName}).then(function(d){say(esc(d.message||'Check done.'));})
+    .catch(function(){say('App check could not be done.');});
    return '';
  }
  m=t.match(/^(.+?)\s+install\s+karo$/)||text.match(/install\s+(?:karo|kar do)\s*:?\s*(.+)$/i)||text.match(/^install\s+(.+)$/i);
  if(/install/.test(t)&&!/uninstall/.test(t)&&m){
    if(isAndroid)return laptopOnly();
    var ins=m[1].replace(/\b(karo|kar do|please)\b/gi,'').trim();
-   if(ins)return confirmAction('install',ins,'<b>'+esc(ins)+'</b> laptop par install karungi (winget se). Windows admin permission mange to Yes dabana hoga.');
+   if(ins)return confirmAction('install',ins,'I will install <b>'+esc(ins)+'</b> on the laptop (via winget). If Windows asks for admin permission, you will need to tap Yes.');
  }
  m=t.match(/^(.+?)\s+uninstall\s+karo$/)||text.match(/uninstall\s+(?:karo|kar do)\s*:?\s*(.+)$/i)||text.match(/^uninstall\s+(.+)$/i);
  if(/uninstall/.test(t)&&m){
    if(isAndroid)return laptopOnly();
    var un=m[1].replace(/\b(karo|kar do|please)\b/gi,'').trim();
-   if(un)return confirmAction('uninstall',un,'<b>'+esc(un)+'</b> laptop se uninstall karungi.');
+   if(un)return confirmAction('uninstall',un,'I will uninstall <b>'+esc(un)+'</b> from the laptop.');
  }
  m=text.match(/(https?:\/\/\S+)/);
  if(m&&/download/.test(t)){
    if(isAndroid)return laptopOnly();
-   return confirmAction('download',m[1],'Ye file laptop ke Downloads folder mein download karungi:<br>'+esc(m[1]));
+   return confirmAction('download',m[1],'I will download this file to the laptop Downloads folder:<br>'+esc(m[1]));
  }
  m=text.match(/delete\s+(?:karo|kar do)?\s*:?\s*(.+)$/i);
  if(/delete/.test(t)&&m){
    if(isAndroid)return laptopOnly();
    var del=m[1].trim();
-   return confirmAction('delete',del,'Ye delete karke Recycle Bin mein bhejungi:<br><b>'+esc(del)+'</b>');
+   return confirmAction('delete',del,'I will delete this and send it to the Recycle Bin:<br><b>'+esc(del)+'</b>');
  }
  m=t.match(/^(.+?)\s+(?:band karo|kill karo|close karo)$/);
  if(m&&!/camera|nvr|vault|chat/.test(m[1])){
    if(isAndroid)return laptopOnly();
-   return confirmAction('kill',m[1].trim(),'<b>'+esc(m[1].trim())+'</b> program band karungi. Us mein unsaved kaam ho to wo ja sakta hai.');
+   return confirmAction('kill',m[1].trim(),'I will close the <b>'+esc(m[1].trim())+'</b> program. Any unsaved work in it may be lost.');
  }
  m=text.match(/^(?:open|kholo)\s+(.+)$/i);
  if(m&&!/vault|scanner|saved|bandwidth|calculator|batch|reset|home|site/.test(t)){
    if(isAndroid)return laptopOnly();
    var op=m[1].trim();
-   say(esc(op)+' khol rahi hun...');
-   laptopPost('/api/laptop/action',{action:'open',target:op}).then(function(d){say(esc(d.message||'Ho gaya.'));})
-    .catch(function(){say('Open nahi ho saka.');});
+   say('Opening '+esc(op)+'...');
+   laptopPost('/api/laptop/action',{action:'open',target:op}).then(function(d){say(esc(d.message||'Done.'));})
+    .catch(function(){say('Could not open it.');});
    return '';
  }
  return null;
@@ -3520,10 +3756,10 @@ function fcLog(msg){
 }
 function fcPanelHtml(task){
  return '<b>Full Control Mode</b> (laptop)<br>'
- +'<span style="opacity:.85">Main screen dekh kar mouse/keyboard chalaungi. '
- +'Screen par password ya private cheez ho to pehle band kar do, kyunki screen ki photo Gemini ko jayegi. '
- +'Delete/send/payment/install se pehle ruk kar tumhari haan lungi. Mouse tum hilao ge to control tumhara, main ruk jaungi.</span><br>'
- +'<input id="fcTask" value="'+esc(task||'')+'" placeholder="Kaam likho, maslan: Notepad kholo aur Salam likho" style="width:100%;box-sizing:border-box;margin:8px 0;padding:9px;border-radius:8px">'
+ +'<span style="opacity:.85">I will look at the screen and control the mouse/keyboard. '
+ +'If a password or anything private is on screen, close it first, because a screenshot will go to Gemini. '
+ +'Before delete/send/payment/install I will stop and ask for your approval. If you move the mouse, control is yours and I will stop.</span><br>'
+ +'<input id="fcTask" value="'+esc(task||'')+'" placeholder="Type the task, for example: open Notepad and type Salam" style="width:100%;box-sizing:border-box;margin:8px 0;padding:9px;border-radius:8px">'
  +'<button type="button" id="fcStart" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">Start</button> '
  +'<button type="button" id="fcStop" style="background:#b91c1c;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">STOP</button> '
  +'<span id="fcState" style="opacity:.85"></span>'
@@ -3539,7 +3775,7 @@ function fcState(t){var el=$('fcState');if(el)el.textContent=t;}
 function fcStop(why){
  FC.running=false;FC.pending=null;
  var c=$('fcConfirm');if(c)c.innerHTML='';
- fcState('Ruk gayi hun.');
+ fcState('Stopped.');
  fcLog('STOP: '+(why||'user'));
  if(!isAndroid)laptopPost('/api/laptop/fc/stop',{reason:why||'user'}).catch(function(){});
 }
@@ -3549,7 +3785,7 @@ function fcParseAction(text){
  try{return JSON.parse(m[0]);}catch(e){return null;}
 }
 function fcGeminiAction(shot){
- var prompt='Tum AinV Ai Full Control ho. User ka kaam: "'+FC.task+'". '
+ var prompt='Tum AinV Ai Full Control ho. User ka kaam: "'+FC.task+'". '+(LANG==='en'?'Write done/ask messages in English. ':'')
   +'Screenshot dekho aur sirf EK agla action JSON mein do, koi extra text nahi. '
   +'Coordinates x,y 0 se 1000 ke darmiyan (0,0 upar-left, 1000,1000 neeche-right). '
   +'Allowed action: click, double_click, right_click, type, key, scroll, open_app, wait, done, ask. '
@@ -3567,42 +3803,42 @@ function fcGeminiAction(shot){
    {text:prompt}]}]})
  }).then(function(r){return r.json().then(function(j){return {status:r.status,json:j};});})
  .then(function(res){
-  if(res.status!==200)throw new Error('Gemini error '+res.status+' (key/quota/internet check karo)');
+  if(res.status!==200)throw new Error('Gemini error '+res.status+' (check key/quota/internet)');
   var c=res.json&&res.json.candidates&&res.json.candidates[0];
   var parts=c&&c.content&&c.content.parts||[];
   var out=parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
   var a=fcParseAction(out);
-  if(!a)throw new Error('Model ka action samajh nahi aaya, ruk gayi hun.');
+  if(!a)throw new Error('The model action was not understood; stopping.');
   return a;
  });
 }
 function fcConfirm(action){
  return new Promise(function(resolve){
   var box=$('fcConfirm');if(!box){resolve(false);return;}
-  box.innerHTML='<div style="margin-top:8px"><b>Kar dun?</b> '+esc(action.target||action.reason||action.action)
-   +'<br><button type="button" id="fcYes" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">Haan, kar do</button> '
-   +'<button type="button" id="fcNo" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">Nahi, ruko</button></div>';
+  box.innerHTML='<div style="margin-top:8px"><b>Shall I do it?</b> '+esc(action.target||action.reason||action.action)
+   +'<br><button type="button" id="fcYes" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">Yes, do it</button> '
+   +'<button type="button" id="fcNo" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">No, stop</button></div>';
   $('fcYes').onclick=function(){box.innerHTML='';resolve(true);};
   $('fcNo').onclick=function(){box.innerHTML='';resolve(false);};
  });
 }
 function fcStep(){
  if(!FC.running)return Promise.resolve();
- if(FC.steps>=FC.maxSteps){fcLog('Step limit poori, ruk gayi hun.');fcStop('step limit');return Promise.resolve();}
- fcState('Screen dekh rahi hun... step '+(FC.steps+1)+'/'+FC.maxSteps);
+ if(FC.steps>=FC.maxSteps){fcLog('Step limit reached; stopping.');fcStop('step limit');return Promise.resolve();}
+ fcState('Looking at the screen... step '+(FC.steps+1)+'/'+FC.maxSteps);
  return laptopPost('/api/laptop/fc/screenshot').then(function(shot){
   if(!FC.running)return null;
-  if(!shot.ok)throw new Error(shot.message||'Screenshot nahi mila.');
+  if(!shot.ok)throw new Error(shot.message||'Screenshot not received.');
   return fcGeminiAction(shot);
  }).then(function(action){
   if(!action||!FC.running)return null;
-  fcLog('Soch: '+(action.action||'')+' '+(action.target||action.app||action.message||''));
-  if(action.action==='done'){fcLog('Kaam ho gaya: '+(action.message||''));fcStop('done');return null;}
-  if(action.action==='ask'){fcLog('Ruk kar pooch rahi hun: '+(action.message||'samajh nahi aaya'));fcStop('ask');return null;}
+  fcLog('Thinking: '+(action.action||'')+' '+(action.target||action.app||action.message||''));
+  if(action.action==='done'){fcLog('Done: '+(action.message||''));fcStop('done');return null;}
+  if(action.action==='ask'){fcLog('Stopping to ask: '+(action.message||'not understood'));fcStop('ask');return null;}
   return laptopPost('/api/laptop/fc/action',{action:action,confirm:false}).then(function(r){
    if(r.need_confirm){
     return fcConfirm(r.action||action).then(function(yes){
-     if(!yes||!FC.running){fcLog('Tum ne mana kiya, nahi kiya.');fcStop('confirm nahi');return null;}
+     if(!yes||!FC.running){fcLog('You said no, so I did not do it.');fcStop('not confirmed');return null;}
      return laptopPost('/api/laptop/fc/action',{action:action,confirm:true});
     });
    }
@@ -3610,34 +3846,34 @@ function fcStep(){
   });
  }).then(function(r){
   if(!r||!FC.running)return null;
-  if(r.stopped){fcLog(r.message||'Ruk gayi hun.');FC.running=false;fcState('Ruk gayi hun.');return null;}
-  if(!r.ok)throw new Error(r.message||'Action fail ho gaya.');
+  if(r.stopped){fcLog(r.message||'Stopped.');FC.running=false;fcState('Stopped.');return null;}
+  if(!r.ok)throw new Error(r.message||'The action failed.');
   FC.steps++;
-  fcLog('Ho gaya: '+(r.log_entry||r.message||''));
+  fcLog('Done: '+(r.log_entry||r.message||''));
   return new Promise(function(res){setTimeout(res,700);}).then(fcStep);
  }).catch(function(e){
-  fcLog('Masla: '+(e&&e.message||e));
+  fcLog('Problem: '+(e&&e.message||e));
   fcStop('error');
  });
 }
 function fcStart(task){
  task=String(task||'').trim();
  if(isAndroid){say(laptopOnly());return;}
- if(!task){fcLog('Pehle kaam likho, phir Start dabao.');return;}
- if(!geminiKey()){fcLog('Full Control ke liye Settings mein apni free Gemini API key dalo. Key ke baghair screen samajh nahi sakti, aur nakli control nahi chalaungi.');return;}
- if(typeof navigator!=='undefined'&&navigator.onLine===false){fcLog('Internet nahi hai, Full Control online Gemini se chalta hai. Internet on karke dobara try karo.');return;}
+ if(!task){fcLog('Type the task first, then tap Start.');return;}
+ if(!geminiKey()){fcLog('For Full Control, add your free Gemini API key in Settings. Without a key I cannot understand the screen, and I will not run fake control.');return;}
+ if(typeof navigator!=='undefined'&&navigator.onLine===false){fcLog('There is no internet; Full Control runs with online Gemini. Turn the internet on and try again.');return;}
  FC.task=task;FC.steps=0;FC.running=true;
- fcState('Chal raha hai...');
- fcLog('Shuru: '+task);
+ fcState('Running...');
+ fcLog('Starting: '+task);
  laptopPost('/api/laptop/fc/start',{task:task}).then(function(){return fcStep();})
-  .catch(function(){fcLog('Laptop backend se rabta nahi hua. AinView dobara khol kar try karo.');FC.running=false;});
+  .catch(function(){fcLog('Could not reach the laptop backend. Reopen AinView and try again.');FC.running=false;});
 }
 function fcRoute(t,text){
  var m=text.match(/full\s*control\s*(?:mode)?\s*:?\s*(.*)$/i)
   ||text.match(/screen\s+dekh\s+kar\s+(.+)$/i)
   ||text.match(/laptop\s+control\s+karo\s*:?\s*(.*)$/i);
  if(!m&&!/full control|jarvis/.test(t))return null;
- if(isAndroid)return 'Full Control is phase mein sirf laptop (Windows) par hai Mussawar, phone par nakli control nahi chalaungi. Laptop par AinView khol kar AinV Ai ko bolo: "full control: Notepad kholo aur Salam likho". Phone control Android ki had ke saath baad wale phase mein ayega.';
+ if(isAndroid)return 'In this phase Full Control is only on the laptop (Windows), Mussawar; I will not run fake control on the phone. Open AinView on the laptop and tell AinV Ai: "full control: open Notepad and type Salam". Phone control will come in a later phase within Android limits.';
  var task=(m&&m[1]||'').trim();
  say(fcPanelHtml(task));
  setTimeout(fcWire,50);
@@ -3701,12 +3937,12 @@ function resetEmailDraft(d){
  return {to:d.supportEmail||'',subject:subject,body:body};
 }
 function resetApplyGuide(brand,type){
- if(brand==='Hikvision')return 'Key mil gaya hai to SADP/HiTools mein wahi device select karo, Forgot Password > Input Key (ya Import encrypted XML), key paste karo, naya strong password set karke Confirm karo. Device reboot mat karna tha export ke baad. Reset ke baad GUID export karo, reserved email aur security questions set karo.';
- if(brand==='Dahua')return (type==='NVR'||type==='DVR')?'NVR local GUI Forgot Password mein code enter karo, naya strong password set karo, reserved email aur security questions set karo. Phir har channel check karo: jin cameras ka password alag tha wo offline ho sakte hain, unka password NVR channel settings mein update karo.':'ConfigTool mein result.xml import karo (ya web/DMSS code enter karo), naya strong password set karke Finish karo. Reserved email set karo taake agli dafa QR se ho jaye.';
- if(brand==='UNV')return 'Device Forgot Password page par security code / temporary password enter karo, login karke naya strong password set karo, linked email bind karo.';
- if(brand==='Wisenet / Hanwha')return 'Support ki hidayat par amal karo, ya model manual ke mutabiq physical reset button se reset karke dobara activate karo aur naya admin password set karo.';
- if(brand==='CP Plus')return 'Support ka code on-screen Forgot Password mein enter karo, ya manual ke mutabiq reset button, phir activate karke naya strong password set karo aur recorder mein dobara add karo.';
- return 'Manufacturer support ki official hidayat par key/code apply karke naya strong password set karo.';
+ if(brand==='Hikvision')return 'Once you have the key, select the same device in SADP/HiTools, go to Forgot Password > Input Key (or Import encrypted XML), paste the key, set a new strong password and Confirm. The device must not have been rebooted after exporting. After the reset, export the GUID and set the reserved email and security questions.';
+ if(brand==='Dahua')return (type==='NVR'||type==='DVR')?'Enter the code in the NVR local GUI Forgot Password, set a new strong password, and set the reserved email and security questions. Then check every channel: cameras with a different password may go offline; update their password in the NVR channel settings.':'Import result.xml in ConfigTool (or enter the web/DMSS code), set a new strong password and Finish. Set the reserved email so next time it can be done by QR.';
+ if(brand==='UNV')return 'Enter the security code / temporary password on the device Forgot Password page, log in, set a new strong password, and bind the linked email.';
+ if(brand==='Wisenet / Hanwha')return 'Follow the support instructions, or reset with the physical reset button as per the model manual, activate again and set a new admin password.';
+ if(brand==='CP Plus')return 'Enter the support code in the on-screen Forgot Password, or use the reset button as per the manual, then activate, set a new strong password and add it to the recorder again.';
+ return 'Apply the key/code following the manufacturer support official instructions and set a new strong password.';
 }
 function resetAttr(s){return esc(s).split('"').join('&quot;');}
 function resetCardHtml(prefill){
@@ -3715,23 +3951,23 @@ function resetCardHtml(prefill){
  var types=['Camera (IPC)','NVR','DVR'];
  var inp='style="width:100%;box-sizing:border-box;margin:3px 0 8px;padding:9px;border-radius:8px"';
  var h='<div style="max-height:62vh;overflow-y:auto;padding-right:4px"><b>Password Reset — official process</b><br>'
-  +'Details confirm karo, main request file aur email draft tayyar kar dungi. Send tum apni email se khud karoge.<br>'
+  +'Confirm the details and I will prepare the request file and email draft. You will send it yourself from your own email.<br>'
   +'<label>Brand<select id="'+id+'Brand" '+inp+'>'+brands.map(function(b){return '<option'+(b===prefill.brand?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
   +'<label>Device type<select id="'+id+'Type" '+inp+'>'+types.map(function(b){return '<option'+(b===prefill.type?' selected':'')+'>'+b+'</option>';}).join('')+'</select></label>'
   +'<label>Model<input id="'+id+'Model" value="'+resetAttr(prefill.model||'')+'" placeholder="DS-2CD2143G2-I" '+inp+'></label>'
-  +'<label>Serial number<input id="'+id+'Serial" value="'+resetAttr(prefill.serial||'')+'" placeholder="Label par likha serial" '+inp+'></label>'
+  +'<label>Serial number<input id="'+id+'Serial" value="'+resetAttr(prefill.serial||'')+'" placeholder="Serial written on the label" '+inp+'></label>'
   +'<label>Device IP<input id="'+id+'Ip" value="'+resetAttr(prefill.ip||'')+'" placeholder="192.168.1.64" '+inp+'></label>'
   +'<label>Site / customer<input id="'+id+'Site" value="'+resetAttr(prefill.site||'')+'" '+inp+'></label>'
-  +'<label>Support / distributor email<input id="'+id+'Email" placeholder="Supplier ya brand support ki email" '+inp+'></label>'
-  +'<label>Camera/NVR label ki photo<input id="'+id+'Label" type="file" accept="image/*" capture="environment" '+inp+'></label>'
+  +'<label>Support / distributor email<input id="'+id+'Email" placeholder="Supplier or brand support email" '+inp+'></label>'
+  +'<label>Camera/NVR label photo<input id="'+id+'Label" type="file" accept="image/*" capture="environment" '+inp+'></label>'
   +'<div id="'+id+'LabelPrev"></div>'
-  +'<label style="display:block;margin:6px 0"><input id="'+id+'Auth" type="checkbox"> Ye device mere / mere client ki authorized site ka hai</label>'
-  +'<button type="button" id="'+id+'File" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">1. Request file banao</button> '
-  +'<button type="button" id="'+id+'Draft" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">2. Email draft dekho</button> '
-  +'<button type="button" id="'+id+'Mail" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">3. Email app kholo</button>'
+  +'<label style="display:block;margin:6px 0"><input id="'+id+'Auth" type="checkbox"> This device belongs to an authorized site (mine or my client).</label>'
+  +'<button type="button" id="'+id+'File" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">1. Create request file</button> '
+  +'<button type="button" id="'+id+'Draft" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">2. View email draft</button> '
+  +'<button type="button" id="'+id+'Mail" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">3. Open email app</button>'
   +'<div id="'+id+'Out" style="margin-top:8px"></div>'
-  +'<hr><b>Key/code mil jaye to</b><br><label>Reset key/code (save nahi hoga)<input id="'+id+'Key" '+inp+'></label>'
-  +'<button type="button" id="'+id+'Apply" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">Key apply karne ka tareeqa</button>'
+  +'<hr><b>When you get the key/code</b><br><label>Reset key/code (will not be saved)<input id="'+id+'Key" '+inp+'></label>'
+  +'<button type="button" id="'+id+'Apply" class="ainvChip" style="color:#5eead4;background:rgba(14,116,144,.35)">How to apply the key</button>'
   +'<div id="'+id+'ApplyOut" style="margin-top:8px"></div>';
  setTimeout(function(){wireResetCard(id);},60);
  return h+'</div>';
@@ -3748,14 +3984,14 @@ function wireResetCard(id){
   var d=data(),miss=[];
   if(!d.model)miss.push('Model');if(!d.serial)miss.push('Serial number');if(!d.ip)miss.push('Device IP');
   var auth=$(id+'Auth');
-  if(!auth||!auth.checked)miss.push('Authorized site confirm');
-  if(miss.length){$(id+'Out').innerHTML='Pehle ye bharo: <b>'+esc(miss.join(', '))+'</b>';return null;}
+  if(!auth||!auth.checked)miss.push('Authorized site confirmation');
+  if(miss.length){$(id+'Out').innerHTML='Please fill these first: <b>'+esc(miss.join(', '))+'</b>';return null;}
   return d;
  }
  var lab=$(id+'Label');
  if(lab)lab.onchange=function(){
   var f=lab.files&&lab.files[0],p=$(id+'LabelPrev');
-  if(f&&p)p.innerHTML='<img alt="Label photo" style="max-width:100%;border-radius:10px" src="'+URL.createObjectURL(f)+'"><br>Label photo attach ho gayi: '+esc(f.name);
+  if(f&&p)p.innerHTML='<img alt="Label photo" style="max-width:100%;border-radius:10px" src="'+URL.createObjectURL(f)+'"><br>Label photo attached: '+esc(f.name);
  };
  var bf=$(id+'File');
  if(bf)bf.onclick=function(){
@@ -3764,29 +4000,29 @@ function wireResetCard(id){
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([f.content],{type:'application/xml'}));
   a.download=f.name;document.body.appendChild(a);a.click();a.remove();
-  $(id+'Out').innerHTML='Request file ban gayi: <b>'+esc(f.name)+'</b> (download ho gayi).<br>'+esc(resetNote(d.brand,d.type));
+  $(id+'Out').innerHTML='Request file created: <b>'+esc(f.name)+'</b> (downloaded).<br>'+esc(resetNote(d.brand,d.type));
  };
  var bd=$(id+'Draft');
  if(bd)bd.onclick=function(){
   var d=check();if(!d)return;
   var e=resetEmailDraft(d),f=resetFile(d);
-  $(id+'Out').innerHTML='<b>Email draft</b><br>To: '+esc(e.to||'(support/distributor email upar likho)')
-   +'<br>Subject: '+esc(e.subject)+'<br>Attach: '+esc(f.name)+(d.label?' + label photo':' (label photo abhi attach nahi)')
+  $(id+'Out').innerHTML='<b>Email draft</b><br>To: '+esc(e.to||'(enter the support/distributor email above)')
+   +'<br>Subject: '+esc(e.subject)+'<br>Attach: '+esc(f.name)+(d.label?' + label photo':' (label photo not attached yet)')
    +'<pre style="white-space:pre-wrap;background:rgba(0,0,0,.25);padding:9px;border-radius:8px">'+esc(e.body)+'</pre>';
  };
  var bm=$(id+'Mail');
  if(bm)bm.onclick=function(){
   var d=check();if(!d)return;
-  if(!d.supportEmail){$(id+'Out').innerHTML='Support/distributor ki email upar likho, phir email app khulega.';return;}
+  if(!d.supportEmail){$(id+'Out').innerHTML='Enter the support/distributor email above, then the email app will open.';return;}
   var e=resetEmailDraft(d);
   window.location.href='mailto:'+encodeURIComponent(e.to)+'?subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body);
-  $(id+'Out').innerHTML='Email app khul raha hai. Wahan <b>request file aur label photo attach karke</b> Send dabana — email app attachment khud nahi lagata.';
+  $(id+'Out').innerHTML='The email app is opening. There, <b>attach the request file and label photo</b> and tap Send — the email app does not attach them itself.';
  };
  var ba=$(id+'Apply');
  if(ba)ba.onclick=function(){
   var d=data(),k=v('Key');
-  if(!k){$(id+'ApplyOut').innerHTML='Pehle support se mila key/code yahan paste karo.';return;}
-  $(id+'ApplyOut').innerHTML=esc(resetApplyGuide(d.brand,d.type))+'<br>Key yahan save nahi kiya gaya.';
+  if(!k){$(id+'ApplyOut').innerHTML='First paste the key/code from support here.';return;}
+  $(id+'ApplyOut').innerHTML=esc(resetApplyGuide(d.brand,d.type))+'<br>The key was not saved here.';
   var ke=$(id+'Key');if(ke)ke.value='';
  };
 }
@@ -3830,20 +4066,20 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  if(CTX.pendingAction){
    if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\b/.test(t)){
      var pa=CTX.pendingAction;CTX.pendingAction=null;
-     say('Kar rahi hun, thoda intezaar karo...');
+     say('Working on it, please wait...');
      laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
-       .then(function(d){done(esc(d.message||'Ho gaya.'));})
-       .catch(function(){done('Kaam nahi ho saka. Laptop par AinView chal raha hai ya nahi check karo.');});
+       .then(function(d){done(esc(d.message||'Done.'));})
+       .catch(function(){done('The task could not be done. Check whether AinView is running on the laptop.');});
      return;
    }
-   if(/^(nahi|na|no|ruk|mat karo|cancel)\b/.test(t)){CTX.pendingAction=null;done('Theek hai, nahi kiya.');return;}
+   if(/^(nahi|na|no|ruk|mat karo|cancel)\b/.test(t)){CTX.pendingAction=null;done('Okay, not done.');return;}
  }
  var laptopAns=laptopRoute(t,text);
  if(laptopAns!==null){if(laptopAns)done(laptopAns);return;}
  if(/^(help|madad|kya kar sakti|commands?)\b/.test(t)||t==='?'){done(helpText());return;}
- if(/^(assalam|salam|asalam)/.test(t)&&t.length<40){done('Walaikum Assalam Mussawar! Main theek hun, batao kya kaam hai?');return;}
- if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you|hal batao)/.test(t)){done('Main theek hun Mussawar. Batao, site par kya kaam hai?');return;}
- if(/^(hi|hello|hey)\b/.test(t)&&t.length<20){done('Hi Mussawar! Batao kya kaam hai?');return;}
+ if(/^(assalam|salam|asalam)/.test(t)&&t.length<40){done('Walaikum Assalam, Mussawar! I am fine. Tell me, what do you need?');return;}
+ if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you|hal batao)/.test(t)){done('I am fine, Mussawar. Tell me, what is the work on site?');return;}
+ if(/^(hi|hello|hey)\b/.test(t)&&t.length<20){done('Hi Mussawar! Tell me, what do you need?');return;}
  var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\s*:?\s*(.+?)\s*=\s*(.+)$/i);
  if(teach){
    var list=learnedList();
@@ -3851,12 +4087,12 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    list=list.filter(function(it){return norm(it.q)!==qk;});
    list.push({q:teach[1].trim(),a:teach[2].trim()});
    learnedSave(list);renderLearned();
-   done('Seekh liya: <b>'+esc(teach[1].trim())+'</b> = '+esc(teach[2].trim())+'<br>Ab jab ye poochhenge, yahi jawab dungi. Ye sirf is device par save hai.');
+   done('Learned: <b>'+esc(teach[1].trim())+'</b> = '+esc(teach[2].trim())+'<br>When you ask this, I will give this answer. It is saved only on this device.');
    return;
  }
  if(/sikhaya|sikhaye|learned|yaad kya/.test(t)){
    var ll=learnedList();
-   done(ll.length?('Sikhaye hue jawab:<br>'+ll.map(function(it){return '&bull; <b>'+esc(it.q)+'</b> = '+esc(it.a);}).join('<br>')):'Abhi kuch nahi sikhaya. Maslan: seekho: gate camera ka IP = 192.168.1.64');
+   done(ll.length?('Learned answers:<br>'+ll.map(function(it){return '&bull; <b>'+esc(it.q)+'</b> = '+esc(it.a);}).join('<br>')):'Nothing taught yet. For example: seekho: gate camera ka IP = 192.168.1.64');
    return;
  }
  var learnedFirst=learnedAnswer(t);
@@ -3869,14 +4105,14 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  }
  if(CTX.lastEntry&&!/reset|bhool|forgot/.test(t)&&/^(aur\s+)?(username|user|ip|password|location|device)\b/.test(t)){
    var le=CTX.lastEntry;
-   if(/username|user/.test(t)&&le.username){done('<b>'+esc(le.site)+'</b> ka username: <b>'+esc(le.username)+'</b>');return;}
-   if(/\bip\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> ka IP: <b>'+esc(le.ip)+'</b>');return;}
+   if(/username|user/.test(t)&&le.username){done('<b>'+esc(le.site)+'</b> username: <b>'+esc(le.username)+'</b>');return;}
+   if(/\bip\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> IP: <b>'+esc(le.ip)+'</b>');return;}
    if(/password/.test(t)){done(entryAnswer(le));return;}
  }
  if(/dusra password|doosra password|aur password|baqi entries/.test(t)&&CTX.lastMatches.length>1){
    var others=CTX.lastMatches.filter(function(e){return e!==CTX.lastEntry;});
    if(others.length===1){done(entryAnswer(others[0]));return;}
-   if(others.length>1){CTX.lastMatches=others;done('Baqi entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Number bol do.');return;}
+   if(others.length>1){CTX.lastMatches=others;done('Remaining entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Say the number.');return;}
  }
  var isReset=/reset|bhool gaya|bhool gaye|forgot|lost|yaad nahi/.test(t);
  if(isReset&&/password|camera|nvr|dvr|device/.test(t)&&!/page|kholo|open/.test(t)){
@@ -3887,39 +4123,39 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  var vaultIntent=!isReset&&(/vault/.test(t)||((/password|username/.test(t))&&(extractVaultQuery(t).length>1||/batao|kya hai|check/.test(t)))||(/site/.test(t)&&/password|username|ip/.test(t)));
  if(vaultIntent){done(vaultLookup(t));return;}
  if(/password/.test(t)&&!isReset&&/kya hai|batao/.test(t)&&!extractVaultQuery(t)){
-   done(CTX.lastEntry?entryAnswer(CTX.lastEntry):'Kis site ka password? Site ka naam batao, maslan: "al ghurair ka password batao". Vault mein dhund kar chat mein jawab dungi.');
+   done(CTX.lastEntry?entryAnswer(CTX.lastEntry):'Password for which site? Tell me the site name, for example: "show the al ghurair password". I will search the vault and answer in chat.');
    return;
  }
  if(/nvr\s*collect|collect\s*data|ppm\s*report|crm\s*report/.test(t)){
    openPage('nvrcompare');
    var nvcRep=(window.AinViewNvrCompare&&AinViewNvrCompare.reportSummary)?AinViewNvrCompare.reportSummary():'';
-   done(nvcRep?esc(nvcRep):'NVR Compare khol diya hai. Collect Data from NVR form mein NVR IP, username aur password dein — password chat mein mat likhein, sirf form mein dein. Collect ke baad PPM/CRM report wahin se export ho jayegi.');
+   done(nvcRep?esc(nvcRep):'Opened NVR Compare. Enter the NVR IP, username and password in the Collect Data from NVR form — do not write the password in chat, only in the form. After collecting, the PPM/CRM report can be exported from there.');
    return;
  }
  if(/nvr\s*compare|compare\s*karo|compare\s*kar|nvr.*compare|compare.*nvr/.test(t)){
    var nvcSummary='';
    if(window.AinViewNvrCompare&&AinViewNvrCompare.open){nvcSummary=AinViewNvrCompare.open();}
    else openPage('nvrcompare');
-   done(nvcSummary?esc(nvcSummary):'NVR Compare khol diya hai. NVR list import karke latest scan se compare karein.');
+   done(nvcSummary?esc(nvcSummary):'Opened NVR Compare. Import the NVR list and compare it with the latest scan.');
    return;
  }
  if(/scan/.test(t)&&!/saved|vault/.test(t)){
    openPage('scanner');
    setTimeout(function(){
      var btn=$('nvScanBtn');
-     if(btn){btn.click();say('Scanner khol kar scan shuru kar diya hai. Result isi page par aayega.');}
-     else say('Scanner khol diya hai. Range check karke Scan dabayen.');
+     if(btn){btn.click();say('Opened the scanner and started the scan. Results will appear on this page.');}
+     else say('Opened the scanner. Check the range and tap Scan.');
    },450);
    return;
  }
  if(ip&&/(search|dhundo|find|saved|dikhao)/.test(t)){searchSaved(ip).then(done);return;}
  if(/whatsapp/.test(t)&&/(type|bhejo|send|likho|msg|message)/.test(t)){
-   done('WhatsApp par main khud message type/send nahi kar sakti Mussawar, Android ijazat nahi deta. Tum batao kya kehna hai, main ready message likh dungi, tum copy karke bhej dena.');
+   done('I cannot type/send a WhatsApp message myself, Mussawar; Android does not allow it. Tell me what you want to say and I will write a ready message for you to copy and send.');
    return;
  }
  if(/filter/.test(t)&&/(saved|device|search|app)/.test(t)){
    openPage('saved');
-   savedAnswer(t).then(function(r){done('Filters bana diye hain Mussawar, Saved Devices khol diya hai.<br>'+r);});
+   savedAnswer(t).then(function(r){done('Filters are set, Mussawar, and Saved Devices is open.<br>'+r);});
    return;
  }
  var savedCountIntent=(/(saved|device)/.test(t)&&/(total|kitne|kitni|count|breakdown|camera|nvr|dvr|brand|online|offline)/.test(t))||(/^(un men se|unme se|in men se|inme se)/.test(t)&&/(camera|nvr|dvr|kitne|kitni)/.test(t))||(/camera kitne|kitne camera|nvr kitne|kitne nvr/.test(t));
@@ -3943,13 +4179,13 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  for(var i=0;i<pageMap.length;i++){
    if(pageMap[i][0].test(t)&&/(kholo|open|dikhao|jao|page|check)/.test(t)){
      var key=pageMap[i][1];
-     if(openPage(key)){done(PAGES[key].label+' khol diya hai.');return;}
+     if(openPage(key)){done(PAGES[key].label+' opened.');return;}
    }
  }
  var learned=learnedAnswer(t);
  if(learned){done(esc(learned).replace(/\n/g,'<br>'));return;}
  for(var j=0;j<KB.length;j++){if(KB[j][0].test(t)){done(KB[j][1]);return;}}
- say('Online soch rahi hun...');
+ say('Thinking online...');
  askGemini(text).then(done);
 }
 
@@ -3959,6 +4195,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
 var LANG='en';
 try{LANG=localStorage.getItem('ainv_lang')||'en';}catch(e){}
 if(['en','roman','ur'].indexOf(LANG)<0)LANG='en';
+try{if(!localStorage.getItem('ainv_lang_en_v32')){LANG='en';localStorage.setItem('ainv_lang','en');localStorage.setItem('ainv_lang_en_v32','1');}}catch(e){}
 var I18N=[
  ['Home','Home','ہوم'],['IP Scanner','IP Scanner','آئی پی اسکینر'],['Saved Devices','Saved Devices','محفوظ ڈیوائسز'],
  ['Site Vault','Site Vault','سائٹ والٹ'],['Bandwidth / Load','Bandwidth / Load','بینڈوڈتھ / لوڈ'],['NVR Compare','NVR Compare','این وی آر موازنہ'],
@@ -4113,7 +4350,7 @@ function applyDisplay(){
   var pb=document.getElementById('ainvPreviewBtn');if(pb){pb.style.background=a.accent;pb.style.color='#fff';}}
  var warn=document.getElementById('ainvContrastWarn');
  if(warn){var r=contrastRatio(a.effFont,a.effBg);
-  warn.textContent=r<3?'Warning: ye font/background rang parhna mushkil hoga (contrast '+r.toFixed(1)+'). Font color ya background badal lein.':'';
+  warn.textContent=r<3?'Warning: this font/background color will be hard to read (contrast '+r.toFixed(1)+'). Change the font color or background.':'';
   warn.style.display=r<3?'block':'none';}
 }
 function setDisplay(key,val){try{localStorage.setItem(key,val);}catch(e){}applyDisplay();}
@@ -4129,7 +4366,7 @@ function buildUI(){
  section.innerHTML='<div id="ainvAssistant" style="display:flex;flex-direction:column;height:'+(isAndroid?'calc(100vh - 150px);min-height:420px':'100%')+';padding:6px 10px;box-sizing:border-box">'
   +'<div id="ainvHead" style="display:flex;align-items:center;gap:10px;padding:6px 4px 10px;cursor:'+(isAndroid?'default':'move')+'"><b style="font-size:21px">AinV Ai</b><span id="ainvOnlineStatus" style="font-size:13px"></span><span style="flex:1"></span>'+(isAndroid?'':'<button type="button" id="ainvMin" aria-label="Minimize" title="Minimize" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:18px;line-height:1">&#8722;</button><button type="button" id="ainvClose" aria-label="Close" title="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer;font-size:16px;line-height:1">&#10005;</button>')+'</div>'
   +'<div id="ainvLivePanel" style="display:none;border:1px solid rgba(248,113,113,.5);border-radius:14px;padding:12px;margin:0 2px 8px;background:rgba(185,28,28,.10)">'
-  +'<div style="display:flex;align-items:center;gap:12px"><span id="ainvLiveOrb" style="width:22px;height:22px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 0 12px rgba(45,212,191,.25);flex:none"></span><b>Live Voice</b><span id="ainvLiveStatus" style="font-size:13px;color:#5eead4">Band hai</span><span style="flex:1"></span><button type="button" id="ainvLiveEnd" style="padding:9px 16px;border-radius:999px;border:none;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer">End</button></div>'
+  +'<div style="display:flex;align-items:center;gap:12px"><span id="ainvLiveOrb" style="width:22px;height:22px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 0 12px rgba(45,212,191,.25);flex:none"></span><b>Live Voice</b><span id="ainvLiveStatus" style="font-size:13px;color:#5eead4">Off</span><span style="flex:1"></span><button type="button" id="ainvLiveEnd" style="padding:9px 16px;border-radius:999px;border:none;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer">End</button></div>'
   +'<div id="ainvLiveTranscript" style="max-height:180px;overflow-y:auto;margin-top:10px"></div></div>'
   +'<div id="ainvLog" style="flex:1;overflow-y:auto;padding:4px 2px"></div>'
   +'<div id="ainvTyping" aria-label="Typing" style="display:none;align-items:center;gap:5px;padding:8px 6px 2px"><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.45"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4;opacity:.7"></span><span style="width:8px;height:8px;border-radius:50%;background:#5eead4"></span></div>'
@@ -4190,20 +4427,20 @@ function buildUI(){
   +'<h3>AinV Ai</h3>'
   +'<h3>Online AI (Gemini API key)</h3>'
   +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
-  +'<p style="opacity:.75;margin:4px 0">Free key: aistudio.google.com/apikey par Google account se Create API key. Key sirf is device par save hoti hai, chat ya GitHub mein nahi jati.</p>'
+  +'<p style="opacity:.75;margin:4px 0">Free key: create an API key with your Google account at aistudio.google.com/apikey. The key is saved only on this device; it never goes to chat or GitHub.</p>'
   +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-  +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Gemini API key yahan paste karein" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
+  +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Paste Gemini API key here" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
   +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
-  +'<button type="button" id="ainvKeySave" class="btn">Key save karo</button>'
-  +'<button type="button" id="ainvKeyDel" class="btn">Key delete</button></div>'
+  +'<button type="button" id="ainvKeySave" class="btn">Save Key</button>'
+  +'<button type="button" id="ainvKeyDel" class="btn">Delete Key</button></div>'
   +'<h3 style="margin-top:18px">Voice</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
   +'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ainvVoiceOn" checked> Voice replies</label>'
-  +'<label style="font-weight:700">Awaz select karein</label>'
+  +'<label style="font-weight:700">Select voice</label>'
   +'<select id="ainvVoiceName" style="padding:12px;border-radius:12px"><option value="Aoede">Aoede (smooth Urdu, default)</option><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Leda">Leda</option><option value="Zephyr">Zephyr</option><option value="phone-ur">Phone Urdu voice (offline)</option></select>'
-  +'<button type="button" id="ainvVoicePreview" class="ainvChip">Awaz test karein</button></div>'
-  +'<p style="opacity:.75;margin:4px 0">Sirf select ki hui awaz chalegi, har dafa wohi. Agar wo awaz na chal sake to message aayega, koi dusri awaz chup chaap nahi chalegi. Speaker button dobara dabane se awaz band ho jayegi.</p>'
+  +'<button type="button" id="ainvVoicePreview" class="ainvChip">Test voice</button></div>'
+  +'<p style="opacity:.75;margin:4px 0">Only the selected voice will play, the same one every time. If that voice cannot play, a message will appear; no other voice will play silently instead. Tap the speaker button again to stop the voice.</p>'
   +'<h3 style="margin-top:18px">Update</h3><div style="margin:8px 0"><button type="button" id="ainvCheckUpdate" class="btn">Check Update</button></div>'
-  +'<h3 style="margin-top:18px">Sikhaye hue jawab</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
+  +'<h3 style="margin-top:18px">Learned answers</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
  var main=document.querySelector('main')||document.body;
  main.appendChild(section);main.appendChild(settings);
  /* nav entry */
@@ -4233,7 +4470,7 @@ function buildUI(){
  if(home&&!$('ainvHomeBtn')){
    var hb=document.createElement('button');hb.id='ainvHomeBtn';hb.type='button';hb.className='ainvChip';
    hb.style.cssText+='font-size:16px;padding:12px 18px;margin:10px 4px;color:#06231c;background:rgba(94,234,212,.35);font-weight:700';
-   hb.innerHTML='&#129302; AinV Ai se kaam karwayen';
+   hb.innerHTML='&#129302; '+translateText('Get work done with AinV Ai');
    hb.onclick=function(){openPage('assistant');};
    home.insertBefore(hb,home.firstChild);
  }
@@ -4260,18 +4497,18 @@ function buildUI(){
  }
  function voiceSetRecording(on){
    voice.recording=on;var mic=$('ainvMic');
-   if(mic){mic.classList.toggle('listening',on);mic.setAttribute('aria-label',on?'Voice note bhejen':'Voice note record karein');mic.setAttribute('title',on?'Voice note bhejen':'Voice note');}
+   if(mic){mic.classList.toggle('listening',on);mic.setAttribute('aria-label',on?'Send voice note':'Record voice note');mic.setAttribute('title',on?'Send voice note':'Voice note');}
    if(voice.timer){clearInterval(voice.timer);voice.timer=null;}
    if(on){
      voice.startedAt=Date.now();
-     var tick=function(){voiceStatus('Recording '+fmtDur((Date.now()-voice.startedAt)/1000)+' — bhejne ke liye mic dobara dabayen',true);};
+     var tick=function(){voiceStatus('Recording '+fmtDur((Date.now()-voice.startedAt)/1000)+' — tap the mic again to send',true);};
      tick();voice.timer=setInterval(tick,500);
    }else voiceStatus('');
  }
  function voiceError(msg){
    if(voice.errShown)return;voice.errShown=true;
    voiceSetRecording(false);
-   voiceStatus(msg||'Awaz samajh nahi aayi. Dobara try karein ya likh dein.');
+   voiceStatus(msg||'Could not understand the voice. Try again or type it.');
  }
  window.AinVVoice={
    onState:function(st){if(st==='recording')voiceSetRecording(true);else if(st==='stopped')voiceSetRecording(false);},
@@ -4305,7 +4542,7 @@ function buildUI(){
  }
  function desktopRecordStart(){
    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){
-     voiceStatus('Is browser mein voice note record nahi ho sakta. Likha kar command dein.');return;
+     voiceStatus('Voice notes cannot be recorded in this browser. Type the command instead.');return;
    }
    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
      voice.stream=stream;voice.chunks=[];voice.transcript='';
@@ -4324,7 +4561,7 @@ function buildUI(){
        },350);
      };
      voice.mediaRec.start();voiceSetRecording(true);desktopTranscribe();
-   }).catch(function(){voiceError('Mic permission band hai. Browser settings mein mic allow karein ya likh dein.');});
+   }).catch(function(){voiceError('Microphone permission is off. Allow the mic in browser settings or type instead.');});
  }
  $('ainvMic').onclick=function(){
    stopSpeak();
@@ -4340,14 +4577,14 @@ function buildUI(){
  var modelSel=$('ainvModel');if(modelSel)modelSel.value=geminiModel();
  $('ainvKeySave').onclick=function(){
    var v=$('ainvKey').value.trim();
-   if(!v){say('Pehle key paste karein, phir save dabayen.');return;}
+   if(!v){say('Paste the key first, then tap Save.');return;}
    try{localStorage.setItem('ainv_gemini_key',v);localStorage.setItem('ainv_gemini_model',$('ainvModel').value);}catch(e){}
    $('ainvKey').value='';keyStatus();
-   say('Key save ho gayi, sirf is device par. Ab koi bhi sawal poochhein, online jawab dungi.');
+   say('Key saved, on this device only. Now ask any question and I will answer online.');
  };
  $('ainvKeyDel').onclick=function(){
    try{localStorage.removeItem('ainv_gemini_key');}catch(e){}
-   $('ainvKey').value='';keyStatus();say('Key delete ho gayi. Online AI band hai, offline commands chalte rahenge.');
+   $('ainvKey').value='';keyStatus();say('Key deleted. Online AI is off; offline commands will keep working.');
  };
  if(!isAndroid){
    var minimized=false;
@@ -4403,7 +4640,7 @@ function buildUI(){
  if(von){von.checked=voiceOn();von.onchange=function(){try{localStorage.setItem('ainv_voice_on',von.checked?'1':'0');}catch(e){}};}
  if(vnm){vnm.value=voiceName();vnm.onchange=function(){stopAllAudio();try{localStorage.setItem('ainv_voice_name',vnm.value);}catch(e){}};}
  var vpv=$('ainvVoicePreview');
- if(vpv)vpv.onclick=function(){speakNow('Assalam-o-Alaikum Mussawar, main AinV Ai hun. Ye select ki hui awaz hai.','voice-preview',function(on){vpv.textContent=on?'Awaz roken':'Awaz test karein';});};
+ if(vpv)vpv.onclick=function(){speakNow('Hello Mussawar, I am AinV Ai. This is the selected voice.','voice-preview',function(on){vpv.textContent=on?'Stop voice':'Test voice';});};
  say('I am <b>AinV Ai</b>. Type or speak, I will get it done.');
 }
 function wireLogoMenu(){
@@ -4411,7 +4648,7 @@ function wireLogoMenu(){
  if(!logo||logo.getAttribute('data-ainv-menu'))return;
  logo.setAttribute('data-ainv-menu','1');
  logo.setAttribute('role','button');
- logo.setAttribute('aria-label','Menu kholen');
+ logo.setAttribute('aria-label','Open menu');
  logo.setAttribute('title','Menu');
  logo.style.cursor='pointer';
  logo.onclick=function(){

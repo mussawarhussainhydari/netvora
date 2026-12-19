@@ -5,7 +5,7 @@ const java=fs.readFileSync(__dirname+'/../android/app/src/main/java/com/netvora/
 for(const n of ['savedSelBar','toggleSavedSel','selectAllSaved','clearSavedSel','copySelectedIps',
   'exportSelectedCsv','deleteSelectedSaved','openSelectedIps','selected</b>','Select All ('])
   {assert(app.includes(n),'app.py missing '+n);assert(java.includes(n),'MainActivity missing '+n);}
-assert(app.includes('/api/devices/delete')&&app.includes('confirm chahiye'),'delete endpoint/confirm missing');
+assert(app.includes('/api/devices/delete')&&app.includes('selected device(s) from Saved Devices'),'delete endpoint/confirm missing');
 assert(app.includes('Shift+click = range select'));
 // laptop selection logic asal code se chala kar
 let alerts=[],opened=[];
@@ -30,7 +30,7 @@ let bar=savedSelToolbar(window.SAVED_FILTERED);
 assert(bar.includes('10 selected')&&bar.includes('Delete Selected')&&bar.includes('Export CSV'),bar);
 let csv=savedCsv(selectedSaved());
 assert(csv.startsWith('IP,Name,Type')&&csv.split('\n').length===11,'csv rows');
-copySelectedIps();assert(alerts.some(a=>a.includes('10 IP copy')),alerts.join());
+copySelectedIps();assert(alerts.some(a=>a.includes('10 IP(s) copied')),alerts.join());
 clearSavedSel();assert.strictEqual(savedSelCount(),0);
 toggleSavedSel('192.168.1.101',{},0);toggleSavedSel('192.168.1.102',{},1);
 global.confirm=()=>false;
