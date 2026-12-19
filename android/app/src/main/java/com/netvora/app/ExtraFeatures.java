@@ -521,7 +521,7 @@ for(var b in OUI){for(var i=0;i<OUI[b].length;i++){if(mac.indexOf(OUI[b][i])===0
 return 'Other';
 }
 function categoryOf(d){
-var t=(s(d.model)+' '+s(d.hostname)+' '+s(d.title)+' '+s(d.scopes)+' '+s(d.deviceType)+' '+s(d.type)).toLowerCase().replace(/camera\/nvr( \(possible\))?/g,'');
+var t=(s(d.model)+' '+s(d.hostname)+' '+s(d.title)+' '+s(d.scopes)+' '+s(d.deviceType)+' '+s(d.type)).toLowerCase().replace(/camera\\/nvr( \\(possible\\))?/g,'');
 var ports=portsOf(d);
 if(/nvr|network video recorder|ds-7[6-9]|ds-8[6-9]|ds-9[0-9]/.test(t))return 'NVR';
 if(/dvr|xvr|digital video recorder|ds-7[0-3]/.test(t))return 'DVR/XVR';
@@ -539,7 +539,7 @@ if(!d||typeof d!=='object')return null;
 var ip=s(d.ip||d.ipv4||d.address||d.host);if(!ip)return null;
 var o={ip:ip,type:s(d.type||d.kind||d.device_type),hostname:s(d.hostname||d.name||d.host_name),model:'',serial:s(d.serial||d.serial_number||d.sn),mac:s(d.mac||d.mac_address),ports:portsOf(d),status:s(d.status)||'Online',source:s(d.source)||source||'scan',brand:s(d.brand||d.vendor||d.manufacturer),manufacturer:s(d.manufacturer),title:s(d.title||d.httpTitle),banner:s(d.banner),scopes:s(d.scopes),onvif:s(d.onvif),firmware:s(d.firmware),deviceType:s(d.deviceType||d.device_type)};
 o.model=modelFromSerial(o.serial,d.model||d.device_model);
-if(!o.type||/^camera\/nvr( \(possible\))?$/i.test(o.type))o.type=categoryOf(o);
+if(!o.type||/^camera\\/nvr( \\(possible\\))?$/i.test(o.type))o.type=categoryOf(o);
 o.brand=brandOf(o);return o;
 }
 function keyOf(d){return [s(d.ip),s(d.mac).toLowerCase(),s(d.serial).toUpperCase()];}
@@ -556,7 +556,7 @@ if(!hit){out.push(d);hit=d;}else{
 if(d.type&&!/unknown|web device/i.test(d.type))hit.type=d.type;
 d.ports.forEach(function(p){if(hit.ports.indexOf(p)<0)hit.ports.push(p);});
 if(d.mac)hit.mac=d.mac;if(hit.source.indexOf(d.source)<0)hit.source+='+'+d.source;
-hit.model=modelFromSerial(hit.serial,hit.model);if(!hit.type||/unknown|web device|^camera\/nvr/i.test(hit.type))hit.type=categoryOf(hit);hit.brand=brandOf(hit);
+hit.model=modelFromSerial(hit.serial,hit.model);if(!hit.type||/unknown|web device|^camera\\/nvr/i.test(hit.type))hit.type=categoryOf(hit);hit.brand=brandOf(hit);
 }
 keyOf(hit).forEach(function(k){if(k)seen[k]=hit;});
 });});
@@ -617,7 +617,7 @@ var freeEl=$('nvFreeIps');if(!freeEl)return;
 var key=state.free.length+'|'+(state.freeOpen?1:0)+'|'+(state.free[0]||'')+'|'+(state.free[state.free.length-1]||'');
 if(key===freeCacheKey&&freeEl.innerHTML)return;freeCacheKey=key;
 if(!state.free.length){freeEl.innerHTML='';return;}
-var head='<button type="button" id="nvFreeToggle" style="padding:8px 14px;border-radius:8px;border:1px solid #1f5c36;background:#12351f;color:#d1fae5;cursor:pointer;font-weight:700">Free IPs ('+state.free.length+') '+(state.freeOpen?'\u25B2 Hide':'\u25BC Show')+'</button>';
+var head='<button type="button" id="nvFreeToggle" style="padding:8px 14px;border-radius:8px;border:1px solid #1f5c36;background:#12351f;color:#d1fae5;cursor:pointer;font-weight:700">Free IPs ('+state.free.length+') '+(state.freeOpen?'\\u25B2 Hide':'\\u25BC Show')+'</button>';
 var body=state.freeOpen?('<div style="margin-top:8px;line-height:1.7;max-height:40vh;overflow:auto">'+state.free.slice(0,254).map(function(ip){return '<span style="background:#12351f;border:1px solid #1f5c36;border-radius:6px;padding:1px 6px;margin:1px;display:inline-block;font-size:12px">'+esc(ip)+'</span>';}).join('')+'</div>'):'';
 freeEl.innerHTML=head+body;
 var tg=$('nvFreeToggle');if(tg)tg.onclick=function(){state.freeOpen=!state.freeOpen;renderFree();};
@@ -666,7 +666,7 @@ if(tabs)tabs.querySelectorAll('[data-brand]').forEach(function(btn){btn.onclick=
 }
 function updateHomeCounts(){var t=$('nvHomeTotal'),sv=$('nvHomeSaved');if(t)t.textContent=state.devices.length;if(sv)sv.textContent=readSavedDevices().length;}
 function exportCsv(){var rows=[['IP','Brand','Model','Serial Number','MAC Address','Type','Hostname','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.brand,d.model,d.serial,d.mac,d.type,d.hostname,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
-function manualAdd(){var ip=prompt('Device IP likhein (maslan 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)){msg('Valid IP likhein.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' list mein add ho gaya. Save button se Saved Devices mein save karein.');}
+function manualAdd(){var ip=prompt('Device IP likhein (maslan 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(ip)){msg('Valid IP likhein.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' list mein add ho gaya. Save button se Saved Devices mein save karein.');}
 function saveRow(idx,btn){
 var d=state.devices[idx];if(!d)return;syncGlobals();
 var done=function(){writeSavedDevice(d);renderTable();};
@@ -694,7 +694,7 @@ function runScan(){
   var start=($('nvStart')||{}).value||'',end=($('nvEnd')||{}).value||'';
   if(!start||!end){msg('Set Start and End IP first (tap Auto-detect).');return;}
   if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;if($('scanStart'))$('scanStart').value=start;if($('scanEnd'))$('scanEnd').value=end;
-  state.scanning=true;state.freeOpen=false;freeCacheKey='';var sb=$('nvScanBtn');if(sb){sb.disabled=true;sb.textContent='Scanning\u2026';}state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
+  state.scanning=true;state.freeOpen=false;freeCacheKey='';var sb=$('nvScanBtn');if(sb){sb.disabled=true;sb.textContent='Scanning\\u2026';}state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
   state.free=[];renderTable();
   msg('Scanning '+start+' - '+end+' …');
   var settled=false;

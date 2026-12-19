@@ -53,26 +53,26 @@ function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60
 function detectLang(text){
  if(typeof LANG!=='undefined'&&LANG==='en')return 'en-US';
  if(typeof LANG!=='undefined'&&(LANG==='roman'||LANG==='ur'))return 'ur-PK';
- if(/[\u0600-\u06FF]/.test(text))return 'ur-PK';
- if(/\b(hai|karo|kar|ka|ki|ke|mein|nahi|batao|check|slow|laptop|camera|password|site|dhundo|dikhao|kholo|haan|theek|awaz|bolen|sunen|chahiye|kya|aur|bhi)\b/i.test(text))return 'ur-PK';
+ if(/[\\u0600-\\u06FF]/.test(text))return 'ur-PK';
+ if(/\\b(hai|karo|kar|ka|ki|ke|mein|nahi|batao|check|slow|laptop|camera|password|site|dhundo|dikhao|kholo|haan|theek|awaz|bolen|sunen|chahiye|kya|aur|bhi)\\b/i.test(text))return 'ur-PK';
  return 'en-US';
 }
 function cleanFinalText(txt){
  txt=String(txt||'');
- try{if(!/salam|assalam/i.test((typeof CTX!=='undefined'&&CTX.lastUserText)||''))txt=txt.replace(/^\s*(walaikum|wa alaikum|waalaikum)[^.!\n]*[.!]?\s*/i,'');}catch(e){}
- txt=txt.replace(/<think>[\s\S]*?<\/think>/gi,' ');
- txt=txt.replace(/^\s*(thinking|thought|reasoning)\s*:[^\n]*\n?/gim,' ');
- txt=txt.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1');
- txt=txt.replace(/`{1,3}([^`]*)`{1,3}/g,'$1').replace(/^#{1,6}\s*/gm,'');
- txt=txt.replace(/\b(Online soch rahi hun|Thinking online|آن لائن سوچ رہی ہوں|check kar rahi hun|Kar rahi hun|thoda intezaar karo)\b[^.!?\n]*[.!?…]*/gi,' ');
- return txt.replace(/\s+/g,' ').trim();
+ try{if(!/salam|assalam/i.test((typeof CTX!=='undefined'&&CTX.lastUserText)||''))txt=txt.replace(/^\\s*(walaikum|wa alaikum|waalaikum)[^.!\\n]*[.!]?\\s*/i,'');}catch(e){}
+ txt=txt.replace(/<think>[\\s\\S]*?<\\/think>/gi,' ');
+ txt=txt.replace(/^\\s*(thinking|thought|reasoning)\\s*:[^\\n]*\\n?/gim,' ');
+ txt=txt.replace(/\\*\\*([^*]+)\\*\\*/g,'$1').replace(/\\*([^*]+)\\*/g,'$1');
+ txt=txt.replace(/`{1,3}([^`]*)`{1,3}/g,'$1').replace(/^#{1,6}\\s*/gm,'');
+ txt=txt.replace(/\\b(Online soch rahi hun|Thinking online|آن لائن سوچ رہی ہوں|check kar rahi hun|Kar rahi hun|thoda intezaar karo)\\b[^.!?\\n]*[.!?…]*/gi,' ');
+ return txt.replace(/\\s+/g,' ').trim();
 }
 function spokenText(html){
  var txt=cleanFinalText(plainText(html));
  if(/Password:|••••|Copy Password/.test(txt)){
    return 'Password mil gaya hai. Password chat mein likha hai, Show dabaa kar dekh lein. Main password bolti nahi hun.';
  }
- return txt.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\s+/g,' ').trim().slice(0,600);
+ return txt.replace(/[\\u{1F000}-\\u{1FAFF}\\u{2600}-\\u{27BF}]/gu,' ').replace(/Show|Copy Password|Copy ho gaya/g,'').replace(/\\s+/g,' ').trim().slice(0,600);
 }
 function voiceOn(){try{return localStorage.getItem('ainv_voice_on')!=='0';}catch(e){return true;}}
 var VOICE_CHOICES=['Aoede','Kore','Puck','Charon','Fenrir','Leda','Zephyr','phone-ur'];
@@ -308,7 +308,7 @@ function livePlayChunk(b64){
 function liveMaybeCommand(text){
  var t=norm(text);
  if(!t||t===LIVE.lastCmd&&Date.now()-LIVE.lastCmdAt<4000)return;
- var isCmd=/\b(scan|kholo|open|saved|vault|dhundo|search|laptop|slow|check karo|bandwidth|calculator|reset|password)\b/.test(t);
+ var isCmd=/\\b(scan|kholo|open|saved|vault|dhundo|search|laptop|slow|check karo|bandwidth|calculator|reset|password)\\b/.test(t);
  if(!isCmd)return;
  LIVE.lastCmd=t;LIVE.lastCmdAt=Date.now();
  liveLine('Kaam','Command mili: "'+text+'" — app sath sath kar rahi hai, live connection chalta rahega.');
@@ -471,7 +471,7 @@ function voiceBubble(opts){
  var d=document.createElement('div');
  d.className='ainvVoiceNote';
  d.style.cssText=(mine?'background:rgba(212,175,55,.14);border:1px solid rgba(212,175,55,.35);margin:8px 0 8px 40px;':'background:rgba(14,116,144,.18);border:1px solid rgba(45,212,191,.35);margin:8px 48px 8px 0;')+'border-radius:14px;padding:11px 13px;line-height:1.5';
- var secs=opts.seconds||Math.max(2,Math.round(String(opts.text||'').split(/\s+/).length/2.4));
+ var secs=opts.seconds||Math.max(2,Math.round(String(opts.text||'').split(/\\s+/).length/2.4));
  d.innerHTML='<b style="color:'+(mine?'#facc15':'#5eead4')+'">'+(mine?translateText('Aap'):'AinV Ai')+'</b>'
   +'<div style="display:flex;align-items:center;gap:10px;margin-top:4px">'
   +'<button type="button" class="ainvVnPlay" aria-label="Voice note play karein" style="width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#06231c;background:#5eead4;border:none">'+PLAY_SVG+'</button>'
@@ -545,19 +545,19 @@ function plainText(html){var d=document.createElement('div');d.innerHTML=html;re
 /* Roman Urdu spelling aliases: user ki boli samjho, har spelling. */
 function norm(t){
  t=' '+String(t||'').toLowerCase()+' ';
- t=t.replace(/\b(dhondo|dhoondo|dhoondho|dhondho)\b/g,'dhundo');
- t=t.replace(/\b(dikha do|dikha dein|dikha den)\b/g,'dikhao');
- t=t.replace(/\b(kar do|kar dein|kar den|kardo)\b/g,'karo');
- t=t.replace(/\b(khol do|khol dein|kholdo)\b/g,'kholo');
- t=t.replace(/\b(men|me|mai)\b/g,'mein');
- t=t.replace(/\b(bata do|bata dein|btao|btado)\b/g,'batao');
- t=t.replace(/\b(kia|kyaa)\b/g,'kya');
- t=t.replace(/\b(check kar k|check karke|check kar ke)\b/g,'check karke');
- t=t.replace(/\b(app k andar|app ke andar|andar check)\b/g,'');
- t=t.replace(/\b(mujhe|mujhy|zara|please|plz)\b/g,'');
- t=t.replace(/\b(chahye|chahiye|chaiye)\b/g,'chahiye');
- t=t.replace(/\b(sikho|seekho|yaad rakho|yad rakho)\b/g,'seekho');
- t=t.replace(/\s+/g,' ');
+ t=t.replace(/\\b(dhondo|dhoondo|dhoondho|dhondho)\\b/g,'dhundo');
+ t=t.replace(/\\b(dikha do|dikha dein|dikha den)\\b/g,'dikhao');
+ t=t.replace(/\\b(kar do|kar dein|kar den|kardo)\\b/g,'karo');
+ t=t.replace(/\\b(khol do|khol dein|kholdo)\\b/g,'kholo');
+ t=t.replace(/\\b(men|me|mai)\\b/g,'mein');
+ t=t.replace(/\\b(bata do|bata dein|btao|btado)\\b/g,'batao');
+ t=t.replace(/\\b(kia|kyaa)\\b/g,'kya');
+ t=t.replace(/\\b(check kar k|check karke|check kar ke)\\b/g,'check karke');
+ t=t.replace(/\\b(app k andar|app ke andar|andar check)\\b/g,'');
+ t=t.replace(/\\b(mujhe|mujhy|zara|please|plz)\\b/g,'');
+ t=t.replace(/\\b(chahye|chahiye|chaiye)\\b/g,'chahiye');
+ t=t.replace(/\\b(sikho|seekho|yaad rakho|yad rakho)\\b/g,'seekho');
+ t=t.replace(/\\s+/g,' ');
  return t.trim();
 }
 /* Seekhna: user ke sikhaye jawab, sirf is device par. */
@@ -631,7 +631,7 @@ function askGemini(text){
  if(typeof navigator!=='undefined'&&navigator.onLine===false){
    return Promise.resolve('Internet nahi hai, is liye online AI jawab nahi de sakti. Offline commands try karein, ya internet on karke dobara poochhein.');
  }
- var useSearch=/\b(search|latest|news|price|qeemat|firmware)\b/.test(norm(text));
+ var useSearch=/\\b(search|latest|news|price|qeemat|firmware)\\b/.test(norm(text));
  return offlineContext().then(function(ctx){
   /* Free models (checked 2026-12-19, teeno free tier): selected pehle,
      phir baqi. 429 ek model ki limit hoti hai, doosra model chal sakta hai.
@@ -655,7 +655,7 @@ function askGemini(text){
       var c=res.json&&res.json.candidates&&res.json.candidates[0];
       var parts=c&&c.content&&c.content.parts||[];
       var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
-      if(out)return esc(out).replace(/\n/g,'<br>');
+      if(out)return esc(out).replace(/\\n/g,'<br>');
       return attempt(i+1,false);
     }
     if((res.status===400||res.status===404)&&useSearch){
@@ -709,17 +709,17 @@ function handleVoiceNote(audioUrl,seconds,transcript,b64,mime){
 }
 function numAfter(t,re,dflt){var m=t.match(re);return m?parseFloat(m[1]):dflt;}
 function calcAnswer(t){
- var cams=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:camera|cam|ipc)/,0);
- var mp=numAfter(t,/(\d+(?:\.\d+)?)\s*mp/,0);
- var days=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:din|day|days)/,0);
- var watts=numAfter(t,/(\d+(?:\.\d+)?)\s*(?:watt|w\b)/,0);
+ var cams=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:camera|cam|ipc)/,0);
+ var mp=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*mp/,0);
+ var days=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:din|day|days)/,0);
+ var watts=numAfter(t,/(\\d+(?:\\.\\d+)?)\\s*(?:watt|w\\b)/,0);
  if(/poe/.test(t)&&cams){
    var w=watts||8,total=cams*w;
    return 'PoE hisaab: '+cams+' camera x '+w+'W = <b>'+total.toFixed(0)+'W</b> total load. Switch ka PoE budget is se zyada hona chahiye (maslan '+(Math.ceil(total*1.25/10)*10)+'W ya bara), warna kuch camera band ho sakte hain.';
  }
  if(!cams)return null;
  var per=mp>=8?12:mp>=4?5:mp>=2?3:4;
- if(/h\.?264/.test(t))per=Math.round(per*1.8*10)/10;
+ if(/h\\.?264/.test(t))per=Math.round(per*1.8*10)/10;
  var totalMbps=cams*per;
  var out=cams+' camera'+(mp?' ('+mp+'MP)':'')+' ka andaza bitrate <b>'+per+' Mbps</b> per camera, total <b>'+totalMbps+' Mbps</b> NVR incoming. 20% headroom ke saath uplink kam az kam <b>'+Math.ceil(totalMbps*1.2)+' Mbps</b> free hona chahiye.';
  if(days||/disk|recording|storage|hdd|tb/.test(t)){
@@ -748,13 +748,13 @@ function savedDevices(){
 }
 function deviceKind(d){
  var t=((d.type||'')+' '+(d.category||'')+' '+(d.model||'')+' '+(d.name||'')+' '+(d.hostname||'')).toLowerCase();
- if(/\bnvr\b|network video/.test(t))return 'NVR';
- if(/\b(dvr|xvr)\b/.test(t))return 'DVR';
+ if(/\\bnvr\\b|network video/.test(t))return 'NVR';
+ if(/\\b(dvr|xvr)\\b/.test(t))return 'DVR';
  if(/camera|ipc|ipcam|cctv/.test(t))return 'Camera';
- if(/zkteco|\bzk\b|attendance|access/.test(t))return 'ZK';
+ if(/zkteco|\\bzk\\b|attendance|access/.test(t))return 'ZK';
  if(/router|switch|gateway/.test(t))return 'Router/Switch';
  if(/mobile|phone/.test(t))return 'Mobile';
- if(/laptop|desktop|\bpc\b/.test(t))return 'Laptop/PC';
+ if(/laptop|desktop|\\bpc\\b/.test(t))return 'Laptop/PC';
  return 'Other';
 }
 function deviceBrand(d){
@@ -785,7 +785,7 @@ function savedAnswer(t){
   var b=savedBreakdown(list);
   if(!b.total)return 'Saved Devices mein abhi koi device nahi hai Mussawar. Scan karke Save dabao, phir main gin kar bata dungi.';
   function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' <b>'+o[k]+'</b>';}).join(', ');}
-  var want=/\bnvr\b/.test(t)?'NVR':/\b(dvr|xvr)\b/.test(t)?'DVR':/camera|cam\b/.test(t)?'Camera':'';
+  var want=/\\bnvr\\b/.test(t)?'NVR':/\\b(dvr|xvr)\\b/.test(t)?'DVR':/camera|cam\\b/.test(t)?'Camera':'';
   var brandWant='';Object.keys(b.brands).forEach(function(br){if(t.indexOf(br.toLowerCase())>=0)brandWant=br;});
   var head='Total saved device <b>'+b.total+'</b> hain Mussawar.<br>Type: '+part(b.kinds)+'.<br>Brand: '+part(b.brands)+'.';
   if(b.online||b.offline)head+='<br>Online <b>'+b.online+'</b>, Offline <b>'+b.offline+'</b>.';
@@ -820,11 +820,11 @@ function prefillVaultSearch(q){
 }
 var VAULT_STOP={site:1,vault:1,mein:1,men:1,main:1,check:1,karke:1,karo:1,kar:1,k:1,batao:1,btao:1,bata:1,password:1,pasword:1,passward:1,pwd:1,pass:1,username:1,user:1,uname:1,kya:1,kia:1,hai:1,hen:1,hain:1,ka:1,ki:1,ke:1,dhundo:1,dhondo:1,search:1,find:1,dikhao:1,kholo:1,open:1,app:1,andar:1,nvr:1,dvr:1,camera:1,cam:1,device:1,ip:1,address:1,aur:1,or:1,bhi:1,ye:1,wo:1,is:1,us:1,wala:1,wali:1,wale:1,please:1,mujhe:1,mere:1,mera:1,chahiye:1,do:1,de:1,dedo:1,show:1,tell:1,give:1,what:1,the:1,of:1,for:1,login:1,detail:1,details:1,info:1};
 function extractVaultQuery(t){
- return t.split(/\s+/).filter(function(w){return w&&w.length>1&&!VAULT_STOP[w];}).join(' ').trim();
+ return t.split(/\\s+/).filter(function(w){return w&&w.length>1&&!VAULT_STOP[w];}).join(' ').trim();
 }
 function cleanCred(v){
  var s=String(v==null?'':v).trim();
- if(!s||s==='-'||s==='—'||s==='–'||/^n\/?a$/i.test(s)||/^none$/i.test(s)||/^null$/i.test(s))return '';
+ if(!s||s==='-'||s==='—'||s==='–'||/^n\\/?a$/i.test(s)||/^none$/i.test(s)||/^null$/i.test(s))return '';
  return s;
 }
 function entryUser(e){return cleanCred(e.username||e.user||e.login||e.uname||e.userName);}
@@ -839,8 +839,8 @@ function entryHay(e){
 }
 function vaultMatches(q,t){
  var st=vaultState();if(!st||!st.pin)return null;
- var tokens=q.split(/\s+/).filter(Boolean);
- var dev=/\bnvr\b/.test(t)?'nvr':/\bdvr\b/.test(t)?'dvr':/\b(camera|cam)\b/.test(t)?'camera':'';
+ var tokens=q.split(/\\s+/).filter(Boolean);
+ var dev=/\\bnvr\\b/.test(t)?'nvr':/\\bdvr\\b/.test(t)?'dvr':/\\b(camera|cam)\\b/.test(t)?'camera':'';
  var scored=[];
  (st.entries||[]).forEach(function(e){
    var hay=entryHay(e),site=String(e.site||'').toLowerCase(),score=0,hit=0;
@@ -963,7 +963,7 @@ function laptopRoute(t,text){
  var fcAns=fcRoute(t,text);
  if(fcAns!==null)return fcAns;
  var m;
- if(/\b(laptop|pc|computer|system)\b/.test(t)&&/(slow|hang|check|diagnos|error|masla|theek|tez)/.test(t)&&!/install|uninstall|delete/.test(t)){
+ if(/\\b(laptop|pc|computer|system)\\b/.test(t)&&/(slow|hang|check|diagnos|error|masla|theek|tez)/.test(t)&&!/install|uninstall|delete/.test(t)){
    if(isAndroid)return laptopOnly();
    say('Laptop check kar rahi hun...');
    laptopPost('/api/laptop/diagnose').then(function(d){say(fmtDiagnose(d));})
@@ -978,44 +978,44 @@ function laptopRoute(t,text){
    }).catch(function(){say('Network check nahi ho saka.');});
    return '';
  }
- m=t.match(/^(.+?)\s+(?:app\s+)?(?:open nahi ho raha|open nahi hota|nahi khul raha|error aa raha hai|error check karo|check karo)$/);
+ m=t.match(/^(.+?)\\s+(?:app\\s+)?(?:open nahi ho raha|open nahi hota|nahi khul raha|error aa raha hai|error check karo|check karo)$/);
  if(m&&!/laptop|pc|computer|camera|nvr|site|vault/.test(m[1])){
    if(isAndroid)return laptopOnly();
-   var appName=m[1].replace(/\b(app|software|program)\b/g,'').trim();
+   var appName=m[1].replace(/\\b(app|software|program)\\b/g,'').trim();
    say(esc(appName)+' check kar rahi hun...');
    laptopPost('/api/laptop/app-check',{name:appName}).then(function(d){say(esc(d.message||'Check ho gaya.'));})
     .catch(function(){say('App check nahi ho saka.');});
    return '';
  }
- m=t.match(/^(.+?)\s+install\s+karo$/)||text.match(/install\s+(?:karo|kar do)\s*:?\s*(.+)$/i)||text.match(/^install\s+(.+)$/i);
+ m=t.match(/^(.+?)\\s+install\\s+karo$/)||text.match(/install\\s+(?:karo|kar do)\\s*:?\\s*(.+)$/i)||text.match(/^install\\s+(.+)$/i);
  if(/install/.test(t)&&!/uninstall/.test(t)&&m){
    if(isAndroid)return laptopOnly();
-   var ins=m[1].replace(/\b(karo|kar do|please)\b/gi,'').trim();
+   var ins=m[1].replace(/\\b(karo|kar do|please)\\b/gi,'').trim();
    if(ins)return confirmAction('install',ins,'<b>'+esc(ins)+'</b> laptop par install karungi (winget se). Windows admin permission mange to Yes dabana hoga.');
  }
- m=t.match(/^(.+?)\s+uninstall\s+karo$/)||text.match(/uninstall\s+(?:karo|kar do)\s*:?\s*(.+)$/i)||text.match(/^uninstall\s+(.+)$/i);
+ m=t.match(/^(.+?)\\s+uninstall\\s+karo$/)||text.match(/uninstall\\s+(?:karo|kar do)\\s*:?\\s*(.+)$/i)||text.match(/^uninstall\\s+(.+)$/i);
  if(/uninstall/.test(t)&&m){
    if(isAndroid)return laptopOnly();
-   var un=m[1].replace(/\b(karo|kar do|please)\b/gi,'').trim();
+   var un=m[1].replace(/\\b(karo|kar do|please)\\b/gi,'').trim();
    if(un)return confirmAction('uninstall',un,'<b>'+esc(un)+'</b> laptop se uninstall karungi.');
  }
- m=text.match(/(https?:\/\/\S+)/);
+ m=text.match(/(https?:\\/\\/\\S+)/);
  if(m&&/download/.test(t)){
    if(isAndroid)return laptopOnly();
    return confirmAction('download',m[1],'Ye file laptop ke Downloads folder mein download karungi:<br>'+esc(m[1]));
  }
- m=text.match(/delete\s+(?:karo|kar do)?\s*:?\s*(.+)$/i);
+ m=text.match(/delete\\s+(?:karo|kar do)?\\s*:?\\s*(.+)$/i);
  if(/delete/.test(t)&&m){
    if(isAndroid)return laptopOnly();
    var del=m[1].trim();
    return confirmAction('delete',del,'Ye delete karke Recycle Bin mein bhejungi:<br><b>'+esc(del)+'</b>');
  }
- m=t.match(/^(.+?)\s+(?:band karo|kill karo|close karo)$/);
+ m=t.match(/^(.+?)\\s+(?:band karo|kill karo|close karo)$/);
  if(m&&!/camera|nvr|vault|chat/.test(m[1])){
    if(isAndroid)return laptopOnly();
    return confirmAction('kill',m[1].trim(),'<b>'+esc(m[1].trim())+'</b> program band karungi. Us mein unsaved kaam ho to wo ja sakta hai.');
  }
- m=text.match(/^(?:open|kholo)\s+(.+)$/i);
+ m=text.match(/^(?:open|kholo)\\s+(.+)$/i);
  if(m&&!/vault|scanner|saved|bandwidth|calculator|batch|reset|home|site/.test(t)){
    if(isAndroid)return laptopOnly();
    var op=m[1].trim();
@@ -1063,7 +1063,7 @@ function fcStop(why){
  if(!isAndroid)laptopPost('/api/laptop/fc/stop',{reason:why||'user'}).catch(function(){});
 }
 function fcParseAction(text){
- var m=String(text||'').match(/\{[\s\S]*\}/);
+ var m=String(text||'').match(/\\{[\\s\\S]*\\}/);
  if(!m)return null;
  try{return JSON.parse(m[0]);}catch(e){return null;}
 }
@@ -1152,9 +1152,9 @@ function fcStart(task){
   .catch(function(){fcLog('Laptop backend se rabta nahi hua. AinView dobara khol kar try karo.');FC.running=false;});
 }
 function fcRoute(t,text){
- var m=text.match(/full\s*control\s*(?:mode)?\s*:?\s*(.*)$/i)
-  ||text.match(/screen\s+dekh\s+kar\s+(.+)$/i)
-  ||text.match(/laptop\s+control\s+karo\s*:?\s*(.*)$/i);
+ var m=text.match(/full\\s*control\\s*(?:mode)?\\s*:?\\s*(.*)$/i)
+  ||text.match(/screen\\s+dekh\\s+kar\\s+(.+)$/i)
+  ||text.match(/laptop\\s+control\\s+karo\\s*:?\\s*(.*)$/i);
  if(!m&&!/full control|jarvis/.test(t))return null;
  if(isAndroid)return 'Full Control is phase mein sirf laptop (Windows) par hai Mussawar, phone par nakli control nahi chalaungi. Laptop par AinView khol kar AinV Ai ko bolo: "full control: Notepad kholo aur Salam likho". Phone control Android ki had ke saath baad wale phase mein ayega.';
  var task=(m&&m[1]||'').trim();
@@ -1342,7 +1342,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  if(!(opts&&opts.voice))userSay(text);
  VOICE_REPLY=!!(opts&&opts.voice);
  var t=norm(text);
- var ip=(t.match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/)||[])[0];
+ var ip=(t.match(/\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b/)||[])[0];
  function done(html){say(html);wireEntryButtons();
    if(html.indexOf('Password:')<0&&html.indexOf('vault')<0){
      CTX.history.push({role:'user',parts:[{text:text}]});
@@ -1351,7 +1351,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    }
  }
  if(CTX.pendingAction){
-   if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\b/.test(t)){
+   if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\\b/.test(t)){
      var pa=CTX.pendingAction;CTX.pendingAction=null;
      say('Kar rahi hun, thoda intezaar karo...');
      laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
@@ -1359,15 +1359,15 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
        .catch(function(){done('Kaam nahi ho saka. Laptop par AinView chal raha hai ya nahi check karo.');});
      return;
    }
-   if(/^(nahi|na|no|ruk|mat karo|cancel)\b/.test(t)){CTX.pendingAction=null;done('Theek hai, nahi kiya.');return;}
+   if(/^(nahi|na|no|ruk|mat karo|cancel)\\b/.test(t)){CTX.pendingAction=null;done('Theek hai, nahi kiya.');return;}
  }
  var laptopAns=laptopRoute(t,text);
  if(laptopAns!==null){if(laptopAns)done(laptopAns);return;}
- if(/^(help|madad|kya kar sakti|commands?)\b/.test(t)||t==='?'){done(helpText());return;}
+ if(/^(help|madad|kya kar sakti|commands?)\\b/.test(t)||t==='?'){done(helpText());return;}
  if(/^(assalam|salam|asalam)/.test(t)&&t.length<40){done('Walaikum Assalam Mussawar! Main theek hun, batao kya kaam hai?');return;}
  if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you|hal batao)/.test(t)){done('Main theek hun Mussawar. Batao, site par kya kaam hai?');return;}
- if(/^(hi|hello|hey)\b/.test(t)&&t.length<20){done('Hi Mussawar! Batao kya kaam hai?');return;}
- var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\s*:?\s*(.+?)\s*=\s*(.+)$/i);
+ if(/^(hi|hello|hey)\\b/.test(t)&&t.length<20){done('Hi Mussawar! Batao kya kaam hai?');return;}
+ var teach=text.match(/^(?:seekho|sikho|yaad rakho|yad rakho)\\s*:?\\s*(.+?)\\s*=\\s*(.+)$/i);
  if(teach){
    var list=learnedList();
    var qk=norm(teach[1]);
@@ -1383,17 +1383,17 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    return;
  }
  var learnedFirst=learnedAnswer(t);
- if(learnedFirst){done(esc(learnedFirst).replace(/\n/g,'<br>'));return;}
- var pick=t.match(/\b(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\b.*\b(wala|wali|number)?\b/);
- if(CTX.lastMatches.length>1&&/^(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\b/.test(t)){
+ if(learnedFirst){done(esc(learnedFirst).replace(/\\n/g,'<br>'));return;}
+ var pick=t.match(/\\b(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\\b.*\\b(wala|wali|number)?\\b/);
+ if(CTX.lastMatches.length>1&&/^(pehla|pehli|dusra|dusri|teesra|teesri|chautha|1|2|3|4)\\b/.test(t)){
    var idxMap={pehla:0,pehli:0,dusra:1,dusri:1,teesra:2,teesri:2,chautha:3,'1':0,'2':1,'3':2,'4':3};
-   var pi=idxMap[t.split(/\s+/)[0]];
+   var pi=idxMap[t.split(/\\s+/)[0]];
    if(pi!=null&&CTX.lastMatches[pi]){done(entryAnswer(CTX.lastMatches[pi]));return;}
  }
- if(CTX.lastEntry&&!/reset|bhool|forgot/.test(t)&&/^(aur\s+)?(username|user|ip|password|location|device)\b/.test(t)){
+ if(CTX.lastEntry&&!/reset|bhool|forgot/.test(t)&&/^(aur\\s+)?(username|user|ip|password|location|device)\\b/.test(t)){
    var le=CTX.lastEntry;
    if(/username|user/.test(t)&&le.username){done('<b>'+esc(le.site)+'</b> ka username: <b>'+esc(le.username)+'</b>');return;}
-   if(/\bip\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> ka IP: <b>'+esc(le.ip)+'</b>');return;}
+   if(/\\bip\\b/.test(t)&&le.ip){done('<b>'+esc(le.site)+'</b> ka IP: <b>'+esc(le.ip)+'</b>');return;}
    if(/password/.test(t)){done(entryAnswer(le));return;}
  }
  if(/dusra password|doosra password|aur password|baqi entries/.test(t)&&CTX.lastMatches.length>1){
@@ -1435,13 +1435,13 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  var savedCountIntent=(/(saved|device)/.test(t)&&/(total|kitne|kitni|count|breakdown|camera|nvr|dvr|brand|online|offline)/.test(t))||(/^(un men se|unme se|in men se|inme se)/.test(t)&&/(camera|nvr|dvr|kitne|kitni)/.test(t))||(/camera kitne|kitne camera|nvr kitne|kitne nvr/.test(t));
  if(savedCountIntent){savedAnswer(t).then(done);return;}
  if(/saved/.test(t)){
-   var q2=t.replace(/.*saved(?:\s+devices?)?\s*/,'').replace(/\b(dikhao|search karo|search|dhundo|kholo|open|btao|batao|bata|total|kitne|kitni|hen|hain|hai|device|devices)\b/g,'').trim();
+   var q2=t.replace(/.*saved(?:\\s+devices?)?\\s*/,'').replace(/\\b(dikhao|search karo|search|dhundo|kholo|open|btao|batao|bata|total|kitne|kitni|hen|hain|hai|device|devices)\\b/g,'').trim();
    if(q2&&q2.length>1){searchSaved(q2).then(done);}
    else{openPage('saved');savedAnswer(t).then(done);}
    return;
  }
- if(/(dhundo|search karo)$/.test(t)||/\bdhundo\b/.test(t)){
-   var gq=t.replace(/\b(dhundo|search karo|search|find)\b/g,'').trim();
+ if(/(dhundo|search karo)$/.test(t)||/\\bdhundo\\b/.test(t)){
+   var gq=t.replace(/\\b(dhundo|search karo|search|find)\\b/g,'').trim();
    if(gq&&gq.length>1){
      searchSaved(gq).then(function(r){done(r+'<br>'+vaultLookup('site vault mein '+gq+' dhundo'));});
      return;
@@ -1457,7 +1457,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    }
  }
  var learned=learnedAnswer(t);
- if(learned){done(esc(learned).replace(/\n/g,'<br>'));return;}
+ if(learned){done(esc(learned).replace(/\\n/g,'<br>'));return;}
  for(var j=0;j<KB.length;j++){if(KB[j][0].test(t)){done(KB[j][1]);return;}}
  say('Online soch rahi hun...');
  askGemini(text).then(done);
