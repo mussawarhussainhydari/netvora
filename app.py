@@ -2880,7 +2880,8 @@ def run_desktop():
         server.shutdown()  # clean shutdown kills the hidden backend
 
 if __name__ == "__main__":
-    if "--ai" in sys.argv:
+    _exe_name = os.path.basename(sys.argv[0]).lower() if sys.argv else ""
+    if "--ai" in sys.argv or "ainv-ai" in _exe_name or "ainv_ai" in _exe_name:
         import ainv_ai; ainv_ai.run()
     elif "--browser" in sys.argv:
         db().close()

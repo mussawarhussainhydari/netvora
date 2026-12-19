@@ -66,8 +66,8 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\AinView.iss
-          if (-not (Test-Path installer/Output/AinView-Setup.exe)) { throw "AinView-Setup.exe was not built" }
-          Copy-Item installer\Output\AinView-Setup.exe AinView-Setup.exe -Force
+          if (-not (Test-Path dist/AinView-Setup.exe)) { throw "AinView-Setup.exe was not built" }
+          Copy-Item dist\AinView-Setup.exe AinView-Setup.exe -Force
       - name: Test installer silent install and uninstall
         timeout-minutes: 5
         shell: pwsh
