@@ -4,8 +4,8 @@
   "version_code": 289,
   "versionCode": 289,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView.exe",
-  "notes": "AinView v1.5.12.27 (LOCAL, not released): AinV Ai Full Control mode Phase 1 - laptop screen dekh kar click/type, STOP, confirm rule. URLs release ke baad update honge.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.27/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.27/AinView.exe",
+  "notes": "AinView v1.5.12.27: AinV Ai Full Control (laptop screen dekh kar click/type, STOP, confirm rule) + standalone AinV Ai shortcut.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.27/AinView-Setup.exe"
 }
