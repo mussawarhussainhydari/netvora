@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.26",
-  "version_code": 288,
-  "versionCode": 288,
+  "version": "1.5.12.27",
+  "version_code": 289,
+  "versionCode": 289,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView.apk",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView.exe",
-  "notes": "AinView v1.5.12.26: Live Voice connect fix (current gemini-live-1 model, Blob server messages parsed, 10s timeout with real server error, no stuck connecting) and device identification fix (94:E1:AC Hikvision OUI, SADP model/serial merge, Camera/NVR/DVR category, HTTP title probe). Java escaping fix. Same package/signing and data preserved.",
+  "notes": "AinView v1.5.12.27 (LOCAL, not released): AinV Ai Full Control mode Phase 1 - laptop screen dekh kar click/type, STOP, confirm rule. URLs release ke baad update honge.",
   "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.26/AinView-Setup.exe"
 }

@@ -16,17 +16,21 @@ try:
     import laptop_tools
 except Exception:
     laptop_tools = None
+try:
+    import full_control
+except Exception:
+    full_control = None
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.26"
+VERSION = "1.5.12.27"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 288
+VERSION_CODE = 289
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -730,7 +734,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.26</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Menu kholen" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.27</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>CCTV, networking aur access ke masle scan, check aur hal karein.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -743,7 +747,7 @@ Ya poora network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.26</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.27</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Camera IPs ka plan banain (maslan 32 cameras ke liye .101 se .132), phir CSV download kar ke site par use karein.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Plan Banao</button>
@@ -2523,6 +2527,159 @@ document.addEventListener('click',e=>{let a=e.target.closest?e.target.closest('[
 document.addEventListener('DOMContentLoaded',()=>{let scan=document.getElementById('scanTab');let out=document.getElementById('scanOut'),free=document.getElementById('freeOut');let sadp=[...scan.querySelectorAll('.card')].find(c=>/SADP|Discovery/i.test(c.textContent));if(sadp&&out){scan.insertBefore(out,sadp);if(free)scan.insertBefore(free,sadp)}let tools=document.getElementById('netvoraScanTools');if(tools&&scan&&!scan.contains(tools))scan.appendChild(tools);document.querySelectorAll('body > .card, body > section:not(.tab)').forEach(el=>{if(scan&&/Scan tools|confidence/i.test(el.textContent))scan.appendChild(el)});let seen={};document.querySelectorAll('nav button').forEach(b=>{let k=(b.dataset.tab||b.dataset.page||'')+'|'+b.textContent.trim().replace(/^[^A-Za-z]+/,'');let txt=b.textContent.trim().replace(/^[^A-Za-z]+/,'');if(seen[k]||seen['txt:'+txt])b.remove();seen[k]=1;seen['txt:'+txt]=1});tab('home');loadSaved()});
 </script>"""
 
+
+# --- AinV Ai standalone: shared data between AinView and AinV Ai windows ---
+# Both apps are separate processes (closing one never kills the other) but
+# share %APPDATA%\AinView: same DB, and these prefs (Gemini key, learned
+# answers, language/voice, ENCRYPTED Site Vault envelope only - never a
+# plaintext password) sync through this file so either window sees the same.
+SHARED_PREF_KEYS = {"ainv_gemini_key","ainv_gemini_model","ainv_lang",
+    "ainv_learned","ainv_voice_name","ainv_voice_on","netvora_site_vault_v1"}
+def _shared_prefs_path(): return os.path.join(DATA_DIR, "shared_prefs.json")
+def shared_prefs_get():
+    try:
+        with open(_shared_prefs_path(), encoding="utf-8") as f: d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception: return {}
+def shared_prefs_set(items):
+    cur = shared_prefs_get(); changed = False
+    for k, rec in (items or {}).items():
+        if k not in SHARED_PREF_KEYS or not isinstance(rec, dict): continue
+        v, t = rec.get("v"), rec.get("t") or 0
+        if not isinstance(v, str) or len(v) > 2000000: continue
+        if k == "netvora_site_vault_v1" and v and "netvora" not in v and "cipher" not in v and "salt" not in v:
+            continue  # only the encrypted envelope may sync, never plaintext
+        old = cur.get(k) or {}
+        if t >= (old.get("t") or 0) and old.get("v") != v:
+            cur[k] = {"v": v, "t": t}; changed = True
+    if changed:
+        tmp = _shared_prefs_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f: json.dump(cur, f)
+        try: os.chmod(tmp, 0o600)
+        except Exception: pass
+        os.replace(tmp, _shared_prefs_path())
+    return cur
+
+def ai_startup_status():
+    """Start-with-Windows for AinV Ai only. Default OFF: no registry entry
+    exists until Mussawar turns the Settings toggle on himself."""
+    if platform.system() != "Windows":
+        return {"ok": True, "enabled": False, "supported": False,
+                "message": "Start with Windows sirf Windows laptop par hai."}
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
+            val, _ = winreg.QueryValueEx(k, "AinV Ai")
+        return {"ok": True, "enabled": bool(val), "supported": True}
+    except FileNotFoundError:
+        return {"ok": True, "enabled": False, "supported": True}
+    except Exception as e:
+        return {"ok": False, "enabled": False, "supported": True, "message": str(e)}
+
+def ai_startup_set(enabled):
+    if platform.system() != "Windows":
+        return {"ok": False, "enabled": False, "supported": False,
+                "message": "Start with Windows sirf Windows laptop par hai."}
+    try:
+        import winreg
+        exe = sys.executable if getattr(sys, "frozen", False) else ""
+        ai_exe = os.path.join(os.path.dirname(exe), "AinV-Ai.exe") if exe else ""
+        cmd = '"%s"' % ai_exe if ai_exe and os.path.exists(ai_exe) else (
+            '"%s" --ai' % exe if exe else '"%s" "%s" --ai' % (sys.executable, os.path.abspath(__file__)))
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Run") as k:
+            if enabled: winreg.SetValueEx(k, "AinV Ai", 0, winreg.REG_SZ, cmd)
+            else:
+                try: winreg.DeleteValue(k, "AinV Ai")
+                except FileNotFoundError: pass
+        return {"ok": True, "enabled": bool(enabled), "supported": True}
+    except Exception as e:
+        return {"ok": False, "enabled": False, "supported": True, "message": str(e)}
+
+
+STANDALONE_JS = """<script>
+/* AinV Ai standalone sync + Start-with-Windows toggle (laptop only).
+   Shared prefs: Gemini key/learned/language/voice + encrypted vault
+   envelope sync between AinView and AinV Ai windows via local backend. */
+(function(){
+ var KEYS=['ainv_gemini_key','ainv_gemini_model','ainv_lang','ainv_learned','ainv_voice_name','ainv_voice_on','netvora_site_vault_v1'];
+ var snap={};
+ function localPrefs(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!=null)o[k]=v;}catch(e){}});return o;}
+ function sync(){
+  fetch('/api/shared-prefs').then(function(r){return r.json();}).then(function(d){
+   var remote=d.prefs||{}, local=localPrefs(), push={}, now=Date.now();
+   KEYS.forEach(function(k){
+    var rv=remote[k]?remote[k].v:undefined, lv=local[k];
+    if(rv!==undefined && snap[k]===undefined && lv!==rv){
+      try{localStorage.setItem(k,rv);}catch(e){} snap[k]=rv;
+    } else if(lv!==undefined && lv!==rv && snap[k]!==lv){
+      push[k]={v:lv,t:now}; snap[k]=lv;
+    } else if(lv!==undefined){ snap[k]=lv; }
+   });
+   if(Object.keys(push).length)fetch('/api/shared-prefs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefs:push})}).catch(function(){});
+  }).catch(function(){});
+ }
+ sync(); setInterval(sync,4000);
+ function addToggle(){
+  var st=document.getElementById('settingsTab');
+  if(!st||document.getElementById('ainvStartupToggle'))return;
+  var card=st.querySelector('.card')||st;
+  var div=document.createElement('div');
+  div.innerHTML='<h3 style="margin-top:18px">AinV Ai (alag app)</h3>'
+   +'<p style="opacity:.75;margin:4px 0">AinV Ai ka apna Desktop/Start shortcut hai. AinView band ho tab bhi sirf AinV Ai khol kar kaam karwa sakte hain. Shortcut: Ctrl+Alt+A. Band karne par tray mein chali jati hai, tray se Quit karein.</p>'
+   +'<label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="ainvStartupToggle"> Windows ke saath AinV Ai khud shuru ho (default: band)</label>'
+   +'<p id="ainvStartupMsg" style="opacity:.75;margin:4px 0"></p>';
+  card.appendChild(div);
+  var cb=document.getElementById('ainvStartupToggle'), msg=document.getElementById('ainvStartupMsg');
+  fetch('/api/ai/startup').then(function(r){return r.json();}).then(function(d){
+    cb.checked=!!d.enabled; if(!d.supported){cb.disabled=true;msg.textContent=d.message||'';}
+  }).catch(function(){});
+  cb.onchange=function(){
+    fetch('/api/ai/startup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:cb.checked})})
+     .then(function(r){return r.json();}).then(function(d){
+       cb.checked=!!d.enabled;
+       msg.textContent=d.ok?(d.enabled?'On kar diya: Windows shuru hote hi AinV Ai tray mein aa jayegi.':'Off kar diya: AinV Ai khud nahi khulegi.'):(d.message||'Nahi hua.');
+     }).catch(function(){msg.textContent='Nahi hua, dobara try karein.';});
+  };
+ }
+ var tries=0, iv=setInterval(function(){addToggle();if(document.getElementById('ainvStartupToggle')||++tries>20)clearInterval(iv);},500);
+})();
+</script>"""
+
+AI_ONLY_JS = """<script>
+/* Standalone AinV Ai window: sirf Ai, poori window. AinView ke pages
+   is window mein nahi dikhte; data/key/vault wohi shared hai. */
+(function(){
+ var st=document.createElement('style');
+ st.textContent='header,nav,#mainNav{display:none!important}'
+  +'body{margin:0;background:#0b1f2a!important}'
+  +'section.tab{display:none!important}'
+  +'#assistantTab{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;right:auto!important;bottom:auto!important;border-radius:0!important;border:none!important}'
+  +'#settingsTab.ainvShow{display:block!important;position:fixed!important;inset:0!important;z-index:10001;overflow-y:auto;background:#0b1f2a}'
+  +'#ainvMin,#ainvClose{display:none!important}'
+  +'#ainvHead{flex-wrap:wrap}#ainvAssistant{height:100vh!important;box-sizing:border-box}';
+ document.head.appendChild(st);
+ function boot(){
+  var a=document.getElementById('assistantTab');
+  if(!a){setTimeout(boot,300);return;}
+  a.style.display='block';
+  var head=document.getElementById('ainvHead');
+  if(head&&!document.getElementById('ainvStandaloneSettings')){
+    var b=document.createElement('button');b.id='ainvStandaloneSettings';b.type='button';
+    b.textContent='\u2699 Settings';
+    b.style.cssText='padding:8px 14px;border-radius:999px;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer';
+    b.onclick=function(){var s=document.getElementById('settingsTab');if(s)s.classList.toggle('ainvShow');};
+    head.appendChild(b);
+    var note=document.createElement('span');note.textContent='AinView band ho tab bhi main chalti hun \u00b7 Ctrl+Alt+A';
+    note.style.cssText='font-size:12px;opacity:.7';head.appendChild(note);
+  }
+  var inp=document.getElementById('ainvInput');if(inp)inp.focus();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>"""
+
 class H(BaseHTTPRequestHandler):
     def send_json(self, obj, code=200):
         b = json.dumps(obj).encode()
@@ -2531,8 +2688,15 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
         if u.path == "/api/network": return self.send_json(network_info())
-        if u.path == "/":
-            b = (HTML.replace("/*netvora-extra-marker*/", EXTRA_JS).replace("__AINVIEW_LOGO__", LOGO_DATA_URI)).encode(); self.send_response(200)
+        if u.path == "/api/shared-prefs": self.send_json({"prefs": shared_prefs_get()}); return
+        if u.path == "/api/ai/startup": self.send_json(ai_startup_status()); return
+        if u.path in ("/", "/ai"):
+            html = HTML.replace("/*netvora-extra-marker*/", EXTRA_JS).replace("__AINVIEW_LOGO__", LOGO_DATA_URI)
+            html = html + STANDALONE_JS
+            if u.path == "/ai":
+                html = html.replace("<title>AinView</title>", "<title>AinV Ai</title>")
+                html = html + AI_ONLY_JS
+            b = html.encode(); self.send_response(200)
             self.send_header("Content-Type","text/html; charset=utf-8")
             self.send_header("Cache-Control","no-store")  # WebView must never serve a stale UI after update
             self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
@@ -2610,7 +2774,20 @@ class H(BaseHTTPRequestHandler):
                 if u.path == "/api/laptop/network": self.send_json(laptop_tools.network_check()); return
                 if u.path == "/api/laptop/action":
                     self.send_json(laptop_tools.do_action(data.get("action",""), data.get("target",""), data.get("confirm") is True)); return
+                if u.path.startswith("/api/laptop/fc/"):
+                    if full_control is None:
+                        self.send_json({"ok":False,"message":"Full Control is install mein available nahi, latest AinView.exe download karein."}); return
+                    if u.path == "/api/laptop/fc/start": self.send_json(full_control.start(data.get("task",""))); return
+                    if u.path == "/api/laptop/fc/stop": self.send_json(full_control.stop(data.get("reason","user"))); return
+                    if u.path == "/api/laptop/fc/status": self.send_json(full_control.status()); return
+                    if u.path == "/api/laptop/fc/screenshot": self.send_json(full_control.capture_screenshot()); return
+                    if u.path == "/api/laptop/fc/action":
+                        self.send_json(full_control.execute(data.get("action") or {}, data.get("confirm") is True)); return
                 self.send_json({"error":"not found"},404); return
+            if u.path == "/api/shared-prefs":
+                self.send_json({"ok": True, "prefs": shared_prefs_set(data.get("prefs") or {})}); return
+            if u.path == "/api/ai/startup":
+                self.send_json(ai_startup_set(data.get("enabled") is True)); return
             if u.path == "/api/wol": self.send_json(wake_on_lan(data.get("mac", ""), data.get("broadcast", ""))); return
             if u.path == "/api/onvif/info":
                 self.send_json(onvif_info(data["ip"], data.get("username",""), data.get("password",""))); return
@@ -2703,7 +2880,9 @@ def run_desktop():
         server.shutdown()  # clean shutdown kills the hidden backend
 
 if __name__ == "__main__":
-    if "--browser" in sys.argv:
+    if "--ai" in sys.argv:
+        import ainv_ai; ainv_ai.run()
+    elif "--browser" in sys.argv:
         db().close()
         print("AinView v%s (dev browser mode)" % VERSION)
         print("Laptop par:  http://127.0.0.1:8765")

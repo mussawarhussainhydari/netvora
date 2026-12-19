@@ -5,7 +5,7 @@
 ; install, update or uninstall.
 #define MyAppName "AinView"
 #ifndef MyAppVersion
-#define MyAppVersion "1.5.12.26"
+#define MyAppVersion "1.5.12.27"
 #endif
 
 [Setup]
@@ -33,12 +33,16 @@ Name: "desktopicon"; Description: "Desktop shortcut banayein"; GroupDescription:
 
 [Files]
 Source: "..\dist\AinView.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\AinV-Ai.exe"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}"
+Name: "{group}\AinV Ai"; Filename: "{app}\AinView.exe"; Parameters: "--ai"; WorkingDir: "{app}"
 Name: "{userdesktop}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\AinV Ai"; Filename: "{app}\AinView.exe"; Parameters: "--ai"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\AinView.exe"; Description: "AinView chalain"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AinView.exe"; Parameters: "--ai"; Description: "AinV Ai chalain (alag app, tray mein rahegi)"; Flags: nowait postinstall skipifsilent unchecked
 ; No silent auto-launch: silent install/uninstall must finish without
 ; starting the app (a running app makes silent uninstall hang on close).

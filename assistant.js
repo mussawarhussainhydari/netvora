@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.26 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.27 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -807,7 +807,7 @@ function vaultLookup(t){
 }
 function searchVault(q){return vaultLookup('site vault mein '+q+' dhundo');}
 function helpText(){
- return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop slow hai check karo" / "chrome open nahi ho raha check karo" (laptop par)<br>&bull; "vlc install karo" / "ye file delete karo" - pehle confirm karungi<br>&bull; Koi bhi CCTV/network sawal online poochhein';
+ return 'Main <b>AinV Ai</b> hun. Online hoon to Gemini se soch kar aur search karke jawab deti hun; offline app ka data dhundti hun.<br>&bull; "scan karo"<br>&bull; "saved devices dikhao" ya "192.168.0.169 search karo"<br>&bull; "site vault men al ghurair dhondo" (har spelling chalegi)<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 din recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop slow hai check karo" / "chrome open nahi ho raha check karo" (laptop par)<br>&bull; "full control: Notepad kholo aur Salam likho" (laptop screen dekh kar control)<br>&bull; "vlc install karo" / "ye file delete karo" - pehle confirm karungi<br>&bull; Koi bhi CCTV/network sawal online poochhein';
 }
 /* Laptop control (desktop only): diagnose bina confirm, action confirm ke baad.
    Whitelist actions backend mein hain; Gemini output se kabhi command nahi chalti. */
@@ -834,6 +834,8 @@ function confirmAction(action,target,label){
  return label+'<br><b>Kar dun?</b> "haan" bolo to karungi, "nahi" bolo to ruk jaungi.';
 }
 function laptopRoute(t,text){
+ var fcAns=fcRoute(t,text);
+ if(fcAns!==null)return fcAns;
  var m;
  if(/\b(laptop|pc|computer|system)\b/.test(t)&&/(slow|hang|check|diagnos|error|masla|theek|tez)/.test(t)&&!/install|uninstall|delete/.test(t)){
    if(isAndroid)return laptopOnly();
@@ -897,6 +899,142 @@ function laptopRoute(t,text){
    return '';
  }
  return null;
+}
+/* Full Control mode (Phase 1, laptop/Windows): screen dekh kar ek action.
+   Screenshot Gemini vision ko user ki apni key se jata hai; Site Vault
+   password kabhi nahi bheje jate. Model sirf EK action JSON deta hai,
+   backend whitelist se chalata hai. STOP hamesha samne, hassas kaam
+   (delete/send/payment/install) par pehle user ki haan. */
+var FC={running:false,task:'',steps:0,maxSteps:15,pending:null,seq:0};
+function fcLog(msg){
+ var el=$('fcLog');if(!el)return;
+ var d=document.createElement('div');d.textContent=msg;el.appendChild(d);
+ el.scrollTop=el.scrollHeight;
+}
+function fcPanelHtml(task){
+ return '<b>Full Control Mode</b> (laptop)<br>'
+ +'<span style="opacity:.85">Main screen dekh kar mouse/keyboard chalaungi. '
+ +'Screen par password ya private cheez ho to pehle band kar do, kyunki screen ki photo Gemini ko jayegi. '
+ +'Delete/send/payment/install se pehle ruk kar tumhari haan lungi. Mouse tum hilao ge to control tumhara, main ruk jaungi.</span><br>'
+ +'<input id="fcTask" value="'+esc(task||'')+'" placeholder="Kaam likho, maslan: Notepad kholo aur Salam likho" style="width:100%;box-sizing:border-box;margin:8px 0;padding:9px;border-radius:8px">'
+ +'<button type="button" id="fcStart" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">Start</button> '
+ +'<button type="button" id="fcStop" style="background:#b91c1c;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">STOP</button> '
+ +'<span id="fcState" style="opacity:.85"></span>'
+ +'<div id="fcLog" style="margin-top:8px;max-height:180px;overflow:auto;font-size:.92em;line-height:1.5"></div>'
+ +'<div id="fcConfirm"></div>';
+}
+function fcWire(){
+ var s=$('fcStart'),st=$('fcStop');if(!s||!st)return;
+ s.onclick=function(){fcStart(($('fcTask')||{}).value||'');};
+ st.onclick=function(){fcStop('STOP button');};
+}
+function fcState(t){var el=$('fcState');if(el)el.textContent=t;}
+function fcStop(why){
+ FC.running=false;FC.pending=null;
+ var c=$('fcConfirm');if(c)c.innerHTML='';
+ fcState('Ruk gayi hun.');
+ fcLog('STOP: '+(why||'user'));
+ if(!isAndroid)laptopPost('/api/laptop/fc/stop',{reason:why||'user'}).catch(function(){});
+}
+function fcParseAction(text){
+ var m=String(text||'').match(/\{[\s\S]*\}/);
+ if(!m)return null;
+ try{return JSON.parse(m[0]);}catch(e){return null;}
+}
+function fcGeminiAction(shot){
+ var prompt='Tum AinV Ai Full Control ho. User ka kaam: "'+FC.task+'". '
+  +'Screenshot dekho aur sirf EK agla action JSON mein do, koi extra text nahi. '
+  +'Coordinates x,y 0 se 1000 ke darmiyan (0,0 upar-left, 1000,1000 neeche-right). '
+  +'Allowed action: click, double_click, right_click, type, key, scroll, open_app, wait, done, ask. '
+  +'Format: {"action":"click","x":500,"y":500,"target":"button ka naam","reason":"kyun"} '
+  +'type ke liye {"action":"type","text":"...","target":"kahan likhna hai"} '
+  +'key ke liye {"action":"key","keys":"ctrl+s"} scroll {"action":"scroll","x":500,"y":500,"amount":-5} '
+  +'open_app {"action":"open_app","app":"notepad"} kaam ho jaye to {"action":"done","message":"..."} '
+  +'samajh na aye ya password/private screen ho to {"action":"ask","message":"..."} '
+  +'Delete/send/payment/install wala step ho to target mein saaf likho, system pehle user se haan lega. '
+  +'Password kabhi type mat karo, kabhi mango mat.';
+ return fetch('https://generativelanguage.googleapis.com/v1beta/models/'+geminiModel()+':generateContent',{
+  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':geminiKey()},
+  body:JSON.stringify({contents:[{role:'user',parts:[
+   {inlineData:{mimeType:shot.mime||'image/png',data:shot.image}},
+   {text:prompt}]}]})
+ }).then(function(r){return r.json().then(function(j){return {status:r.status,json:j};});})
+ .then(function(res){
+  if(res.status!==200)throw new Error('Gemini error '+res.status+' (key/quota/internet check karo)');
+  var c=res.json&&res.json.candidates&&res.json.candidates[0];
+  var parts=c&&c.content&&c.content.parts||[];
+  var out=parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join('');
+  var a=fcParseAction(out);
+  if(!a)throw new Error('Model ka action samajh nahi aaya, ruk gayi hun.');
+  return a;
+ });
+}
+function fcConfirm(action){
+ return new Promise(function(resolve){
+  var box=$('fcConfirm');if(!box){resolve(false);return;}
+  box.innerHTML='<div style="margin-top:8px"><b>Kar dun?</b> '+esc(action.target||action.reason||action.action)
+   +'<br><button type="button" id="fcYes" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">Haan, kar do</button> '
+   +'<button type="button" id="fcNo" style="background:#374151;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:700">Nahi, ruko</button></div>';
+  $('fcYes').onclick=function(){box.innerHTML='';resolve(true);};
+  $('fcNo').onclick=function(){box.innerHTML='';resolve(false);};
+ });
+}
+function fcStep(){
+ if(!FC.running)return Promise.resolve();
+ if(FC.steps>=FC.maxSteps){fcLog('Step limit poori, ruk gayi hun.');fcStop('step limit');return Promise.resolve();}
+ fcState('Screen dekh rahi hun... step '+(FC.steps+1)+'/'+FC.maxSteps);
+ return laptopPost('/api/laptop/fc/screenshot').then(function(shot){
+  if(!FC.running)return null;
+  if(!shot.ok)throw new Error(shot.message||'Screenshot nahi mila.');
+  return fcGeminiAction(shot);
+ }).then(function(action){
+  if(!action||!FC.running)return null;
+  fcLog('Soch: '+(action.action||'')+' '+(action.target||action.app||action.message||''));
+  if(action.action==='done'){fcLog('Kaam ho gaya: '+(action.message||''));fcStop('done');return null;}
+  if(action.action==='ask'){fcLog('Ruk kar pooch rahi hun: '+(action.message||'samajh nahi aaya'));fcStop('ask');return null;}
+  return laptopPost('/api/laptop/fc/action',{action:action,confirm:false}).then(function(r){
+   if(r.need_confirm){
+    return fcConfirm(r.action||action).then(function(yes){
+     if(!yes||!FC.running){fcLog('Tum ne mana kiya, nahi kiya.');fcStop('confirm nahi');return null;}
+     return laptopPost('/api/laptop/fc/action',{action:action,confirm:true});
+    });
+   }
+   return r;
+  });
+ }).then(function(r){
+  if(!r||!FC.running)return null;
+  if(r.stopped){fcLog(r.message||'Ruk gayi hun.');FC.running=false;fcState('Ruk gayi hun.');return null;}
+  if(!r.ok)throw new Error(r.message||'Action fail ho gaya.');
+  FC.steps++;
+  fcLog('Ho gaya: '+(r.log_entry||r.message||''));
+  return new Promise(function(res){setTimeout(res,700);}).then(fcStep);
+ }).catch(function(e){
+  fcLog('Masla: '+(e&&e.message||e));
+  fcStop('error');
+ });
+}
+function fcStart(task){
+ task=String(task||'').trim();
+ if(isAndroid){say(laptopOnly());return;}
+ if(!task){fcLog('Pehle kaam likho, phir Start dabao.');return;}
+ if(!geminiKey()){fcLog('Full Control ke liye Settings mein apni free Gemini API key dalo. Key ke baghair screen samajh nahi sakti, aur nakli control nahi chalaungi.');return;}
+ if(typeof navigator!=='undefined'&&navigator.onLine===false){fcLog('Internet nahi hai, Full Control online Gemini se chalta hai. Internet on karke dobara try karo.');return;}
+ FC.task=task;FC.steps=0;FC.running=true;
+ fcState('Chal raha hai...');
+ fcLog('Shuru: '+task);
+ laptopPost('/api/laptop/fc/start',{task:task}).then(function(){return fcStep();})
+  .catch(function(){fcLog('Laptop backend se rabta nahi hua. AinView dobara khol kar try karo.');FC.running=false;});
+}
+function fcRoute(t,text){
+ var m=text.match(/full\s*control\s*(?:mode)?\s*:?\s*(.*)$/i)
+  ||text.match(/screen\s+dekh\s+kar\s+(.+)$/i)
+  ||text.match(/laptop\s+control\s+karo\s*:?\s*(.*)$/i);
+ if(!m&&!/full control|jarvis/.test(t))return null;
+ if(isAndroid)return 'Full Control is phase mein sirf laptop (Windows) par hai Mussawar, phone par nakli control nahi chalaungi. Laptop par AinView khol kar AinV Ai ko bolo: "full control: Notepad kholo aur Salam likho". Phone control Android ki had ke saath baad wale phase mein ayega.';
+ var task=(m&&m[1]||'').trim();
+ say(fcPanelHtml(task));
+ setTimeout(fcWire,50);
+ return '';
 }
 /* Password reset workflow: official manufacturer process only.
    AinView request file tayyar karta hai, label photo attach hoti hai,
