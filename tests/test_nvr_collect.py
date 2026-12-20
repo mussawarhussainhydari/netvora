@@ -169,7 +169,7 @@ const a=require('./nvr_compare.js');
 const snap=a.normalizeSnapshot(JSON.parse(fs.readFileSync(process.argv[1],'utf8')));
 assert.equal(snap.channels.length,3);
 const t=a.snapshotTotals(snap);
-assert.deepEqual(t,{total:3,online:2,offline:1,unknown:0});
+assert.deepEqual(t,{total:3,online:2,offline:1,capacity:3,empty:0,unknown:0});
 // collected channels feed compare directly
 const entries=a.channelsToEntries(snap);
 assert.equal(entries.length,3);assert.equal(entries[0].nvr,'NVR 1');
@@ -216,15 +216,15 @@ const simData=a.simulatedData();
 const entries=a.channelsToEntries(sim.current).concat(simData.entries.filter(e=>e.nvr==='NVR 2'));
 const cmp=a.compare(entries,simData.scan);
 const sheets=a.totalReportSheets([sim.current],entries,cmp,{site:'SIMULATED Site',simulated:true});
-assert.deepEqual(sheets.map(x=>x.name),['Summary','NVR 1','NVR 2','Offline','Duplicate-IP Changed']);
+assert.deepEqual(sheets.map(x=>x.name),['Summary','NVR 1','NVR 2','Offline','Empty Channels','Duplicate-IP Changed']);
 const summary=sheets[0].rows;
 assert.ok(JSON.stringify(summary).includes('DS-7732NI-K4'));
 assert.ok(JSON.stringify(summary).includes('V4.74.210'));
 assert.ok(JSON.stringify(summary).includes('HDD 1: Healthy'));
-assert.deepEqual(sheets[1].rows[0],['No','Status','IP','Name','Model','Serial Number']);
+assert.deepEqual(sheets[1].rows[2],['No','Status','IP','Name','Model','Serial Number']);
 assert.ok(sheets[3].rows.some(r=>String(r[4]).includes('192.168.1.103')),'offline sheet missing store cam');
-assert.ok(sheets[4].rows.some(r=>r[0]==='Duplicate'),'duplicate row missing');
-assert.ok(sheets[4].rows.some(r=>r[0]==='IP Changed'),'ip-changed row missing');
+assert.ok(sheets[5].rows.some(r=>r[0]==='Duplicate'),'duplicate row missing');
+assert.ok(sheets[5].rows.some(r=>r[0]==='IP Changed'),'ip-changed row missing');
 const bytes=a.buildTotalReportXlsx([sim.current],entries,cmp,{site:'SIMULATED Site',simulated:true});
 assert.equal(Buffer.from(bytes.slice(0,2)).toString(),'PK');
 fs.writeFileSync(process.argv[1],Buffer.from(bytes));
@@ -243,12 +243,12 @@ print(node2.stdout.strip())
 try:
     import openpyxl
     wb = openpyxl.load_workbook(xlsx_out)
-    assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'Offline', 'Duplicate-IP Changed'], wb.sheetnames
+    assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'Offline', 'Empty Channels', 'Duplicate-IP Changed'], wb.sheetnames
     summary_text = " ".join(str(c.value) for row in wb['Summary'].iter_rows() for c in row if c.value)
     for needle in ("SIMULATED Site", "DS-7732NI-K4", "DS7732NI20240101SIM001",
                    "V4.74.210", "Healthy", "21.5"):
         assert needle in summary_text, needle
-    assert [c.value for c in wb['NVR 1'][1]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number']
+    assert [c.value for c in wb['NVR 1'][3]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number']
     dup_text = " ".join(str(c.value) for row in wb['Duplicate-IP Changed'].iter_rows() for c in row if c.value)
     assert "Duplicate" in dup_text and "IP Changed" in dup_text
     print("openpyxl parse-back ok:", wb.sheetnames)

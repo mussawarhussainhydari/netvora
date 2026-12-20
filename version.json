@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.32",
-  "version_code": 294,
-  "versionCode": 294,
+  "version": "1.5.12.33",
+  "version_code": 295,
+  "versionCode": 295,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView.exe",
-  "notes": "AinView v1.5.12.32: all-English UI, Android Downloads save fix, Clear Data, Save Site Data on result views, Site Portal with search, Edit Site, Excel and PDF download.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.32/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.33/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.33/AinView.exe",
+  "notes": "AinView v1.5.12.33: all-English UI, Android Downloads save fix, Clear Data, Save Site Data on result views, Site Portal with search, Edit Site, Excel and PDF download.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.33/AinView-Setup.exe"
 }

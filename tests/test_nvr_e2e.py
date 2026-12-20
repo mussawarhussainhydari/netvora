@@ -70,7 +70,7 @@ const a=require('./nvr_compare.js');
     {ip:'192.168.1.180',serial:'SER-NEW-009',mac:'94:E1:AC:00:00:09',name:'New Camera',model:'DS-2CD2387G2-L',status:'Online'}
   ];
   const cmp=a.compare(entries,scan);
-  assert.deepEqual(cmp.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1},
+  assert.deepEqual(cmp.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1,empty:0,capacity:5},
     JSON.stringify(cmp.totals));
   const snap=a.normalizeSnapshot(JSON.parse(fs.readFileSync(process.argv[2],'utf8')));
   assert.equal(snap.device.model,'DS-7732NI-K4');
@@ -91,7 +91,7 @@ print(node.stdout.strip())
 # --- 4. open downloaded report and verify sheets/values ---
 assert zipfile.is_zipfile(report_path)
 wb = openpyxl.load_workbook(report_path)
-assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'Offline', 'Duplicate-IP Changed'], wb.sheetnames
+assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'Offline', 'Empty Channels', 'Duplicate-IP Changed'], wb.sheetnames
 
 
 def sheet_text(name):
@@ -103,7 +103,7 @@ for needle in ("SIMULATED DATA", "SIMULATED Site", "DS-7732NI-K4",
                "DS7732NI20240101MOCK01", "V4.74.210", "192.168.1.200",
                "HDD 1: Healthy", "HDD 2: Problem", "5589", "21"):
     assert needle in summary, ("Summary missing", needle, summary)
-assert [c.value for c in wb['NVR 1'][1]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number']
+assert [c.value for c in wb['NVR 1'][3]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number']
 nvr1 = sheet_text('NVR 1')
 assert "Gate Camera" in nvr1 and "192.168.1.101" in nvr1
 # NVR 1 sheet comes from collected snapshot channels (Parking at new IP)

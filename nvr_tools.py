@@ -220,7 +220,7 @@ def test_camera_login(brand, ip, port, user, password):
 
 
 # ---------------------------------------------------------------------------
-# Collect Data from NVR (v1.5.12.32): device info, channels, HDD health and
+# Collect Data from NVR (v1.5.12.33): device info, channels, HDD health and
 # recording backup-days estimate for PPM/CRM reports. Official APIs only.
 # The admin password is used for these requests only: never saved, never
 # logged, never included in the returned snapshot. Camera passwords that an

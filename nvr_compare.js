@@ -1,4 +1,4 @@
-/* AinView NVR Compare v1.5.12.32 (original code).
+/* AinView NVR Compare v1.5.12.33 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -28,6 +28,55 @@ function normIp(v){
 }
 var CATEGORIES=['Matched Online','IP Changed','On Network Not in NVR','In NVR Not on Network','Duplicate','Same IP'];
 function normStatus(v){var x=s(v).toLowerCase();if(/^(live|online|on|up|working)$/.test(x)||/online|live/.test(x)&&!/offline/.test(x))return 'Live';if(/offline|off|down|not working/.test(x))return 'Offline';return s(v);}
+
+/* Channel layout: a channel number missing from the list (D34, then D36)
+   is an EMPTY channel (nothing added), not offline. Capacity comes from
+   collect data when known, else the next standard NVR size (32/48/64...)
+   for D-numbered lists: 57 added on a 64ch NVR = 7 empty. */
+function chanNum(v){var m=s(v).match(/(\d+)\s*$/);return m?parseInt(m[1],10):0;}
+function channelLayout(channels,capacityHint){
+  channels=channels||[];
+  var byNum={},extras=[],maxNum=0,dStyle=false,added=0;
+  channels.forEach(function(c){
+    var n=chanNum(c.channel);
+    if(/^d\s*\d+$/i.test(s(c.channel)))dStyle=true;
+    var has=!!(s(c.ip)||s(c.name)||s(c.serial)||s(c.model)||/^(live|online|offline)$/i.test(s(c.status)));
+    if(!n){if(has){extras.push(c);added++;}return;}
+    if(n>maxNum)maxNum=n;
+    if(has&&!byNum[n]){byNum[n]=c;added++;}
+    else if(has){extras.push(c);added++;}
+  });
+  var cap=parseInt(capacityHint,10)||0;
+  if(!cap&&channels.length>added)cap=channels.length; /* collect lists every channel */
+  if(!cap){
+    if(dStyle){var sizes=[4,8,16,32,48,64,128,256];cap=sizes.filter(function(x){return x>=Math.max(maxNum,added);})[0]||maxNum;}
+    else cap=maxNum;
+  }
+  if(cap<maxNum)cap=maxNum;
+  var rows=[],live=0,offline=0;
+  for(var i=1;i<=cap;i++){
+    var c=byNum[i];
+    if(!c){rows.push({channel:(dStyle?'D':'')+i,status:'Empty',ip:'',name:'',model:'',serial:'',empty:true});continue;}
+    var st=/^(live|online)$/i.test(s(c.status))?'Live':(/offline/i.test(s(c.status))?'Offline':'Unknown');
+    if(st==='Live')live++;else if(st==='Offline')offline++;
+    rows.push({channel:c.channel,status:st,ip:c.ip||'',name:c.name||'',model:c.model||'',serial:c.serial||'',mac:c.mac||''});
+  }
+  extras.forEach(function(c){
+    var st=/^(live|online)$/i.test(s(c.status))?'Live':(/offline/i.test(s(c.status))?'Offline':'Unknown');
+    if(st==='Live')live++;else if(st==='Offline')offline++;
+    rows.push({channel:c.channel,status:st,ip:c.ip||'',name:c.name||'',model:c.model||'',serial:c.serial||'',mac:c.mac||''});
+  });
+  return {capacity:cap,added:added,live:live,offline:offline,empty:cap-Object.keys(byNum).length,rows:rows};
+}
+function entriesLayout(entries){
+  var groups={},order=[];
+  (entries||[]).forEach(function(e){var n=s(e.nvr)||'NVR 1';if(!groups[n]){groups[n]=[];order.push(n);}groups[n].push(e);});
+  var per={},tot={capacity:0,added:0,live:0,offline:0,empty:0};
+  order.sort().forEach(function(n){var L=channelLayout(groups[n]);per[n]=L;
+    tot.capacity+=L.capacity;tot.added+=L.added;tot.live+=L.live;tot.offline+=L.offline;tot.empty+=L.empty;});
+  return {perNvr:per,total:tot};
+}
+
 
 /* ---------------- import parsing (Excel rows / CSV / paste) ---------------- */
 function headerField(cell){
@@ -362,7 +411,8 @@ function compare(nvrEntries,networkDevices,opts){
   var totals={network:devices.length,nvr:entries.length,matched:0,ipChanged:0,
     notInNvr:0,notOnNetwork:0,duplicate:dupGroups.length,sameIp:sameIpGroups.length,scanDone:scanDone,
     live:entries.filter(function(e){return e.status==='Live';}).length,
-    offline:entries.filter(function(e){return e.status==='Offline';}).length};
+    offline:entries.filter(function(e){return e.status==='Offline';}).length,
+    empty:entriesLayout(entries).total.empty,capacity:entriesLayout(entries).total.capacity};
   rows.forEach(function(r){
     if(r.category==='Matched Online')totals.matched++;
     else if(r.category==='IP Changed')totals.ipChanged++;
@@ -380,7 +430,7 @@ function summaryText(result){
     return 'NVR Compare is open. First import the NVR list Excel (NVR 1..5 sheets) or CSV/paste, then it will compare with the latest scan.';
   }
   var t=result.totals;
-  if(!t.scanDone)return 'NVR Compare: Total '+t.nvr+' camera, Live '+t.live+', Offline '+t.offline+
+  if(!t.scanDone)return 'NVR Compare: Total '+t.nvr+' camera, Live '+t.live+', Offline '+t.offline+', Empty channel '+t.empty+
     ', Duplicate (same serial) '+t.duplicate+', Same IP '+t.sameIp+'. Scan not done yet.';
   return 'NVR Compare: '+t.network+' devices on the network, '+t.nvr+
     ' channel. Matched Online '+t.matched+', IP Changed '+t.ipChanged+
@@ -445,6 +495,7 @@ function normalizeSnapshot(snap){
         capacityGB:Number(h.capacityGB)||0,freeGB:Number(h.freeGB)||0,
         usedPercent:Number(h.usedPercent)||0};
     }),
+    capacity:parseInt(snap.capacity||(d.channels),10)||0,
     backupDays:(snap.backupDays==null?null:Number(snap.backupDays)),
     backupNote:s(snap.backupNote),message:s(snap.message),
     warnings:(snap.warnings||[]).map(s),simulated:!!snap.simulated};
@@ -485,32 +536,33 @@ function snapshotTotals(snap){
   snap=normalizeSnapshot(snap);
   var online=snap.channels.filter(function(c){return c.status==='Online';}).length;
   var offline=snap.channels.filter(function(c){return c.status==='Offline';}).length;
-  return {total:snap.channels.length,online:online,offline:offline,
-    unknown:snap.channels.length-online-offline};
+  var lay=channelLayout(snap.channels,snap.capacity||(snap.device&&snap.device.channels));
+  return {total:lay.added,online:online,offline:offline,capacity:lay.capacity,empty:lay.empty,
+    unknown:lay.added-online-offline};
 }
 function ppmReportRows(snap,diff){
   snap=normalizeSnapshot(snap);
   var t=snapshotTotals(snap);
   var rows=[
     ['PPM / CRM Report',''],
-    ['Site',snap.site||'—'],
+    ['Site',snap.site||'N/A'],
     ['Date',snap.collectedAt],
     ['NVR',snap.nvrName+' ('+snap.ip+')'],
     ['Brand',snap.brand],
-    ['NVR Model',snap.device.model||'—'],
-    ['NVR Serial',snap.device.serial||'—'],
-    ['Firmware',snap.device.firmware||'—'],
+    ['NVR Model',snap.device.model||'N/A'],
+    ['NVR Serial',snap.device.serial||'N/A'],
+    ['Firmware',snap.device.firmware||'N/A'],
     ['Total Cameras',t.total],
     ['Online',t.online],
     ['Offline',t.offline],
     ['Unknown Status',t.unknown],
-    ['Backup Days',snap.backupDays==null?'Not available':snap.backupDays],
+    ['Backup Days',snap.backupDays==null?'N/A':snap.backupDays],
     ['Backup Note',snap.backupNote||'']
   ];
   snap.storage.forEach(function(h){
     rows.push(['HDD '+h.id+' Health',h.health+' | Capacity '+h.capacityGB+' GB | Free '+h.freeGB+' GB | Used '+h.usedPercent+'%']);
   });
-  if(!snap.storage.length)rows.push(['HDD Health','Not available from NVR API']);
+  if(!snap.storage.length)rows.push(['HDD Health','N/A']);
   rows.push(['',''],['Channel','Name','IP','Model','Serial Number','Status']);
   snap.channels.forEach(function(c){
     rows.push([c.channel,c.name,c.ip,c.model,c.serial,c.status]);
@@ -554,7 +606,7 @@ function snapshotSummary(snap,diff){
     return h.name+' '+h.health+' ('+h.capacityGB+' GB, free '+h.freeGB+' GB)';}).join('; ')
     :'HDD health not available from API';
   var txt=(snap.site?snap.site+' — ':'')+snap.nvrName+' '+(snap.device.model||snap.brand)+
-    ': total '+t.total+', online '+t.online+', offline '+t.offline+
+    ': total '+t.total+' added of '+t.capacity+' channels, online '+t.online+', offline '+t.offline+', empty '+t.empty+
     '. HDD: '+hdd+'. Backup days: '+(snap.backupDays==null?'not available':snap.backupDays)+'.';
   if(diff&&(diff.newOffline.length||diff.ipChanged.length||diff.newCameras.length)){
     txt+=' Pichli snapshot se: new offline '+diff.newOffline.length+
@@ -634,24 +686,141 @@ function colName(i){
   while(i>0){var r=(i-1)%26;name=String.fromCharCode(65+r)+name;i=Math.floor((i-1)/26);}
   return name;
 }
-function sheetXml(rows){
+var XLSX_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+'<fonts count="8">'+
+'<font><sz val="11"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="16"/><color rgb="FF0B4F3A"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="11"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="11"/><color rgb="FF137333"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="11"/><color rgb="FFB3261E"/><name val="Calibri"/></font>'+
+'<font><sz val="11"/><color rgb="FF444444"/><name val="Calibri"/></font>'+
+'<font><b/><sz val="11"/><color rgb="FF92400E"/><name val="Calibri"/></font>'+
+'</fonts>'+
+'<fills count="11"><fill><patternFill patternType="none"/></fill>'+
+'<fill><patternFill patternType="gray125"/></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FF0B6B4F"/><bgColor rgb="FF0B6B4F"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFEAF4F0"/><bgColor rgb="FFEAF4F0"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/><bgColor rgb="FFD9EAD3"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFDCFCE7"/><bgColor rgb="FFDCFCE7"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor rgb="FFFEE2E2"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFFEF3C7"/><bgColor rgb="FFFEF3C7"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFBBF7D0"/><bgColor rgb="FFBBF7D0"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFFECACA"/><bgColor rgb="FFFECACA"/></patternFill></fill>'+
+'<fill><patternFill patternType="solid"><fgColor rgb="FFFDE68A"/><bgColor rgb="FFFDE68A"/></patternFill></fill>'+
+'</fills>'+
+'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'+
+'<border><left style="thin"><color rgb="FFB7C9C0"/></left><right style="thin"><color rgb="FFB7C9C0"/></right>'+
+'<top style="thin"><color rgb="FFB7C9C0"/></top><bottom style="thin"><color rgb="FFB7C9C0"/></bottom><diagonal/></border></borders>'+
+'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'+
+'<cellXfs count="21">'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="6" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="5" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
+'<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="4" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="5" fillId="9" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="7" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'+
+'</cellXfs>'+
+'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function sheetXml(sh){
+  var rows=sh.rows||[],widths=sh.widths||[],headerRow=(sh.headerRow==null?-1:sh.headerRow);
+  var ncols=widths.length;
+  rows.forEach(function(r){ncols=Math.max(ncols,(r||[]).length);});
   var out=['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
-  (rows||[]).forEach(function(row,ri){
-    out.push('<row r="'+(ri+1)+'">');
-    (row||[]).forEach(function(val,ci){
-      if(val==null||val==='')return;
-      var ref=colName(ci)+(ri+1);
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">',
+    '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'];
+  if(headerRow>=0){
+    out.push('<sheetViews><sheetView workbookViewId="0"><pane ySplit="'+(headerRow+1)+
+      '" topLeftCell="A'+(headerRow+2)+'" activePane="bottomLeft" state="frozen"/>'+
+      '<selection pane="bottomLeft" activeCell="A'+(headerRow+2)+'" sqref="A'+(headerRow+2)+'"/>'+
+      '</sheetView></sheetViews>');
+  }
+  out.push('<cols>');
+  for(var ci=0;ci<ncols;ci++){
+    /* Auto-adjust: width from actual content only. The header wraps, so it
+       counts at most 10 chars; an empty / N/A column stays narrow. */
+    var maxLen=0;
+    rows.forEach(function(r,ri){
+      if(ri<headerRow)return;
+      if(/^(total|grand total)$/i.test(s((r||[])[0])))return; /* total text must not widen columns */
+      var len=s((r||[])[ci]).length;
+      if(ri===headerRow)len=Math.min(len,10);
+      if(len>maxLen)maxLen=len;
+    });
+    var fit=Math.max(7,Math.min(52,Math.ceil(maxLen*1.12)+2));
+    out.push('<col min="'+(ci+1)+'" max="'+(ci+1)+'" width="'+fit+'" customWidth="1"/>');
+  }
+  out.push('</cols><sheetData>');
+  rows.forEach(function(row,ri){
+    var ht=ri===0?' ht="20" customHeight="1"':(ri<headerRow?' ht="15" customHeight="1"':(ri===headerRow?' ht="26" customHeight="1"':' ht="15" customHeight="1"'));
+    out.push('<row r="'+(ri+1)+'"'+ht+'>');
+    var isTotal=headerRow>=0&&ri>headerRow&&/^(total|grand total)$/i.test(s((row||[])[0]));
+    var rowSt='';(row||[]).forEach(function(v){if(/^(live|online)$/i.test(s(v)))rowSt='Live';
+      else if(/^offline$/i.test(s(v)))rowSt='Offline';else if(/^empty$/i.test(s(v)))rowSt='Empty';});
+    var headRow=headerRow>=0?rows[headerRow]:[];
+    for(var c=0;c<ncols;c++){
+      var val=(row||[])[c];
+      var ref=colName(c)+(ri+1),style;
+      if(ri===0)style=1;
+      else if(ri<headerRow)style=(c===0?11:2);
+      else if(ri===headerRow)style=3;
+      else if(isTotal)style=10;
+      else if(/^(live|online)$/i.test(s(val)))style=15;
+      else if(/^offline$/i.test(s(val)))style=16;
+      else if(/^empty$/i.test(s(val)))style=17;
+      else if(rowSt){
+        var center2=(typeof val==='number')||c===0||/^\d{1,3}(\.\d{1,3}){3}$/.test(s(val));
+        style=center2?(rowSt==='Live'?18:rowSt==='Offline'?19:20)
+                     :(rowSt==='Live'?12:rowSt==='Offline'?13:14);
+      }
+      else if(/^(live|offline|empty)$/i.test(s(headRow[c]))&&typeof val==='number')
+        style=/^live$/i.test(s(headRow[c]))?18:/^offline$/i.test(s(headRow[c]))?19:20;
+      else{
+        var center=(typeof val==='number')||c===0||/^\d{1,3}(\.\d{1,3}){3}$/.test(s(val));
+        style=center?(((ri-headerRow)%2===0)?7:6):(((ri-headerRow)%2===0)?5:4);
+      }
+      if(val==null||val===''){
+        if(ri>=headerRow&&headerRow>=0)out.push('<c r="'+ref+'" s="'+style+'"/>');
+        continue;
+      }
       if(typeof val==='number'&&isFinite(val)){
-        out.push('<c r="'+ref+'"><v>'+val+'</v></c>');
+        out.push('<c r="'+ref+'" s="'+style+'"><v>'+val+'</v></c>');
       }else{
-        out.push('<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+
+        out.push('<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+
           xmlEsc(val)+'</t></is></c>');
       }
-    });
+    }
     out.push('</row>');
   });
-  out.push('</sheetData></worksheet>');
+  out.push('</sheetData>');
+  if(headerRow>=0&&rows.length>headerRow+1){
+    out.push('<autoFilter ref="A'+(headerRow+1)+':'+colName(ncols-1)+rows.length+'"/>');
+  }
+  if(ncols>1){
+    var merges=[];
+    for(var mi=0;mi<Math.max(headerRow,1);mi++)merges.push('<mergeCell ref="A'+(mi+1)+':'+colName(ncols-1)+(mi+1)+'"/>');
+    out.push('<mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells>');
+  }
+  out.push('<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>');
+  out.push('<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>');
+  out.push('<headerFooter><oddFooter><C>Page &amp;P of &amp;N</C></oddFooter></headerFooter>');
+  out.push('</worksheet>');
   return out.join('');
 }
 function buildXlsx(sheets){
@@ -662,7 +831,7 @@ function buildXlsx(sheets){
     var base=name,n=2;
     while(used[name.toLowerCase()]){name=(base.slice(0,28)+' '+n);n++;}
     used[name.toLowerCase()]=1;
-    return {name:name,rows:sh.rows||[]};
+    return {name:name,rows:sh.rows||[],widths:sh.widths||[],headerRow:sh.headerRow};
   });
   var contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+
@@ -672,7 +841,8 @@ function buildXlsx(sheets){
     clean.map(function(sh,i){
       return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" '+
         'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
-    }).join('')+'</Types>';
+    }).join('')+
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
   var rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
@@ -688,15 +858,17 @@ function buildXlsx(sheets){
       return '<Relationship Id="rId'+(i+1)+'" '+
         'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '+
         'Target="worksheets/sheet'+(i+1)+'.xml"/>';
-    }).join('')+'</Relationships>';
+    }).join('')+
+    '<Relationship Id="rId'+(clean.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
   var files=[
     {name:'[Content_Types].xml',data:enc.encode(contentTypes)},
     {name:'_rels/.rels',data:enc.encode(rels)},
     {name:'xl/workbook.xml',data:enc.encode(workbook)},
     {name:'xl/_rels/workbook.xml.rels',data:enc.encode(workbookRels)}
   ];
+  files.push({name:'xl/styles.xml',data:enc.encode(XLSX_STYLES)});
   clean.forEach(function(sh,i){
-    files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(sheetXml(sh.rows))});
+    files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:enc.encode(sheetXml(sh))});
   });
   return zipStore(files);
 }
@@ -719,52 +891,56 @@ function totalReportSheets(snapshots,entries,compareResult,meta){
   var site=meta.site||(snaps[0]&&snaps[0].site)||'';
   var date=meta.date||new Date().toISOString();
   var simulated=!!meta.simulated||snaps.some(function(x){return x.simulated;});
+  var dateOnly=s(date).slice(0,10);
   var summary=[];
-  if(simulated)summary.push(['SIMULATED DATA','Test sample — not real site data']);
-  summary.push(['Total Report',''],['Site',site||'—'],['Date',date],[''],
-    ['NVR','Brand','Model','Serial','Firmware / Version','IP','Total','Online','Offline',
+  summary.push(['AinView — Total Report'+(simulated?'  (SIMULATED DATA — test sample)':'')]);
+  summary.push(['Site: '+(site||'N/A')+'    Date: '+dateOnly]);
+  summary.push(['NVR','Brand','Model','Serial','Firmware / Version','IP','Channels','Added','Live','Offline','Empty',
      'HDD Health','HDD Capacity (GB)','HDD Free (GB)','Backup Days','Collected At']);
-  var sheets=[{name:'Summary',rows:summary}];
-  var offlineRows=[['NVR','No','Status','Name','IP','Model','Serial Number']];
+  var sheets=[{name:'Summary',rows:summary,headerRow:2}];
+  var offlineRows=[['Offline Cameras'],['Site: '+(site||'N/A')+'    Date: '+dateOnly],
+    ['NVR','No','Status','Name','IP','Model','Serial Number']];
+  var emptyRows=[['Empty Channels (nothing added)'],['Site: '+(site||'N/A')+'    Date: '+dateOnly],
+    ['NVR','No','Status','Name','IP','Model','Serial Number']];
   var offlineSeen={};
   function addOffline(nvr,c){
     var key=nvr+'|'+s(c.channel)+'|'+s(c.ip)+'|'+normSerial(c.serial);
     if(offlineSeen[key])return;offlineSeen[key]=1;
-    offlineRows.push([nvr,c.channel,'Offline',c.name||'',c.ip||'',c.model||'',c.serial||'']);
+    offlineRows.push([nvr,c.channel,'Offline',c.name||'N/A',c.ip||'N/A',c.model||'N/A',c.serial||'N/A']);
   }
   names.forEach(function(name){
     var snap=byNvr[name];
-    var channels,total,online,offline;
+    var channels,total,online,offline,lay;
     if(snap){
-      channels=snap.channels;
-      var t=snapshotTotals(snap);total=t.total;online=t.online;offline=t.offline;
+      lay=channelLayout(snap.channels,snap.capacity);
+      channels=lay.rows;total=lay.added;online=lay.live;offline=lay.offline;
       var hddHealth=snap.storage.length?snap.storage.map(function(h){
-        return h.name+': '+h.health;}).join('; '):'Not available';
+        return h.name+': '+h.health;}).join('; '):'N/A';
       var hddCap=snap.storage.reduce(function(a,h){return a+(h.capacityGB||0);},0);
       var hddFree=snap.storage.reduce(function(a,h){return a+(h.freeGB||0);},0);
-      summary.push([name,snap.brand,snap.device.model||'—',snap.device.serial||'—',
-        snap.device.firmware||'—',snap.ip,total,online,offline,hddHealth,
-        snap.storage.length?Math.round(hddCap*10)/10:'—',
-        snap.storage.length?Math.round(hddFree*10)/10:'—',
-        snap.backupDays==null?'Not available':snap.backupDays,snap.collectedAt]);
+      summary.push([name,snap.brand||'N/A',snap.device.model||'N/A',snap.device.serial||'N/A',
+        snap.device.firmware||'N/A',snap.ip||'N/A',lay.capacity,total,online,offline,lay.empty,hddHealth,
+        snap.storage.length?Math.round(hddCap*10)/10:'N/A',
+        snap.storage.length?Math.round(hddFree*10)/10:'N/A',
+        snap.backupDays==null?'N/A':snap.backupDays,snap.collectedAt||'N/A']);
     }else{
-      channels=(entryGroups[name]||[]).map(function(e){
-        return {channel:e.channel,status:e.status||'Unknown',ip:e.ip,name:e.name,
-          model:e.model,serial:e.serial};
-      });
-      total=channels.length;
-      online=channels.filter(function(c){return /online/i.test(c.status);}).length;
-      offline=channels.filter(function(c){return /offline/i.test(c.status);}).length;
-      summary.push([name,'','—','—','—','',total,online,offline,
-        'Not available (not collected)','—','—','Not available','']);
+      lay=channelLayout(entryGroups[name]||[]);
+      channels=lay.rows;total=lay.added;online=lay.live;offline=lay.offline;
+      summary.push([name,'N/A','N/A','N/A','N/A','N/A',lay.capacity,total,online,offline,lay.empty,
+        'N/A','N/A','N/A','N/A','N/A']);
     }
-    var rows=[['No','Status','IP','Name','Model','Serial Number']];
+    var rows=[[name+' — Cameras'],
+      ['Site: '+(site||'N/A')+'    Date: '+dateOnly+'    Channels: '+lay.capacity+'    Added: '+total+
+       '    Live: '+online+'    Offline: '+offline+'    Empty: '+lay.empty],
+      ['No','Status','IP','Name','Model','Serial Number']];
     channels.forEach(function(c){
-      rows.push([isNaN(parseInt(c.channel,10))?c.channel:parseInt(c.channel,10),
-        c.status||'Unknown',c.ip||'',c.name||'',c.model||'',c.serial||'']);
-      if(/offline/i.test(c.status||''))addOffline(name,c);
+      rows.push([c.channel,c.status,c.ip||'N/A',c.name||'N/A',c.model||'N/A',c.serial||'N/A']);
+      if(c.status==='Offline')addOffline(name,c);
+      if(c.status==='Empty')emptyRows.push([name,c.channel,'Empty','N/A','N/A','N/A','N/A']);
     });
-    sheets.push({name:name,rows:rows});
+    rows.push(['Total',online+' Live / '+offline+' Offline / '+lay.empty+' Empty','',
+      total+' added of '+lay.capacity+' channels','','']);
+    sheets.push({name:name,rows:rows,headerRow:2});
   });
   if(compareResult&&compareResult.rows){
     compareResult.rows.forEach(function(r){
@@ -774,23 +950,211 @@ function totalReportSheets(snapshots,entries,compareResult,meta){
       }
     });
   }
-  if(offlineRows.length===1)offlineRows.push(['None','','','','','','']);
-  sheets.push({name:'Offline',rows:offlineRows});
-  var dupRows=[['Type','NVR / Channel','Name','Old IP','New IP','Serial Number','Detail']];
+  if(offlineRows.length===3)offlineRows.push(['None','','','','','','']);
+  offlineRows.push(['Total','','Offline',''+(offlineRows.length-3-(offlineRows[3][0]==='None'?1:0))+' cameras','','','']);
+  sheets.push({name:'Offline',rows:offlineRows,headerRow:2});
+  if(emptyRows.length===3)emptyRows.push(['None','','','','','','']);
+  emptyRows.push(['Total','','Empty',''+(emptyRows.length-3-(emptyRows[3][0]==='None'?1:0))+' channels','','','']);
+  sheets.push({name:'Empty Channels',rows:emptyRows,headerRow:2});
+  var dupRows=[['Duplicate / IP Changed'],['Site: '+(site||'N/A')+'    Date: '+dateOnly],
+    ['Type','NVR / Channel','Name','Old IP','New IP','Serial Number','Detail']];
   if(compareResult&&compareResult.rows){
     compareResult.rows.forEach(function(r){
       if(r.category==='Duplicate'||r.category==='IP Changed'||r.category==='Same IP'){
         dupRows.push([r.category,r.locations||((r.nvr||'')+(r.channel?' / Ch '+r.channel:'')),
-          cleanCamName(r.name||''),r.oldIp||'',r.newIp||'',r.serial||'',r.detail||'']);
+          cleanCamName(r.name||'')||'N/A',r.oldIp||'N/A',r.newIp||'N/A',r.serial||'N/A',r.detail||'N/A']);
       }
     });
   }
-  if(dupRows.length===1)dupRows.push(['None','','','','','','No Duplicate or IP Changed']);
-  sheets.push({name:'Duplicate-IP Changed',rows:dupRows});
+  if(dupRows.length===3)dupRows.push(['None','','','','','','No Duplicate or IP Changed']);
+  sheets.push({name:'Duplicate-IP Changed',rows:dupRows,headerRow:2});
+  var gt=0,gl=0,go=0,gc=0,ge=0;
+  summary.slice(3).forEach(function(r){gc+=r[6]||0;gt+=r[7]||0;gl+=r[8]||0;go+=r[9]||0;ge+=r[10]||0;});
+  summary[1]=['Site: '+(site||'N/A')+'    Date: '+dateOnly+'    Channels: '+gc+'    Added: '+gt+
+    '    Live: '+gl+'    Offline: '+go+'    Empty: '+ge+
+    '    (Green = Live, Red = Offline, Yellow = Empty channel)'];
+  summary.push(['Total','','','','','',gc,gt,gl,go,ge,'','','','','']);
   return sheets;
 }
 function buildTotalReportXlsx(snapshots,entries,compareResult,meta){
   return buildXlsx(totalReportSheets(snapshots,entries,compareResult,meta));
+}
+
+/* ---------------- Site PDF report: proper table grid ----------------
+   A4 landscape, emerald header row repeated on every page, alternating
+   rows, Live green / Offline red, page numbers, separate page per NVR. */
+function pdfEsc2(t){
+  return String(t==null?'':t).replace(/[^\x20-\x7E]/g,'-')
+    .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+}
+function buildSitePdfData(name,rec,sum){
+  rec=rec||{};sum=sum||{};
+  var entries=(rec.entries||[]).slice();
+  var byNvr={};
+  entries.forEach(function(e){var n=s(e.nvr)||'NVR 1';(byNvr[n]=byNvr[n]||[]).push(e);});
+  var nvrNames=Object.keys(byNvr).sort(function(a,b){
+    return (parseInt(a.replace(/\D+/g,''),10)||0)-(parseInt(b.replace(/\D+/g,''),10)||0)||a.localeCompare(b);});
+  var date=(rec.savedAt?String(rec.savedAt).slice(0,10):new Date().toISOString().slice(0,10));
+  var W=842,H=595,M=36;
+  var heads=['No','Status','IP','Name','Model','Serial Number'];
+  /* Auto-adjust columns from actual content: empty/N/A columns narrow,
+     long serial/name columns wide, scaled to the full table width. */
+  function autoCols(allRows,heads2,flex){
+    var want=heads2.map(function(h,i){
+      var m=Math.min(s(h).length,12);
+      allRows.forEach(function(r){m=Math.max(m,s(r[i]).length);});
+      return Math.max(34,Math.min(300,m*5.6+12));
+    });
+    var total=W-2*M,sum=want.reduce(function(a,b){return a+b;},0);
+    if(sum<total){
+      var flexSum=flex.reduce(function(a,i){return a+want[i];},0)||1;
+      flex.forEach(function(i){want[i]+=(total-sum)*want[i]/flexSum;});
+    }else if(sum>total){
+      want=want.map(function(w){return Math.max(30,w*total/sum);});
+      var s2=want.reduce(function(a,b){return a+b;},0);
+      want[want.length-1]+=total-s2;
+    }
+    return want.map(function(w){return Math.round(w);});
+  }
+  var layouts={};nvrNames.forEach(function(n){layouts[n]=channelLayout(byNvr[n]);});
+  var layTot={capacity:0,added:0,live:0,offline:0,empty:0};
+  nvrNames.forEach(function(n){var L=layouts[n];layTot.capacity+=L.capacity;layTot.added+=L.added;
+    layTot.live+=L.live;layTot.offline+=L.offline;layTot.empty+=L.empty;});
+  var allCamRows=entries.map(function(e){
+    return [e.nvr+' / '+e.channel,'Offline',e.ip||'N/A',e.name||'N/A',e.model||'N/A',e.serial||'N/A'];});
+  var cols=autoCols(allCamRows,heads,[3,4,5]);
+  var pages=[];
+  function trunc(txt,max){txt=s(txt);return txt.length>max?txt.slice(0,max-1)+'~':txt;}
+  function headerBlock(ops,title,sub){
+    ops.push('0.043 0.42 0.31 rg 0 '+(H-58)+' '+W+' 58 re f');
+    ops.push('1 1 1 rg BT /F2 17 Tf '+M+' '+(H-36)+' Td ('+pdfEsc2(title)+') Tj ET');
+    ops.push('BT /F1 10 Tf '+M+' '+(H-51)+' Td ('+pdfEsc2(sub)+') Tj ET');
+    ops.push('0 0 0 rg');
+  }
+  function tablePage(title,sub,rows){
+    var perPage=26;
+    for(var start=0;start<Math.max(rows.length,1);start+=perPage){
+      var ops=[],y=H-84;
+      headerBlock(ops,title,sub+(rows.length>perPage?'   (rows '+(start+1)+'-'+Math.min(start+perPage,rows.length)+' of '+rows.length+')':''));
+      var x=M;
+      ops.push('0.043 0.42 0.31 rg '+M+' '+(y-18)+' '+(W-2*M)+' 18 re f');
+      ops.push('1 1 1 rg');
+      heads.forEach(function(h,i){
+        ops.push('BT /F2 10 Tf '+(x+5)+' '+(y-13)+' Td ('+pdfEsc2(h)+') Tj ET');x+=cols[i];});
+      ops.push('0 0 0 rg');
+      y-=18;
+      var slice=rows.slice(start,start+perPage);
+      if(!slice.length)slice=[['N/A','N/A','N/A','No cameras','N/A','N/A']];
+      slice.forEach(function(r,ri){
+        var rh=15; y-=rh;
+        var rowBg=/^live$/i.test(s(r[1]))?'0.863 0.988 0.906 rg':
+          /^offline$/i.test(s(r[1]))?'0.996 0.886 0.886 rg':
+          /^empty$/i.test(s(r[1]))?'0.996 0.953 0.780 rg':
+          (ri%2===1?'0.918 0.957 0.941 rg':'');
+        if(rowBg)ops.push(rowBg+' '+M+' '+y+' '+(W-2*M)+' '+rh+' re f');
+        var cx=M;
+        r.forEach(function(val,i){
+          var max=Math.max(4,Math.floor((cols[i]-10)/5.2));
+          var col=(i===1&&/^live$/i.test(s(val)))?'0.07 0.45 0.2 rg':
+                  (i===1&&/^offline$/i.test(s(val)))?'0.7 0.15 0.12 rg':
+                  (i===1&&/^empty$/i.test(s(val)))?'0.57 0.25 0.05 rg':'0 0 0 rg';
+          ops.push(col+' BT /F'+(i===1?'2':'1')+' 9.5 Tf '+(cx+5)+' '+(y+4)+' Td ('+
+            pdfEsc2(trunc(val,max))+') Tj ET');
+          cx+=cols[i];
+        });
+        ops.push('0.72 0.79 0.75 RG 0.5 w '+M+' '+y+' m '+(W-M)+' '+y+' l S');
+      });
+      var vx=M;
+      cols.forEach(function(cw){ops.push('0.72 0.79 0.75 RG 0.5 w '+vx+' '+(H-102)+' m '+vx+' '+y+' l S');vx+=cw;});
+      ops.push('0.72 0.79 0.75 RG 0.5 w '+vx+' '+(H-102)+' m '+vx+' '+y+' l S');
+      pages.push(ops);
+    }
+  }
+  /* Summary page */
+  var ops=[];
+  headerBlock(ops,'AinView Site Report — '+name,
+    'Date: '+date+(rec.location?'    Location: '+rec.location:'')+
+    '    Channels: '+layTot.capacity+'    Added: '+layTot.added+'    Live: '+layTot.live+
+    '    Offline: '+layTot.offline+'    Empty: '+layTot.empty+
+    '    NVRs: '+sum.nvrCount+'    Duplicate: '+sum.duplicate+'    Same IP: '+sum.sameIp);
+  var y=H-110;
+  ops.push('BT /F2 13 Tf '+M+' '+y+' Td (Summary by NVR) Tj ET');y-=26;
+  var sheads=['NVR','Channels','Added','Live','Offline','Empty','Notes'];
+  function noteFor(L){return L.offline?L.offline+' camera(s) need checking':
+    (L.empty?L.empty+' channel(s) empty':'All channels live');}
+  var scols=autoCols(nvrNames.map(function(n){
+    var L=layouts[n];
+    return [n,L.capacity,L.added,L.live,L.offline,L.empty,noteFor(L)];
+  }),sheads,[0,6]);
+  var x=M;
+  ops.push('0.043 0.42 0.31 rg '+M+' '+(y-18)+' '+(W-2*M)+' 18 re f 1 1 1 rg');
+  sheads.forEach(function(h,i){ops.push('BT /F2 10 Tf '+(x+5)+' '+(y-13)+' Td ('+pdfEsc2(h)+') Tj ET');x+=scols[i];});
+  ops.push('0 0 0 rg');y-=18;
+  nvrNames.forEach(function(n,ri){
+    var L=layouts[n];
+    var rh=17;y-=rh;
+    if(ri%2===1)ops.push('0.918 0.957 0.941 rg '+M+' '+y+' '+(W-2*M)+' '+rh+' re f');
+    var vals=[n,L.capacity,L.added,L.live,L.offline,L.empty,noteFor(L)];
+    var cx=M;
+    vals.forEach(function(v,i){
+      if(i>=3&&i<=5&&v){var bg=i===3?'0.863 0.988 0.906 rg':i===4?'0.996 0.886 0.886 rg':'0.996 0.953 0.780 rg';
+        ops.push(bg+' '+cx+' '+y+' '+scols[i]+' '+rh+' re f');}
+      var col=i===3?'0.07 0.45 0.2 rg':(i===4&&L.offline?'0.7 0.15 0.12 rg':
+        (i===5&&L.empty?'0.57 0.25 0.05 rg':'0 0 0 rg'));
+      ops.push(col+' BT /F'+(i===0?'2':'1')+' 10.5 Tf '+(cx+5)+' '+(y+6)+' Td ('+pdfEsc2(v)+') Tj ET');
+      cx+=scols[i];
+    });
+    ops.push('0.72 0.79 0.75 RG 0.5 w '+M+' '+y+' m '+(W-M)+' '+y+' l S');
+  });
+  var rh2=19;y-=rh2;
+  ops.push('0.85 0.92 0.83 rg '+M+' '+y+' '+(W-2*M)+' '+rh2+' re f');
+  ['Total',layTot.capacity,layTot.added,layTot.live,layTot.offline,layTot.empty,'Green = Live, Red = Offline, Yellow = Empty'].forEach(function(v,i){
+    var cx=M+scols.slice(0,i).reduce(function(a,b){return a+b;},0);
+    ops.push('0 0 0 rg BT /F2 11 Tf '+(cx+5)+' '+(y+7)+' Td ('+pdfEsc2(v)+') Tj ET');
+  });
+  if(rec.notes)ops.push('BT /F1 10 Tf '+M+' '+(y-28)+' Td (Notes: '+pdfEsc2(trunc(rec.notes,110))+') Tj ET');
+  pages.push(ops);
+  /* One section per NVR, each starting on its own page */
+  nvrNames.forEach(function(n){
+    var L=layouts[n];
+    var rows=L.rows.map(function(c){
+      return [c.channel,c.status,c.ip||'N/A',c.name||'N/A',c.model||'N/A',c.serial||'N/A'];
+    });
+    tablePage(n+' — Cameras','Site: '+name+'    Date: '+date+'    Channels: '+L.capacity+
+      '    Added: '+L.added+'    Live: '+L.live+'    Offline: '+L.offline+'    Empty: '+L.empty,rows);
+  });
+  /* Offline page */
+  var off=entries.filter(function(e){return /offline/i.test(e.status||'');});
+  tablePage('Offline Cameras','Site: '+name+'    Date: '+date+'    Offline: '+off.length,
+    off.map(function(e){return [e.nvr+' / '+e.channel,'Offline',e.ip||'N/A',e.name||'N/A',e.model||'N/A',e.serial||'N/A'];}));
+  var emp=[];nvrNames.forEach(function(n){layouts[n].rows.forEach(function(c){
+    if(c.status==='Empty')emp.push([n+' / '+c.channel,'Empty','N/A','N/A','N/A','N/A']);});});
+  tablePage('Empty Channels','Site: '+name+'    Date: '+date+'    Empty: '+emp.length,emp);
+  /* Assemble PDF with page numbers */
+  var objs=[];
+  function obj(body){objs.push(body);return objs.length;}
+  var fontId=obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  var fontBId=obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  var pageIds=[];
+  pages.forEach(function(pageOps,pi){
+    var stream=pageOps.join('\n')+'\n0.35 0.35 0.35 rg BT /F1 9 Tf '+(W/2-40)+' 22 Td (Page '+(pi+1)+' of '+pages.length+') Tj ET'+
+      '\nBT /F1 9 Tf '+M+' 22 Td (AinView — '+pdfEsc2(name)+') Tj ET';
+    var contentId=obj('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+    pageIds.push(obj('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 '+W+' '+H+'] '+
+      '/Resources << /Font << /F1 '+fontId+' 0 R /F2 '+fontBId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));
+  });
+  var pagesId=obj('<< /Type /Pages /Kids ['+pageIds.map(function(id){return id+' 0 R';}).join(' ')+'] /Count '+pageIds.length+' >>');
+  var catalogId=obj('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
+  var out='%PDF-1.4\n',offsets=[];
+  objs.forEach(function(body,i){
+    offsets.push(out.length);
+    out+=(i+1)+' 0 obj\n'+body.replace('PAGES_ID',pagesId+' 0 R')+'\nendobj\n';
+  });
+  var xref=out.length;
+  out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';
+  offsets.forEach(function(o){out+=('0000000000'+o).slice(-10)+' 00000 n \n';});
+  out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalogId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+  return new TextEncoder().encode(out);
 }
 var api={CATEGORIES:CATEGORIES,normSerial:normSerial,normMac:normMac,normIp:normIp,
   rowsToEntries:rowsToEntries,parseDelimited:parseDelimited,parseScanText:parseScanText,
@@ -800,7 +1164,8 @@ var api={CATEGORIES:CATEGORIES,normSerial:normSerial,normMac:normMac,normIp:norm
   compareSnapshots:compareSnapshots,snapshotTotals:snapshotTotals,ppmReportRows:ppmReportRows,
   ppmReportCsv:ppmReportCsv,ppmReportExcel:ppmReportExcel,snapshotSummary:snapshotSummary,
   simulatedCollect:simulatedCollect,crc32:crc32,zipStore:zipStore,buildXlsx:buildXlsx,
-  totalReportSheets:totalReportSheets,buildTotalReportXlsx:buildTotalReportXlsx};
+  totalReportSheets:totalReportSheets,buildTotalReportXlsx:buildTotalReportXlsx,buildSitePdfData:buildSitePdfData,
+  channelLayout:channelLayout,entriesLayout:entriesLayout};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;}
 if(typeof document==='undefined')return;
 window.AinViewNvrCompare=api;
@@ -900,6 +1265,24 @@ function detailItems(result,scan){
         note:(r.category==='Duplicate'||r.category==='Same IP')?r.detail:'',matchValue:r.matchValue||'',tag:r.category};
     });
   }
+  if(v.kind==='empty'||v.kind==='nvr'||v.kind==='total'){
+    var lay=entriesLayout(state.entries),items=[];
+    Object.keys(lay.perNvr).sort().forEach(function(n){
+      if(v.kind==='nvr'&&n!==v.value)return;
+      lay.perNvr[n].rows.forEach(function(c){
+        if(c.status!=='Empty')return;
+        items.push({name:'Empty channel',model:'',serial:'',mac:'',ip:'',
+          where:n+' / Ch '+c.channel,tag:'Empty',emptyOnly:true});
+      });
+    });
+    if(v.kind==='empty')return items;
+    if(v.kind==='nvr'||v.kind==='total')return detailItemsBase(result,scan).concat(items)
+      .sort(function(a,b){return s(a.where).localeCompare(s(b.where),undefined,{numeric:true});});
+  }
+  return detailItemsBase(result,scan);
+}
+function detailItemsBase(result,scan){
+  var stMap=liveOffline(result,scan),v=state.view;
   var rowByKey={};
   result.rows.forEach(function(r){if(r.nvr&&r.channel)rowByKey[r.nvr+'|'+r.channel]=r;});
   return state.entries.filter(function(e){
@@ -920,6 +1303,7 @@ function viewTitle(){
   if(v.kind==='total')return 'Total Camera';
   if(v.kind==='live')return 'Live Camera';
   if(v.kind==='offline')return 'Offline Camera';
+  if(v.kind==='empty')return 'Empty Channel';
   if(v.kind==='nvr')return v.value+' Camera';
   return v.value;
 }
@@ -958,6 +1342,7 @@ function render(){
       card('total','','Total Camera',state.entries.length,'nvc-c-total')+
       card('live','','Live',live,'nvc-c-live')+
       card('offline','','Offline',offline,'nvc-c-off')+
+      card('empty','','Empty Channel',t.empty||0,'nvc-c-empty')+
       card('category','Duplicate','Duplicate',t.duplicate,'nvc-c-dup')+
       card('category','Same IP','Same IP',t.sameIp,'nvc-c-sameip')+
       card('category','IP Changed','IP Changed',state.scanDone?t.ipChanged:'—','nvc-c-ip')+
@@ -967,13 +1352,14 @@ function render(){
   }
   if(per){
     var names=Object.keys(perNvr).sort();
+    var layAll=entriesLayout(state.entries);
     per.innerHTML=names.length?names.map(function(name){
-      var g=perNvr[name],on=state.view.kind==='nvr'&&state.view.value===name;
+      var g=perNvr[name],L=layAll.perNvr[name]||{capacity:g.total,empty:0},on=state.view.kind==='nvr'&&state.view.value===name;
       return '<button type="button" class="nvc-nvr'+(on?' nvc-card-on':'')+
         '" data-nvc-kind="nvr" data-nvc-value="'+esc(name)+'">'+
         '<span class="nvc-nvr-name">'+esc(name)+'</span>'+
-        '<span class="nvc-nvr-num">Camera '+g.total+'</span>'+
-        '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+'</span></button>';
+        '<span class="nvc-nvr-num">Camera '+g.total+' / '+L.capacity+' ch</span>'+
+        '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+' &bull; Empty '+L.empty+'</span></button>';
     }).join(''):'';
   }
   document.querySelectorAll('[data-nvc-kind]').forEach(function(b){
@@ -996,9 +1382,9 @@ function render(){
   if(!items.length){box.innerHTML='<p class="nvc-empty">'+(!state.scanDone&&state.view.kind==='category'&&state.view.value!=='Duplicate'&&state.view.value!=='Same IP'?'Scan not done yet. Run Scan Compare first.':'No camera in this section.')+'</p>';return;}
   var cell=function(v){return esc(s(v)||'—');};
   box.innerHTML=items.map(function(it){
-    var tagCls=it.tag==='Live'?'nvc-tag-live':(it.tag==='Offline'||it.tag==='In NVR Not on Network')?'nvc-tag-off':
+    var tagCls=it.tag==='Live'?'nvc-tag-live':it.tag==='Empty'?'nvc-tag-empty':(it.tag==='Offline'||it.tag==='In NVR Not on Network')?'nvc-tag-off':
       (it.tag==='Duplicate'||it.tag==='Same IP')?'nvc-tag-dup':'nvc-tag-mid';
-    return '<div class="nvc-item"><div class="nvc-item-top"><b>'+cell(it.name)+'</b>'+
+    return '<div class="nvc-item'+(it.tag==='Live'?' nvc-item-live':it.tag==='Offline'?' nvc-item-off':it.tag==='Empty'?' nvc-item-empty':'')+'"><div class="nvc-item-top"><b>'+cell(it.name)+'</b>'+
       '<span class="nvc-tag '+tagCls+'">'+esc(it.tag)+'</span></div>'+
       '<div class="nvc-line"><span>IP</span><b>'+cell(it.ip)+'</b></div>'+
       '<div class="nvc-line"><span>Serial</span><b class="nvc-serial">'+cell(it.serial)+'</b></div>'+
@@ -1167,8 +1553,12 @@ function siteSummary(rec){
     var g=perNvr[e.nvr]=perNvr[e.nvr]||{total:0,live:0,offline:0};
     g.total++;if(st==='Live')g.live++;else if(st==='Offline')g.offline++;
   });
+  var lay=entriesLayout(entries);
+  Object.keys(perNvr).forEach(function(n){var L=lay.perNvr[n];
+    perNvr[n].capacity=L.capacity;perNvr[n].added=L.added;perNvr[n].empty=L.empty;});
   var result=compare(entries,rec.manualScan||[],{scanDone:!!rec.scanDone});
-  return {total:entries.length,live:live,offline:offline,perNvr:perNvr,
+  return {total:entries.length,live:live,offline:offline,empty:lay.total.empty,
+    capacity:lay.total.capacity,perNvr:perNvr,
     duplicate:result.totals.duplicate,sameIp:result.totals.sameIp,
     nvrCount:Object.keys(perNvr).length,result:result};
 }
@@ -1192,62 +1582,7 @@ function pdfEscape(t){
   return String(t==null?'':t).replace(/[^\x20-\x7E]/g,'?')
     .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
 }
-function buildSitePdf(name,rec){
-  var sum=siteSummary(rec),lines=[];
-  lines.push('AinView Site Report');
-  lines.push('Site: '+name);
-  if(rec.location)lines.push('Location: '+rec.location);
-  if(rec.notes)lines.push('Notes: '+rec.notes);
-  lines.push('Saved: '+(rec.savedAt?String(rec.savedAt).slice(0,10):'-'));
-  lines.push('Cameras: Total '+sum.total+'  Live '+sum.live+'  Offline '+sum.offline);
-  lines.push('NVRs: '+sum.nvrCount+'  Duplicate: '+sum.duplicate+'  Same IP: '+sum.sameIp);
-  lines.push('');
-  lines.push('Per NVR');
-  Object.keys(sum.perNvr).sort().forEach(function(n){
-    var g=sum.perNvr[n];
-    lines.push(n+': Camera '+g.total+'  Live '+g.live+'  Offline '+g.offline);
-  });
-  lines.push('');
-  lines.push('Cameras (NVR/Ch | Status | IP | Name | Model | Serial)');
-  (rec.entries||[]).forEach(function(e){
-    lines.push([e.nvr+'/Ch '+e.channel,e.status||'',e.ip||'',e.name||'',
-      e.model||'',e.serial||''].join(' | '));
-  });
-  var perPage=44,pages=[];
-  for(var i=0;i<lines.length;i+=perPage)pages.push(lines.slice(i,i+perPage));
-  if(!pages.length)pages=[[]];
-  var objs=[],offsets=[];
-  function obj(body){objs.push(body);return objs.length;}
-  var fontId=obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-  var pageIds=[];
-  pages.forEach(function(pageLines,pi){
-    var stream='BT /F1 16 Tf 40 800 Td ('+pdfEscape(pageLines[0]||'')+') Tj ET\n';
-    stream+='BT /F1 10 Tf 40 778 Td 13 TL\n';
-    pageLines.slice(1).forEach(function(l){
-      stream+='('+pdfEscape(l.slice(0,110))+') Tj T*\n';
-    });
-    stream+='ET';
-    var contentId=obj('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
-    pageIds.push(obj('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 595 842] '+
-      '/Resources << /Font << /F1 '+fontId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));
-  });
-  var pagesId=obj('<< /Type /Pages /Kids ['+
-    pageIds.map(function(id){return id+' 0 R';}).join(' ')+'] /Count '+pageIds.length+' >>');
-  var catalogId=obj('<< /Type /Catalog /Pages '+pagesId+' 0 R >>');
-  var out='%PDF-1.4\n';
-  objs.forEach(function(body,i){
-    offsets.push(out.length);
-    out+=(i+1)+' 0 obj\n'+body.replace('PAGES_ID',pagesId+' 0 R')+'\nendobj\n';
-  });
-  var xref=out.length;
-  out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n';
-  offsets.forEach(function(o){
-    out+=('0000000000'+o).slice(-10)+' 00000 n \n';
-  });
-  out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalogId+' 0 R >>\n'+
-    'startxref\n'+xref+'\n%%EOF';
-  return new TextEncoder().encode(out);
-}
+function buildSitePdf(name,rec){return buildSitePdfData(name,rec,siteSummary(rec));}
 function downloadSitePdf(name){
   var rec=loadSites()[name];
   if(!rec){setStatus('Saved site not found: '+name,false);return;}
@@ -1360,7 +1695,7 @@ function renderSiteDetail(){
   function row(k,v){return '<div class="nvc-line"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';}
   var h='<div class="nvc-report"><b>'+esc(portalSite)+'</b>'+
     row('Saved',rec.savedAt?String(rec.savedAt).slice(0,10):'—')+
-    row('Cameras','Total '+sum.total+' • Live '+sum.live+' • Offline '+sum.offline)+
+    row('Cameras','Added '+sum.total+' of '+sum.capacity+' channels • Live '+sum.live+' • Offline '+sum.offline+' • Empty '+sum.empty)+
     row('NVRs',sum.nvrCount)+
     row('Duplicate',sum.duplicate+' (Same IP '+sum.sameIp+')')+
     (rec.location?row('Location',rec.location):'')+
@@ -1369,13 +1704,13 @@ function renderSiteDetail(){
     var g=sum.perNvr[name],snap=snapByNvr[name];
     return '<button type="button" class="nvc-nvr" data-nvc-portal-nvr="'+esc(name)+'">'+
       '<span class="nvc-nvr-name">'+esc(name)+'</span>'+
-      '<span class="nvc-nvr-num">Camera '+g.total+'</span>'+
-      '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+'</span>'+
+      '<span class="nvc-nvr-num">Camera '+g.total+' / '+(g.capacity||g.total)+' ch</span>'+
+      '<span class="nvc-nvr-sub">Live '+g.live+' &bull; Offline '+g.offline+' &bull; Empty '+(g.empty||0)+'</span>'+
       (snap?'<span class="nvc-nvr-sub">'+esc(snap.device.model||snap.brand||'')+
         (snap.device.firmware?' • FW '+esc(snap.device.firmware):'')+'</span>'+
         '<span class="nvc-nvr-sub">HDD '+(snap.storage&&snap.storage.length?
-          esc(snap.storage.map(function(x){return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; ')):'Not available')+
-        ' • Backup '+(snap.backupDays==null?'Not available':snap.backupDays+' days')+'</span>'
+          esc(snap.storage.map(function(x){return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; ')):'N/A')+
+        ' • Backup '+(snap.backupDays==null?'N/A':snap.backupDays+' days')+'</span>'
        :'<span class="nvc-nvr-sub">Model / HDD: collect from NVR to add</span>')+
       '</button>';
   }).join('')+'</div>';
@@ -1499,8 +1834,8 @@ function renderReportPreview(){
     row('Firmware',snap.device.firmware||'—')+
     row('Camera','Total '+t.total+' • Live '+t.online+' • Offline '+t.offline)+
     row('HDD',snap.storage.length?snap.storage.map(function(x){
-      return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; '):'Not available')+
-    row('Backup days',snap.backupDays==null?'Not available':snap.backupDays);
+      return x.name+' '+x.health+' '+x.capacityGB+' GB';}).join('; '):'N/A')+
+    row('Backup days',snap.backupDays==null?'N/A':snap.backupDays);
   if(lastDiff&&(lastDiff.newOffline.length||lastDiff.ipChanged.length||lastDiff.newCameras.length)){
     h+=row('Change','New offline '+lastDiff.newOffline.length+' • IP changed '+
       lastDiff.ipChanged.length+' • New '+lastDiff.newCameras.length);
@@ -1599,7 +1934,7 @@ function buildPage(){
     }
     sec.id='nvrCompareTab';sec.className='tab';sec.style.display='none';
   }
-  sec.innerHTML='<style>.nvc-wrap{max-width:980px;margin:0 auto}.nvc-sub{margin:2px 0 10px;opacity:.75;font-size:13px}.nvc-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}@media(min-width:700px){.nvc-opts{grid-template-columns:repeat(4,1fr)}}.nvc-opt{padding:13px 8px;border-radius:12px;border:1px solid #0e7490;background:#0e7490;color:#fff;font-weight:700;font-size:14px;cursor:pointer}.nvc-opt-on{background:#083344;outline:3px solid #22c55e}.nvc-panel{border:1px solid #cfe3d8;border-radius:14px;padding:14px;margin:8px 0;background:#fff;color:#10231b}.nvc-panel h3{margin:0 0 10px}.nvc-field{display:block;margin:0 0 10px;font-size:13px;font-weight:600}.nvc-field input,.nvc-field select,.nvc-field textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;background:#fff;color:#10231b}.nvc-btn{display:block;width:100%;box-sizing:border-box;padding:13px;margin:8px 0;border:0;border-radius:12px;background:#0e7a4f;color:#fff;font-weight:700;font-size:15px;cursor:pointer}.nvc-btn2{background:#e8f1ec;color:#0e3b2e;border:1px solid #b6c9bd}.nvc-check{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0}.nvc-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}@media(min-width:700px){.nvc-cards{grid-template-columns:repeat(4,1fr)}}.nvc-card{border:0;border-radius:14px;padding:14px 10px;color:#fff;cursor:pointer;text-align:left}.nvc-card-num{display:block;font-size:28px;font-weight:800;line-height:1.1}.nvc-card-lb{display:block;font-size:13px;font-weight:700;opacity:.95}.nvc-card-on{outline:3px solid #f59e0b;outline-offset:2px}.nvc-c-total{background:#0e3b2e}.nvc-c-live{background:#15803d}.nvc-c-off{background:#b91c1c}.nvc-c-dup{background:#7e22ce}.nvc-c-ip{background:#b45309}.nvc-c-net{background:#1d4ed8}.nvc-c-miss{background:#475569}.nvc-c-sameip{background:#0f766e}.nvc-nvrs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}@media(min-width:700px){.nvc-nvrs{grid-template-columns:repeat(3,1fr)}}.nvc-nvr{border:1px solid #b6c9bd;border-radius:14px;padding:12px;background:#f2f8f4;color:#10231b;cursor:pointer;text-align:left}.nvc-nvr-name{display:block;font-weight:800;font-size:16px}.nvc-nvr-num{display:block;font-size:20px;font-weight:800;color:#0e7a4f}.nvc-nvr-sub{display:block;font-size:12px;opacity:.8}.nvc-search{width:100%;box-sizing:border-box;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;margin:6px 0 10px}.nvc-item{border:1px solid #d7e3ef;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff;color:#10231b}.nvc-item-top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px}.nvc-line{display:flex;gap:10px;padding:2px 0;font-size:13px;word-break:break-all}.nvc-line span{flex:0 0 62px;opacity:.65;font-weight:600}.nvc-serial{word-break:break-all}.nvc-tag{padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}.nvc-dup-line mark{background:#fde68a;color:#581c87;padding:0 3px;border-radius:3px}.nvc-dup-line{margin-top:6px;padding:8px 10px;border-radius:9px;background:#f3e8ff;color:#581c87;font-size:13px;font-weight:700}.nvc-tag-live{background:#dcfce7;color:#166534}.nvc-tag-off{background:#fee2e2;color:#991b1b}.nvc-tag-dup{background:#f3e8ff;color:#6b21a8}.nvc-tag-mid{background:#fef3c7;color:#92400e}.nvc-empty{opacity:.75}.nvc-back{display:inline-block;padding:10px 16px;margin:0 0 10px;border:1px solid #0e7490;border-radius:10px;background:#fff;color:#0e7490;font-weight:800;font-size:15px;cursor:pointer}.nvc-page-title{margin:0 0 10px;font-size:22px}.nvc-report{border:1px solid #cfe3d8;border-radius:12px;padding:12px;background:#f8fbf9;color:#10231b;margin-top:10px}</style><div class="nvc-wrap"><h2>NVR Compare</h2>'+
+  sec.innerHTML='<style>.nvc-wrap{max-width:980px;margin:0 auto}.nvc-sub{margin:2px 0 10px;opacity:.75;font-size:13px}.nvc-opts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}@media(min-width:700px){.nvc-opts{grid-template-columns:repeat(4,1fr)}}.nvc-opt{padding:13px 8px;border-radius:12px;border:1px solid #0e7490;background:#0e7490;color:#fff;font-weight:700;font-size:14px;cursor:pointer}.nvc-opt-on{background:#083344;outline:3px solid #22c55e}.nvc-panel{border:1px solid #cfe3d8;border-radius:14px;padding:14px;margin:8px 0;background:#fff;color:#10231b}.nvc-panel h3{margin:0 0 10px}.nvc-field{display:block;margin:0 0 10px;font-size:13px;font-weight:600}.nvc-field input,.nvc-field select,.nvc-field textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;background:#fff;color:#10231b}.nvc-btn{display:block;width:100%;box-sizing:border-box;padding:13px;margin:8px 0;border:0;border-radius:12px;background:#0e7a4f;color:#fff;font-weight:700;font-size:15px;cursor:pointer}.nvc-btn2{background:#e8f1ec;color:#0e3b2e;border:1px solid #b6c9bd}.nvc-check{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0}.nvc-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}@media(min-width:700px){.nvc-cards{grid-template-columns:repeat(4,1fr)}}.nvc-card{border:0;border-radius:14px;padding:14px 10px;color:#fff;cursor:pointer;text-align:left}.nvc-card-num{display:block;font-size:28px;font-weight:800;line-height:1.1}.nvc-card-lb{display:block;font-size:13px;font-weight:700;opacity:.95}.nvc-card-on{outline:3px solid #f59e0b;outline-offset:2px}.nvc-c-total{background:#0e3b2e}.nvc-c-live{background:#15803d}.nvc-c-off{background:#b91c1c}.nvc-c-empty{background:#a16207}.nvc-c-dup{background:#7e22ce}.nvc-c-ip{background:#b45309}.nvc-c-net{background:#1d4ed8}.nvc-c-miss{background:#475569}.nvc-c-sameip{background:#0f766e}.nvc-nvrs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}@media(min-width:700px){.nvc-nvrs{grid-template-columns:repeat(3,1fr)}}.nvc-nvr{border:1px solid #b6c9bd;border-radius:14px;padding:12px;background:#f2f8f4;color:#10231b;cursor:pointer;text-align:left}.nvc-nvr-name{display:block;font-weight:800;font-size:16px}.nvc-nvr-num{display:block;font-size:20px;font-weight:800;color:#0e7a4f}.nvc-nvr-sub{display:block;font-size:12px;opacity:.8}.nvc-search{width:100%;box-sizing:border-box;padding:11px;border:1px solid #b6c9bd;border-radius:10px;font-size:15px;margin:6px 0 10px}.nvc-item{border:1px solid #d7e3ef;border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff;color:#10231b}.nvc-item-top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px}.nvc-line{display:flex;gap:10px;padding:2px 0;font-size:13px;word-break:break-all}.nvc-line span{flex:0 0 62px;opacity:.65;font-weight:600}.nvc-serial{word-break:break-all}.nvc-tag{padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;white-space:nowrap}.nvc-dup-line mark{background:#fde68a;color:#581c87;padding:0 3px;border-radius:3px}.nvc-dup-line{margin-top:6px;padding:8px 10px;border-radius:9px;background:#f3e8ff;color:#581c87;font-size:13px;font-weight:700}.nvc-tag-live{background:#dcfce7;color:#166534}.nvc-tag-off{background:#fee2e2;color:#991b1b}.nvc-tag-empty{background:#fef3c7;color:#92400e}.nvc-item-live{background:#f0fdf4;border-color:#86efac}.nvc-item-off{background:#fef2f2;border-color:#fca5a5}.nvc-item-empty{background:#fffbeb;border-color:#fcd34d}.nvc-tag-dup{background:#f3e8ff;color:#6b21a8}.nvc-tag-mid{background:#fef3c7;color:#92400e}.nvc-empty{opacity:.75}.nvc-back{display:inline-block;padding:10px 16px;margin:0 0 10px;border:1px solid #0e7490;border-radius:10px;background:#fff;color:#0e7490;font-weight:800;font-size:15px;cursor:pointer}.nvc-page-title{margin:0 0 10px;font-size:22px}.nvc-report{border:1px solid #cfe3d8;border-radius:12px;padding:12px;background:#f8fbf9;color:#10231b;margin-top:10px}</style><div class="nvc-wrap"><h2>NVR Compare</h2>'+
    '<div id="nvcSimBanner" style="display:none;background:#713f12;color:#fde68a;border-radius:10px;padding:8px 12px;margin:8px 0"><b>SIMULATED DATA</b> — test sample, not real data.</div>'+
    '<p id="nvcStatus"></p>'+
    '<div id="nvcView-main">'+
