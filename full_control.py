@@ -268,9 +268,10 @@ def execute(raw, confirm=False, executor=None):
             return {"ok": False, "message": "The action could not be done: %s" % e}
     if not r.get("ok"):
         return {"ok": False, "message": r.get("message", "The action failed.")}
+    shown = a.get("text", "")[:80] if a["action"] == "type" else \
+        (a.get("target") or a.get("app") or a.get("text", "")[:40])
     label = a["action"] + (" (%s,%s)" % (a["x"], a["y"]) if "x" in a else "") + \
-        (": " + (a.get("target") or a.get("app") or a.get("text", "")[:40]) if
-         (a.get("target") or a.get("app") or a.get("text")) else "")
+        (": " + shown if shown else "")
     with _lock:
         _session["steps"] += 1
         _session["log"].append(label)

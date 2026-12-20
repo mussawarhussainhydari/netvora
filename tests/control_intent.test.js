@@ -1,7 +1,7 @@
 const fs=require('fs'),assert=require('assert');
 const s=fs.readFileSync(__dirname+'/../assistant.js','utf8');
 // extract norm + parseControlTask standalone
-for(const fn of ['norm','parseControlTask']){
+for(const fn of ['norm','extractTypedText','parseControlTask']){
   const m=s.match(new RegExp('function '+fn+'\\([\\s\\S]*?\\n\\}'));
   assert(m,fn+' missing'); eval(m[0]);
 }
@@ -11,8 +11,22 @@ let a=parseControlTask(norm('Notepad kholo aur usme ye likho: AinV Ai test OK'),
 assert(a&&a.kind==='steps','notepad+type must be control steps');
 assert.strictEqual(a.steps[0].action,'open_app');
 assert.strictEqual(a.steps[0].app,'Notepad');
-assert.strictEqual(a.steps[2].action,'type');
-assert.strictEqual(a.steps[2].text,'AinV Ai test OK');
+const typeStep=a.steps.find(x=>x.action==='type');
+assert(typeStep,'type step missing');
+assert.strictEqual(typeStep.text,'AinV Ai test OK');
+assert(a.steps.some(x=>x.action==='key'&&x.keys==='ctrl+n'),'new Notepad tab step missing');
+// Exact sentence Sana used on Mussawar's laptop 2026-12-20 (.38 typed wrong text)
+let a2=parseControlTask(norm('Notepad kholo aur usme ye likho: AinV Ai test OK. Phir mujhe batao ho gaya.'),
+  'Notepad kholo aur usme ye likho: AinV Ai test OK. Phir mujhe batao ho gaya.');
+assert.strictEqual(a2.steps.find(x=>x.action==='type').text,'AinV Ai test OK');
+// Exact file sentence (.38 created an empty file: no colon after likho)
+let b2=parseControlTask(norm('Desktop par ek text file banao jiska naam test.txt ho aur usme likho AinV Ai test OK'),
+  'Desktop par ek text file banao jiska naam test.txt ho aur usme likho AinV Ai test OK');
+assert(b2&&b2.kind==='file'&&b2.target==='Desktop/test.txt');
+assert.strictEqual(b2.content,'AinV Ai test OK');
+// Quotes + likho X without colon
+assert.strictEqual(extractTypedText('usme likho "Salam Mussawar"'),'Salam Mussawar');
+assert.strictEqual(extractTypedText('likho Hello World'),'Hello World');
 
 let b=parseControlTask(norm('Laptop control use karo. Desktop par ek text file banao test.txt'),
   'Laptop control use karo. Desktop par ek text file banao test.txt');

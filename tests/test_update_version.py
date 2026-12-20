@@ -15,8 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import app  # noqa: E402
 
-assert app.VERSION == "1.5.12.38", app.VERSION
-assert app.VERSION_CODE == 300, app.VERSION_CODE
+assert app.VERSION == "1.5.12.39", app.VERSION
+assert app.VERSION_CODE == 301, app.VERSION_CODE
 assert app.VERSION_CODE > 262, "must install over v2.6.2 (code 262) and v2.6.1 (261)"
 
 
@@ -33,8 +33,8 @@ def fake_remote(payload):
 
 cases = [
     # (remote version, remote code, update_available, why)
-        ("1.5.12.38", 300, False, "same release"),
-        ("1.5.12.38", 301, True, "next update offered by code"),
+        ("1.5.12.39", 301, False, "same release"),
+        ("1.5.12.39", 302, True, "next update offered by code"),
         ("1.5.12.4", 266, False, "older code never offered"),
         ("2.6.2", 262, False, "older code never offered"),
         ("1.5.12.99", 294, False, "display string alone does not trigger"),
@@ -53,11 +53,11 @@ print("PASS Android install-over: versionCode 289 > 274 > 271 > 266, same signin
 
 java = (ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 assert "latestCode > installedVersionCode()" in java
-assert "CURRENT_VERSION_CODE = 300" in java
+assert "CURRENT_VERSION_CODE = 301" in java
 gradle = (ROOT / "android/app/build.gradle").read_text()
-assert "versionCode 300" in gradle and 'versionName "1.5.12.38"' in gradle
+assert "versionCode 301" in gradle and 'versionName "1.5.12.39"' in gradle
 version = json.loads((ROOT / "version.json").read_text())
-assert version["version"] == "1.5.12.38" and version["version_code"] == 300
-assert "releases/download/v1.5.12.38/AinView.apk" in version["apk_url"]
-assert "releases/download/v1.5.12.38/AinView.exe" in version["exe_url"]
+assert version["version"] == "1.5.12.39" and version["version_code"] == 301
+assert "releases/download/v1.5.12.39/AinView.apk" in version["apk_url"]
+assert "releases/download/v1.5.12.39/AinView.exe" in version["exe_url"]
 print("PASS version.json / gradle / Android constants consistent at v1.5.12.26 code 288")

@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.38 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.39 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -788,16 +788,16 @@ function deviceBrand(d){
 function savedBreakdown(list){
  var kinds={},brands={},online=0,offline=0;
  (list||[]).forEach(function(d){
-""";
-    }
-    private static String js2() {
-        return """
    var k=deviceKind(d);kinds[k]=(kinds[k]||0)+1;
    var b=deviceBrand(d);brands[b]=(brands[b]||0)+1;
    var st=String(d.status||'').toLowerCase();
    if(/online|up|reachable/.test(st))online++;else if(/offline|down|unreachable/.test(st))offline++;
  });
  return {total:(list||[]).length,kinds:kinds,brands:brands,online:online,offline:offline};
+""";
+    }
+    private static String js2() {
+        return """
 }
 function savedBreakdownText(list){
  var b=savedBreakdown(list);
@@ -1075,6 +1075,18 @@ function confirmAction(action,target,label){
    pakdi jati hai. Aam app/file kaam deterministic steps se chalta hai
    (Gemini key ke baghair bhi); screen-click wala kaam Full Control panel
    mein auto-start hota hai. Sawal (kaise/kyun/batao) control nahi hai. */
+function extractTypedText(s){
+ var str=String(s||'').trim();
+ var q=str.match(/["\\u201c]([^"\\u201d]+)["\\u201d]/)||str.match(/'([^']+)'/);
+ if(q)return q[1].trim();
+ var m=str.match(/(?:likho|likh do|type karo|type kar do|type|write|content)\\s*[:\\-]\\s*(.+)$/i)
+   ||str.match(/(?:likho|likh do|type karo|type kar do|write)\\s+(?:ye\\s+)?(.+)$/i)
+   ||str.match(/(?:usme|us mein|isme)\\s+(.+?)\\s+(?:likho|likh do|write)\\b/i);
+ var txt=m?m[1].trim():'';
+ txt=txt.replace(/\\s*[.。]?\\s*(?:phir|fir|then|aur phir)\\s+(?:mujhe\\s+)?(?:batao|bata do|batana|tell me).*$/i,'');
+ txt=txt.replace(/\\s*[.。]?\\s*(?:mujhe\\s+)?(?:batao|bata do)\\s+(?:ho gaya|done).*$/i,'');
+ return txt.replace(/[\\s.]+$/,'').trim();
+}
 function parseControlTask(t,text){
  var raw=String(text||'').trim();
  var s=raw.replace(/^(?:laptop\\s+control|full\\s*control(?:\\s*mode)?|jarvis|control)\\s*(?:use\\s+karo|karo|kar\\s+do|use\\s+kar\\s+ke)?\\s*[:.\\-]?\\s*/i,'').trim();
@@ -1088,7 +1100,7 @@ function parseControlTask(t,text){
     "test.txt file banao aur usme likho: Salam" */
  m=s.match(/([\\w\\-]+\\.(?:txt|md|csv|log|json))\\b/i);
  if(m&&/(banao|bana do|create|make|likho|write)/.test(st)){
-   content=(s.match(/(?:likho|write|content)\\s*[:\\-]\\s*(.+)$/i)||[])[1]||'';
+   content=extractTypedText(s);
    var fname=m[1].trim().replace(/^(?:ek|a|the|text|file)\\s+/i,'');
    var where=/documents/.test(st)?'Documents/':(/downloads/.test(st)?'Downloads/':'Desktop/');
    return {kind:'file',action:'write_file',target:where+fname,content:content.trim(),
@@ -1103,14 +1115,16 @@ function parseControlTask(t,text){
  /* App kholo + type: "Notepad kholo aur usme ye likho: AinV Ai test OK" */
  m=s.match(/^(.+?)\\s+(?:kholo|open karo|open kar do|chalao|start karo)\\b\\s*(?:aur|and)?\\s*(?:usme|us mein|isme|in it)?\\s*(?:ye\\s+)?(?:likho|type karo|type|write)\\s*[:\\-]?\\s*(.+)$/i)
    ||s.match(/^(?:open|kholo)\\s+(.+?)\\s+(?:aur|and)\\s+(?:usme\\s+|ye\\s+)?(?:likho|type|write)\\s*[:\\-]?\\s*(.+)$/i);
- if(m)return {kind:'steps',label:'Open '+m[1].trim()+' and type',
-   steps:[{action:'open_app',app:m[1].trim(),target:m[1].trim()},
-          {action:'wait'},{action:'type',text:m[2].trim(),target:m[1].trim()}]};
+ if(m){var typed=extractTypedText(s)||m[2].trim().replace(/[\\s.]+$/,'');
+   var steps=[{action:'open_app',app:m[1].trim(),target:m[1].trim()},{action:'wait'}];
+   if(/notepad/i.test(m[1]))steps.push({action:'key',keys:'ctrl+n',target:'new empty Notepad tab'},{action:'wait'});
+   steps.push({action:'type',text:typed,target:'typed text'});
+   return {kind:'steps',label:'Open '+m[1].trim()+' and type: '+typed,steps:steps};}
  /* Sirf type: "likho: Salam" / "type karo Salam" */
  m=s.match(/^(?:likho|type karo|type kar do|type|write)\\s*[:\\-]\\s*(.+)$/i)
    ||s.match(/^(?:likho|type karo|type kar do)\\s+(.+)$/i);
  if(m)return {kind:'steps',label:'Type on the laptop',
-   steps:[{action:'type',text:m[1].trim(),target:'focused window'}]};
+   steps:[{action:'type',text:extractTypedText(s)||m[1].trim(),target:'typed text'}]};
  /* App kholo: "Notepad kholo", "Chrome open karo", "open Notepad" */
  m=s.match(/^(.+?)\\s+(?:kholo|open karo|open kar do|chalao|start karo)$/i)
    ||s.match(/^(?:open|kholo|launch)\\s+(.+)$/i);
@@ -1593,14 +1607,14 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  if(CTX.pendingAction){
    if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\\b/.test(t)){
      var pa=CTX.pendingAction;CTX.pendingAction=null;
-     say('Working on it, please wait...');
-     laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
-       .then(function(d){done(esc(d.message||'Done.'));})
-       .catch(function(){done('The task could not be done. Check whether AinView is running on the laptop.');});
 """;
     }
     private static String js3() {
         return """
+     say('Working on it, please wait...');
+     laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
+       .then(function(d){done(esc(d.message||'Done.'));})
+       .catch(function(){done('The task could not be done. Check whether AinView is running on the laptop.');});
      return;
    }
    if(/^(nahi|na|no|ruk|mat karo|cancel)\\b/.test(t)){CTX.pendingAction=null;done('Okay, not done.');return;}

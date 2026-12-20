@@ -275,8 +275,18 @@ def do_action(action, target, confirm=False, content=""):
             data = str(content or "")[:100000]
             with open(p, "w", encoding="utf-8") as f:
                 f.write(data)
-            return {"ok": True, "path": p, "bytes": len(data.encode("utf-8")),
-                    "message": "File created: " + p}
+                f.flush(); os.fsync(f.fileno())
+            with open(p, "r", encoding="utf-8") as f:
+                back = f.read()
+            size = os.path.getsize(p)
+            if back != data or size != len(data.encode("utf-8")):
+                return {"ok": False, "path": p, "bytes": size,
+                        "message": "File was created but the content could not be verified: " + p}
+            msg = "File created: " + p + " (" + str(size) + " bytes)"
+            if data:
+                msg += " with content: " + data[:120]
+            return {"ok": True, "path": p, "bytes": size, "content": back,
+                    "message": msg}
         except Exception as e:
             return {"ok": False, "message": "The file could not be created: " + str(e)}
     if action == "delete":
