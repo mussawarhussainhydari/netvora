@@ -34,6 +34,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
+    private ApprovalFeatures approval; private ApprovalFeatures.Bridge approvalBridge;
     private WebView web; private Intent pendingScanIntent; private boolean pageReady;
     private ValueCallback<Uri[]> filePathCallback;
     private String pendingSaveContent;
@@ -68,11 +69,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.41";
+    private static final String CURRENT_VERSION = "1.5.12.43";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 303;
+    private static final long CURRENT_VERSION_CODE = 305;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -145,6 +146,7 @@ public class MainActivity extends Activity {
         }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
+        approval = new ApprovalFeatures(this, script -> callJs(script)); approvalBridge = approval.new Bridge();
         web.loadDataWithBaseURL("https://netvora.local/", html(), "text/html", "UTF-8", null);
         setContentView(web); ScanService.setListener(script -> callJs(script));
     }
@@ -1287,6 +1289,13 @@ public class MainActivity extends Activity {
         }}).start();
     }
 public class Bridge {
+        @JavascriptInterface public boolean agentPaired() { return approvalBridge.agentPaired(); }
+        @JavascriptInterface public String agentHost() { return approvalBridge.agentHost(); }
+        @JavascriptInterface public void agentPair(String host, String token) { approvalBridge.agentPair(host, token); }
+        @JavascriptInterface public void agentUnpair() { approvalBridge.agentUnpair(); }
+        @JavascriptInterface public void agentRefresh() { approvalBridge.agentRefresh(); }
+        @JavascriptInterface public void agentDecide(String id, boolean approve) { approvalBridge.agentDecide(id, approve); }
+        @JavascriptInterface public void agentRevoke() { approvalBridge.agentRevoke(); }
         @JavascriptInterface public void startVoice() { MainActivity.this.requestVoice(); }
         @JavascriptInterface public void startLiveMic() { MainActivity.this.requestLiveMic(); }
         @JavascriptInterface public void stopLiveMic() { MainActivity.this.stopLiveMicNative(); }
@@ -1379,7 +1388,10 @@ public class Bridge {
         }
     }
 
-    private String html() { return html1()+html2()+html3()+html4()+html5(); }
+    private String html() { return html1()+html2()+html3()+html4()+html5()
+            + "<style>html{font-size:14px}body{font-family:'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;letter-spacing:.1px;line-height:1.45}.nav{font-size:14.5px;padding:12px 13px}.brand{font-size:20px}h2{font-size:19px}button,input,select,textarea{font-family:inherit;font-size:13.5px}</style>"
+            + "<script>" + ApprovalFeatures.js() + "</script>"
+            + "<script>(function(){function build(){var main=document.querySelector('main');var side=document.getElementById('sidebar');if(!main||document.getElementById('page-agent'))return;var sec=document.createElement('section');sec.id='page-agent';sec.className='page';main.appendChild(sec);if(typeof titles!=='undefined')titles.agent='Laptop Approval';if(side&&!side.querySelector('[data-page=agent]')){var b=document.createElement('button');b.className='nav';b.setAttribute('data-page','agent');b.textContent='\uD83D\uDD10 Laptop Approval';b.onclick=function(){go('agent');if(window.AinVAgentRender)AinVAgentRender();};side.appendChild(b);}if(window.AinVAgentRender)AinVAgentRender();}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();})();</script>"; }
     private String html1() {
         return "<!doctype html><html><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'>"

@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import app
 from http.server import ThreadingHTTPServer
-assert app.VERSION == "1.5.12.41" and app.VERSION_CODE == 303
+assert app.VERSION == "1.5.12.43" and app.VERSION_CODE == 305
 srv = ThreadingHTTPServer(("127.0.0.1", 0), app.H)
 port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -26,7 +26,7 @@ try:
     print("PASS POST /api/scan 200 devices=", len(data["devices"]), "free=", len(data["free_ips"]))
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/version", timeout=10) as r:
         v = json.loads(r.read())
-    assert v["version"] == "1.5.12.41" and v["version_code"] == 303, v
+    assert v["version"] == "1.5.12.43" and v["version_code"] == 305, v
     print("PASS /api/version", v)
 finally:
     srv.shutdown()

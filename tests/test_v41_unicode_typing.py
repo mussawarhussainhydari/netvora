@@ -25,21 +25,23 @@ for text in ["hello world", "a b c", "Test: 123!", "سلام", "ok 🙂 done"]:
 nl = fc.unicode_input_specs("a\nb")
 assert (0, fc._KEYS["enter"], 0) in nl
 
-# batch poora jaye to unicode method, paste nahi
-r = fc.type_text_win("AinV Ai test OK",
-                     sender=lambda t: len(fc.unicode_input_specs(t)),
-                     paster=lambda t: (_ for _ in ()).throw(AssertionError("paste")))
-assert r["ok"] and r["method"] == "unicode", r
-
-# events adhoore jayein to clipboard fallback
+# .42: clipboard paste PRIMARY, unicode sender chalaya hi nahi jata
 pasted = []
-r = fc.type_text_win("AinV Ai test OK", sender=lambda t: 3,
+r = fc.type_text_win("AinV Ai test OK",
+                     sender=lambda t: (_ for _ in ()).throw(AssertionError("unicode")),
                      paster=lambda t: pasted.append(t) or True)
 assert r["ok"] and r["method"] == "clipboard" and pasted == ["AinV Ai test OK"], r
 
-# sender crash ho to bhi paste
-r = fc.type_text_win("hi", sender=lambda t: 1/0, paster=lambda t: True)
-assert r["ok"] and r["method"] == "clipboard", r
+# paste fail ho to unicode fallback
+r = fc.type_text_win("AinV Ai test OK",
+                     sender=lambda t: len(fc.unicode_input_specs(t)),
+                     paster=lambda t: False)
+assert r["ok"] and r["method"] == "unicode", r
+
+# paste crash ho to bhi unicode
+r = fc.type_text_win("hi", sender=lambda t: len(fc.unicode_input_specs(t)),
+                     paster=lambda t: 1/0)
+assert r["ok"] and r["method"] == "unicode", r
 
 # dono fail to saaf error, jhooti Done nahi
 r = fc.type_text_win("hi", sender=lambda t: 0, paster=lambda t: False)
@@ -47,5 +49,5 @@ assert not r["ok"], r
 
 import json
 v = json.load(open(os.path.join(os.path.dirname(__file__), "..", "version.json")))
-assert v["version"] == "1.5.12.41" and v["version_code"] == 303, v
+assert v["version"] == "1.5.12.43" and v["version_code"] == 305, v
 print("test_v41_unicode_typing PASS")

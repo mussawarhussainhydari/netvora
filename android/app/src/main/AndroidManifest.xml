@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- WebView getUserMedia audio capture ke liye lazmi; is ke baghair mic permission allowed hone par bhi capture fail hota hai -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

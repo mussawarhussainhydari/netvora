@@ -312,9 +312,15 @@ def _paste_restore(text):
 
 
 def type_text_win(text, sender=None, paster=None):
-    """Unicode batch typing; events poore na jayein to clipboard paste."""
+    """Clipboard paste primary (.41 laptop test: unicode SendInput ne
+    'AinV Ai test OK' ko 'AinV KKKKKKKKKK' bana diya); unicode fallback."""
     sender = sender or _send_unicode_text
     paster = paster or _paste_text
+    try:
+        if paster(text):
+            return {"ok": True, "method": "clipboard", "events": 0}
+    except Exception:
+        pass
     expected = len(unicode_input_specs(text))
     try:
         sent = sender(text)
@@ -322,11 +328,6 @@ def type_text_win(text, sender=None, paster=None):
         sent = 0
     if sent >= expected and expected:
         return {"ok": True, "method": "unicode", "events": sent}
-    try:
-        if paster(text):
-            return {"ok": True, "method": "clipboard", "events": sent}
-    except Exception:
-        pass
     return {"ok": False, "method": "none", "events": sent,
             "message": "Typing could not be sent to the laptop."}
 

@@ -1,4 +1,4 @@
-"""v1.5.12.41 smoothness: big lists render in pages, search is debounced,
+"""v1.5.12.43 smoothness: big lists render in pages, search is debounced,
 portal list uses a cached light summary, unused permission removed,
 hardware acceleration on. Simulated data only.
 Run: python3 tests/test_v36_perf.py"""
