@@ -44,7 +44,7 @@ jobs:
         run: |
           python -m py_compile app.py ainv_ai.py temporary_mode.py full_control.py laptop_tools.py nvr_tools.py net_tools.py tools/make_icon.py
           python tests/test_desktop_shell.py
-          python -c "import app; assert 'AinV Solution' in app.HTML; assert '<title>AinV Solution</title>' in app.HTML; assert app.VERSION=='1.5.12.46' and app.VERSION_CODE==308; print('AinV Solution branding OK')"
+          python -c "import app; assert 'AinV Solution' in app.HTML; assert '<title>AinV Solution</title>' in app.HTML; assert app.VERSION=='1.5.12.47' and app.VERSION_CODE==309; print('AinV Solution branding OK')"
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip

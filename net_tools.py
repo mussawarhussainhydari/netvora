@@ -547,7 +547,8 @@ if(info)info.textContent='Your device IP: '+net.ip+'  |  Network: '+(net.network
 [['nvStart',net.start||r.start],['nvEnd',net.end||r.end],['sip',net.start||r.start],['eip',net.end||r.end],['cidr',net.network||r.network],['scanStart',net.start||r.start],['scanEnd',net.end||r.end]].forEach(function(p){var el=$(p[0]);if(el)el.value=p[1];});
 }
 function detectNetwork(){
-var done=function(data){var nets=(data&&data.interfaces)||[];state.nets=nets;var sel=$('nvIface');if(sel&&nets.length>1){sel.style.display='';sel.innerHTML=nets.map(function(n,i){return '<option value="'+i+'">'+esc(n.name||'Interface')+' - '+esc(n.ip)+' ('+esc(n.network||'')+')</option>';}).join('');sel.onchange=function(){applyNet(nets[parseInt(sel.value,10)]);};}applyNet((data&&data.primary)||nets[0]);};
+function ifaceRank(ip){var p=String(ip||'').split('.').map(Number);if(p[0]===192&&p[1]===168)return 0;if(p[0]===10)return 1;if(p[0]===172&&p[1]>=16&&p[1]<=31)return 2;if(p[0]===100&&p[1]>=64&&p[1]<=127)return 9;return 5;}
+var done=function(data){var nets=((data&&data.interfaces)||[]).slice().sort(function(a,b){return ifaceRank(a.ip)-ifaceRank(b.ip);});state.nets=nets;var sel=$('nvIface');var prev=state.selectedNet&&state.selectedNet.ip;var chosen=nets.filter(function(n){return n.ip===prev;})[0]||nets[0];state.selectedNet=chosen;if(sel&&nets.length>1){sel.style.display='';sel.innerHTML=nets.map(function(n,i){return '<option value="'+i+'">'+esc(n.name||'Interface')+' - '+esc(n.ip)+' ('+esc(n.network||'')+')</option>';}).join('');sel.value=String(Math.max(0,nets.indexOf(chosen)));sel.onchange=function(){state.selectedNet=nets[parseInt(sel.value,10)];applyNet(state.selectedNet);};}applyNet(chosen);};
 try{if(window.Android&&typeof Android.networkInfo==='function'){done(JSON.parse(Android.networkInfo()));return;}}catch(e){}
 try{if(window.Bridge&&typeof Bridge.networkInfo==='function'){done(JSON.parse(Bridge.networkInfo()));return;}}catch(e){}
 fetch('/api/network').then(function(r){return r.json();}).then(done).catch(function(){var v=($('sip')&&$('sip').value)||($('scanStart')&&$('scanStart').value)||'';if(v)applyNet({ip:v,prefix:24});});
@@ -555,11 +556,11 @@ fetch('/api/network').then(function(r){return r.json();}).then(done).catch(funct
 function runScan(){
   if(state.scanning)return;
   var mode=state.mode||'current';
-  if(mode==='current'&&state.nets&&state.nets[0]){var cn=state.nets[0];if($('nvStart'))$('nvStart').value=cn.start||$('nvStart').value;if($('nvEnd'))$('nvEnd').value=cn.end||$('nvEnd').value;}
+  if(mode==='current'&&state.selectedNet){var cn=state.selectedNet;if($('nvStart'))$('nvStart').value=cn.start||$('nvStart').value;if($('nvEnd'))$('nvEnd').value=cn.end||$('nvEnd').value;}
   var start=($('nvStart')||{}).value||'',end=($('nvEnd')||{}).value||'';
   if(!start||!end){msg('Set Start and End IP first (tap Auto-detect).');return;}
   if($('sip'))$('sip').value=start;if($('eip'))$('eip').value=end;if($('scanStart'))$('scanStart').value=start;if($('scanEnd'))$('scanEnd').value=end;
-  state.scanning=true;state.freeOpen=false;freeCacheKey='';var sb=$('nvScanBtn');if(sb){sb.disabled=true;sb.textContent='Scanning\u2026';}state.devices=seedSelfGateway(state.nets&&state.nets[0],start,end);
+  state.scanning=true;state.freeOpen=false;freeCacheKey='';var sb=$('nvScanBtn');if(sb){sb.disabled=true;sb.textContent='Scanning\u2026';}state.devices=seedSelfGateway(state.selectedNet,start,end);
   state.free=[];renderTable();
   msg('Scanning '+start+' - '+end+' …');
   var settled=false;
@@ -1093,7 +1094,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinV Solution NVR Compare v1.5.12.46 (original code).
+/* AinV Solution NVR Compare v1.5.12.47 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -3914,7 +3915,7 @@ function buildPage(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPage);
 else buildPage();
 })();
-/* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.46 (original code).
+/* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.47 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -6162,6 +6163,13 @@ def network_info():
             add('Local', info[4][0], 24)
     except Exception:
         pass
-    nets = list(found.values())
-    primary = found.get(primary_ip) or (nets[0] if nets else None)
+    def _rank(info):
+        o = [int(x) for x in info['ip'].split('.')]
+        if o[0] == 192 and o[1] == 168: return 0
+        if o[0] == 10: return 1
+        if o[0] == 172 and 16 <= o[1] <= 31: return 2
+        if o[0] == 100 and 64 <= o[1] <= 127: return 9  # CGNAT/virtual last
+        return 5
+    nets = sorted(found.values(), key=_rank)
+    primary = nets[0] if nets else None
     return {'interfaces': nets, 'primary': primary}
