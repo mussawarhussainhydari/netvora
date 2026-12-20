@@ -51,5 +51,5 @@ for(const q of ['camera offline kyun hota hai','Notepad kaise kholoon batao',
 assert(s.includes('Kabhi mat kaho ke system access nahi hai'),'prompt rule missing');
 assert(s.includes('parseControlTask:parseControlTask'),'test export missing');
 console.log('control_intent.test.js PASS');
-// v1.5.12.43: key step failure must not stop typing
+// v1.5.12.44: key step failure must not stop typing
 assert(s.includes("step.action==='key'")&&s.includes('continuing with the next step'),'key-error continue missing');

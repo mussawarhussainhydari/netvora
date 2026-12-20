@@ -16,7 +16,7 @@ assert "APPDATA" in src and "DATA_DIR" in src, "data in stable user-data dir"
 assert "server.shutdown()" in src, "clean shutdown kills backend"
 assert (ROOT / "tools" / "make_icon.py").exists(), "CI generates netvora.ico from tools/make_icon.py"
 import app
-assert app.VERSION == "1.5.12.43" and app.VERSION_CODE == 305
+assert app.VERSION == "1.5.12.44" and app.VERSION_CODE == 306
 assert app._single_instance() is True
 assert app._single_instance() is False, "second launch must not open a second window"
 print("PASS desktop shell: own window (browser only on explicit IP click), single instance, persistent data dir")

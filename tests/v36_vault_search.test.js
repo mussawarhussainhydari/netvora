@@ -1,4 +1,4 @@
-/* v1.5.12.43 regression: Site Vault search must survive Show Password.
+/* v1.5.12.44 regression: Site Vault search must survive Show Password.
    Bug: the IP scanner panel also used id="nvSearch" earlier in the page,
    and renderEntries() re-read the first #nvSearch (the scanner's empty
    box), so Show Password reset the filtered list to every entry and the

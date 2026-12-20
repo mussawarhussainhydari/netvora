@@ -242,93 +242,220 @@ def _send_unicode_text(text):
     return int(sent)
 
 
-def _paste_text(text):
-    """Clipboard fallback: text clipboard par rakh kar Ctrl+V.
+def _clipboard_api():
+    """ctypes prototypes ke saath clipboard API.
 
-    Purana clipboard text save karke baad mein wapas rakha jata hai.
+    ROOT CAUSE (.43 fail): restype set nahi tha, ctypes default c_int
+    (32-bit) hai. 64-bit Windows par GlobalAlloc/GetClipboardData ke
+    HANDLE truncate ho jate thay, SetClipboardData fail hota tha,
+    _paste_text chup chaap False deta tha aur unicode fallback chal
+    kar 'AinV KKKKKKKKKK' likh deta tha. Ab har handle c_void_p hai.
     """
-    import ctypes, time
+    import ctypes
     from ctypes import wintypes
     u = ctypes.windll.user32
     k = ctypes.windll.kernel32
-    CF_UNICODETEXT = 13
-    GMEM_MOVEABLE = 0x0002
-    old = None
-    if u.OpenClipboard(None):
+    k.GlobalAlloc.restype = ctypes.c_void_p
+    k.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    k.GlobalLock.restype = ctypes.c_void_p
+    k.GlobalLock.argtypes = [ctypes.c_void_p]
+    k.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    k.GlobalFree.restype = ctypes.c_void_p
+    k.GlobalFree.argtypes = [ctypes.c_void_p]
+    u.OpenClipboard.argtypes = [ctypes.c_void_p]
+    u.GetClipboardData.restype = ctypes.c_void_p
+    u.GetClipboardData.argtypes = [wintypes.UINT]
+    u.SetClipboardData.restype = ctypes.c_void_p
+    u.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+    u.MapVirtualKeyW.restype = wintypes.UINT
+    u.MapVirtualKeyW.argtypes = [wintypes.UINT, wintypes.UINT]
+    return u, k
+
+
+def _clipboard_read(u, k):
+    import ctypes, time
+    for _ in range(10):
+        if u.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        return None
+    try:
+        h = u.GetClipboardData(13)  # CF_UNICODETEXT
+        if not h:
+            return None
+        p = k.GlobalLock(h)
+        if not p:
+            return None
         try:
-            h = u.GetClipboardData(CF_UNICODETEXT)
-            if h:
-                p = k.GlobalLock(h)
-                if p:
-                    old = ctypes.wstring_at(p)
-                    k.GlobalUnlock(h)
+            return ctypes.wstring_at(p)
         finally:
-            u.CloseClipboard()
+            k.GlobalUnlock(h)
+    finally:
+        u.CloseClipboard()
+
+
+def _clipboard_write(u, k, text):
+    import ctypes, time
     data = (str(text) + "\0").encode("utf-16-le")
-    h = k.GlobalAlloc(GMEM_MOVEABLE, len(data))
+    h = k.GlobalAlloc(0x0002, len(data))  # GMEM_MOVEABLE
     if not h:
         return False
     p = k.GlobalLock(h)
+    if not p:
+        k.GlobalFree(h)
+        return False
     ctypes.memmove(p, data, len(data))
     k.GlobalUnlock(h)
-    if not u.OpenClipboard(None):
+    for _ in range(10):
+        if u.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        k.GlobalFree(h)
         return False
     try:
         u.EmptyClipboard()
-        if not u.SetClipboardData(CF_UNICODETEXT, h):
+        if not u.SetClipboardData(13, h):
+            k.GlobalFree(h)
             return False
+        h = None  # ab clipboard ki malkiat hai, free nahi karna
+        return True
     finally:
         u.CloseClipboard()
-    _win_input("key", vk=_KEYS["ctrl"])
-    _win_input("key", vk=ord("V"))
-    _win_input("key", vk=ord("V"), key_up=True)
-    _win_input("key", vk=_KEYS["ctrl"], key_up=True)
-    time.sleep(0.25)
-    if old is not None:  # purana clipboard wapas
+
+
+def _send_key_batch(vks):
+    """Keys ek hi SendInput batch mein, scan codes ke saath.
+
+    Pehle Ctrl+V chaar alag SendInput calls mein wScan=0 ke saath jata
+    tha; kuch apps scan code ke baghair shortcut nahi pehchanti.
+    Return: bheje gaye events.
+    """
+    import ctypes
+    from ctypes import wintypes
+    u, _k = _clipboard_api()
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.c_void_p)]
+
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG),
+                    ("mouseData", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_void_p)]
+
+    class INPUT(ctypes.Structure):
+        class _U(ctypes.Union):
+            _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT)]
+        _fields_ = [("type", wintypes.DWORD), ("u", _U)]
+
+    specs = [(vk, 0) for vk in vks] + \
+            [(vk, KEYEVENTF_KEYUP) for vk in reversed(vks)]
+    arr = (INPUT * len(specs))()
+    for inp, (vk, flags) in zip(arr, specs):
+        inp.type = 1
+        inp.u.ki.wVk = vk
+        inp.u.ki.wScan = u.MapVirtualKeyW(vk, 0)  # MAPVK_VK_TO_VSC
+        inp.u.ki.dwFlags = flags
+    return int(u.SendInput(len(specs), arr, ctypes.sizeof(INPUT)))
+
+
+def _paste_text(text):
+    """Clipboard paste: likho, read-back verify karo, phir Ctrl+V.
+
+    Return (ok, error). Koi silent fail nahi: wajah step log mein ayegi.
+    """
+    import time
+    try:
+        u, k = _clipboard_api()
+    except Exception as e:
+        return False, "clipboard api: %s" % e
+    old = _clipboard_read(u, k)
+    if not _clipboard_write(u, k, text):
+        return False, "clipboard write failed"
+    if _clipboard_read(u, k) != str(text):
+        return False, "clipboard verify failed"
+    sent = _send_key_batch([_KEYS["ctrl"], ord("V")])
+    if sent < 4:
+        return False, "ctrl+v sent %d/4" % sent
+    time.sleep(0.3)
+    if old is not None:
         try:
-            _paste_restore(old)
+            _clipboard_write(u, k, old)
         except Exception:
             pass
-    return True
+    return True, ""
 
 
-def _paste_restore(text):
-    import ctypes
-    u = ctypes.windll.user32
-    k = ctypes.windll.kernel32
-    data = (str(text) + "\0").encode("utf-16-le")
-    h = k.GlobalAlloc(0x0002, len(data))
-    if not h:
-        return
-    p = k.GlobalLock(h)
-    ctypes.memmove(p, data, len(data))
-    k.GlobalUnlock(h)
-    if u.OpenClipboard(None):
-        try:
-            u.EmptyClipboard()
-            u.SetClipboardData(13, h)
-        finally:
-            u.CloseClipboard()
+def vk_input_specs(text):
+    """ASCII text ke liye (vk, shift) list; non-ASCII par None.
+
+    Unicode SendInput is laptop par garble hota hai, is liye fallback
+    asal virtual keys hain (Notepad jaisi apps inhein hamesha leti hain).
+    """
+    specs = []
+    for ch in str(text):
+        if ch == "\n":
+            specs.append((_KEYS["enter"], False))
+        elif ch == " ":
+            specs.append((0x20, False))
+        elif ch.isascii() and ch.isalnum():
+            specs.append((ord(ch.upper()), ch.isupper()))
+        elif ch in ".,-_/\\:;@#()[]":
+            specs.append((ord(ch), False))  # OEM keys, best effort
+        else:
+            return None
+    return specs
 
 
-def type_text_win(text, sender=None, paster=None):
-    """Clipboard paste primary (.41 laptop test: unicode SendInput ne
-    'AinV Ai test OK' ko 'AinV KKKKKKKKKK' bana diya); unicode fallback."""
-    sender = sender or _send_unicode_text
+def _send_vk_text(text):
+    specs = vk_input_specs(text)
+    if not specs:
+        return 0
+    sent = 0
+    for vk, shift in specs:
+        keys = ([_KEYS["shift"], vk] if shift else [vk])
+        sent += _send_key_batch(keys)
+    return sent
+
+
+def type_text_win(text, sender=None, paster=None, vk_sender=None):
+    """Clipboard paste primary (verify ke saath); VK keys fallback;
+    unicode aakhri fallback. Method + paste error result mein hota hai
+    taake step log se pata chale asal mein kya hua."""
     paster = paster or _paste_text
+    paste_error = ""
     try:
-        if paster(text):
-            return {"ok": True, "method": "clipboard", "events": 0}
-    except Exception:
-        pass
+        r = paster(text)
+        ok, paste_error = r if isinstance(r, tuple) else (bool(r), "")
+        if ok:
+            return {"ok": True, "method": "clipboard", "events": 4}
+    except Exception as e:
+        paste_error = str(e)
+    vk_sender = vk_sender or _send_vk_text
+    specs = vk_input_specs(text)
+    if specs:
+        try:
+            sent = vk_sender(text)
+        except Exception:
+            sent = 0
+        expected = sum(4 if sh else 2 for _vk, sh in specs)
+        if sent >= expected:
+            return {"ok": True, "method": "vk", "events": sent,
+                    "paste_error": paste_error}
+    sender = sender or _send_unicode_text
     expected = len(unicode_input_specs(text))
     try:
         sent = sender(text)
     except Exception:
         sent = 0
     if sent >= expected and expected:
-        return {"ok": True, "method": "unicode", "events": sent}
+        return {"ok": True, "method": "unicode", "events": sent,
+                "paste_error": paste_error}
     return {"ok": False, "method": "none", "events": sent,
+            "paste_error": paste_error,
             "message": "Typing could not be sent to the laptop."}
 
 
@@ -375,6 +502,8 @@ def _execute_win(a):
         if not r.get("ok"):
             return r
         a["type_method"] = r.get("method", "")
+        if r.get("paste_error"):
+            a["paste_error"] = r["paste_error"]
     elif act == "key":
         vks = [key_vk(k) for k in a["keys"]]
         for vk in vks:
@@ -433,7 +562,7 @@ def execute(raw, confirm=False, executor=None):
             return {"ok": False, "message": "The action could not be done: %s" % e}
     if not r.get("ok"):
         return {"ok": False, "message": r.get("message", "The action failed.")}
-    shown = a.get("text", "")[:80] if a["action"] == "type" else \
+    shown = (a.get("text", "")[:80] + " [" + a.get("type_method", "?") + "]") if a["action"] == "type" else \
         (a.get("target") or a.get("app") or a.get("text", "")[:40])
     label = a["action"] + (" (%s,%s)" % (a["x"], a["y"]) if "x" in a else "") + \
         (": " + shown if shown else "")
