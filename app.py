@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.34"
+VERSION = "1.5.12.35"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 296
+VERSION_CODE = 297
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -757,7 +757,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.34</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.35</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -770,7 +770,7 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.34</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.35</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
@@ -1913,11 +1913,85 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
+  function syncPortalFromVault() {
+    /* Every vault save (manual add, Excel/CSV import, shared import, edit)
+       also syncs Site Portal: portal site is created or missing details are
+       filled, so sites never have to be made twice. Merge-only in the
+       portal; collected camera data is never overwritten. Passwords are
+       not copied to the portal plain record. */
+    try {
+      var api = window.AinViewNvrCompare;
+      if (api && api.createSitesFromVault && !window.__ainviewSyncing) {
+        window.__ainviewLastVaultSync = api.createSitesFromVault(state.entries);
+        return window.__ainviewLastVaultSync;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function syncStatusText() {
+    var r = window.__ainviewLastVaultSync;
+    if (!r) return '';
+    return ' Site Portal synced: ' + r.created.length + ' site(s) created, ' +
+      r.updated.length + ' updated.';
+  }
   async function persist() {
     if (!state.pin) throw new Error('The vault is locked.');
     var env = await encryptJson(state.pin, { entries: state.entries }, 'netvora-vault');
     localStorage.setItem(VAULT_KEY, JSON.stringify(env));
     touchLockTimer();
+    syncPortalFromVault();
+  }
+  async function addEntries(newEntries) {
+    if (!state.pin) throw new Error('The vault is locked.');
+    var existing = {};
+    state.entries.forEach(function (e) { existing[entryKey(e)] = 1; });
+    var added = 0, skipped = 0;
+    (newEntries || []).forEach(function (raw) {
+      var e = normalizeEntry(Object.assign({}, raw, { id: uid(), updatedAt: new Date().toISOString() }));
+      if (!e.site || /^unknown site$/i.test(e.site)) { skipped++; return; }
+      if (existing[entryKey(e)]) { skipped++; return; }
+      existing[entryKey(e)] = 1;
+      state.entries.push(e);
+      added++;
+    });
+    if (added) await persist(); else syncPortalFromVault();
+    renderEntries();
+    return { added: added, skipped: skipped, sync: window.__ainviewLastVaultSync || null };
+  }
+  function siteKeyOf(name) { return String(name || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  async function ensureSiteEntry(name, location) {
+    /* Portal -> vault: make sure the site exists in the vault (name/location
+       only, no password). Existing vault entries are left untouched except
+       an empty location is filled. */
+    if (!state.pin || !name) return null;
+    var key = siteKeyOf(name), found = null, dirty = false;
+    state.entries.forEach(function (e) {
+      if (siteKeyOf(e.site) === key) {
+        found = e;
+        if (!e.location && location) { e.location = location; dirty = true; }
+      }
+    });
+    if (!found) {
+      state.entries.push(normalizeEntry({ site: name, location: location || '',
+        notes: 'Created from Site Portal. Add username/password here in Site Vault.',
+        updatedAt: new Date().toISOString() }));
+      dirty = true;
+    }
+    if (dirty) await persist();
+    return { created: !found, updated: dirty && !!found };
+  }
+  async function renameSiteEntries(oldName, newName, location) {
+    if (!state.pin || !oldName || !newName) return null;
+    var key = siteKeyOf(oldName), changed = 0;
+    state.entries.forEach(function (e) {
+      if (siteKeyOf(e.site) === key) {
+        e.site = newName;
+        if (!e.location && location) e.location = location;
+        changed++;
+      }
+    });
+    if (changed) { await persist(); return { renamed: changed }; }
+    return ensureSiteEntry(newName, location);
   }
   function lockVault(msg) {
     state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null;
@@ -2148,7 +2222,7 @@ async function savePreview() {
       state.preview = [];
       el('nvPaste').value = '';
       renderVault();
-      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.', true);
+      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.' + syncStatusText(), true);
     } catch (e) { status(e.message, false); }
   }
 
@@ -2267,7 +2341,7 @@ async function savePreview() {
       await persist();
       fillManual(null);
       renderEntries();
-      status('Entry saved.', true);
+      status('Entry saved.' + syncStatusText(), true);
     } catch (err) { status(err.message, false); }
   }
   async function deleteEntry(i) {
@@ -2370,7 +2444,7 @@ async function savePreview() {
     try {
       await persist();
       renderEntries();
-      status(added + ' shared entries saved to your vault.', true);
+      status(added + ' shared entries saved to your vault.' + syncStatusText(), true);
     } catch (e) { status(e.message, false); }
   }
 
@@ -2513,6 +2587,7 @@ async function savePreview() {
     },
     cancelEdit: function () { state.editingId = null; fillManual(null); },
     saveManual: saveManual, deleteEntry: deleteEntry, applyCommon: applyCommon,
+    addEntries: addEntries, ensureSiteEntry: ensureSiteEntry, renameSiteEntries: renameSiteEntries, syncPortalFromVault: syncPortalFromVault,
     exportShare: exportShare, openShareFile: openShareFile, openShare: openShare,
     importShared: importShared,
     selectSite: function (btn) {

@@ -1,4 +1,4 @@
-/* AinView NVR Compare v1.5.12.34 (original code).
+/* AinView NVR Compare v1.5.12.35 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -1166,6 +1166,55 @@ function buildSitePdfData(name,rec,sum){
   out+='trailer\n<< /Size '+(objs.length+1)+' /Root '+catalogId+' 0 R >>\nstartxref\n'+xref+'\n%%EOF';
   return new TextEncoder().encode(out);
 }
+
+/* ---- Site Vault -> Site Portal (v1.5.12.35) ----
+   Vault entries group by site name; each site becomes a Site Portal entry
+   with the vault details that fit (device type/name, IP, username, location).
+   Passwords are NEVER copied into the plain portal record or any export:
+   they stay in the vault, and can be added later in Site Portal Edit with
+   the Portal PIN (PIN-encrypted store). collectPending marks the site so
+   NVR Collect on site merges into this same entry instead of a duplicate. */
+function vaultSiteKey(name){return s(name).toLowerCase().replace(/\s+/g,' ');}
+function cleanVaultCred(v){
+  var x=s(v);
+  if(!x||x==='-'||/^n\/?a$/i.test(x)||/^none$/i.test(x)||/^null$/i.test(x))return '';
+  return x;
+}
+function groupVaultSites(entries){
+  var groups={},order=[],skipped=0;
+  (entries||[]).forEach(function(e){
+    var name=s(e&&e.site).replace(/\s+/g,' ');
+    if(!name||/^unknown site$/i.test(name)){skipped++;return;}
+    var key=vaultSiteKey(name);
+    if(!groups[key]){
+      groups[key]={name:name,location:'',devices:[],deviceKeys:{},passwordCount:0,entryCount:0};
+      order.push(key);
+    }
+    var g=groups[key];g.entryCount++;
+    if(!g.location&&s(e.location))g.location=s(e.location);
+    var user=cleanVaultCred(e.username||e.user||e.login||e.uname||e.userName);
+    var pass=cleanVaultCred(e.password||e.pass||e.pwd||e.passwd);
+    if(!pass&&Array.isArray(e.passwords))pass=e.passwords.map(cleanVaultCred).filter(Boolean).join(' / ');
+    if(pass)g.passwordCount++;
+    var dev={deviceType:s(e.deviceType),deviceName:s(e.deviceName),
+      ip:normIp(e.ip)||s(e.ip),username:user};
+    if(dev.deviceType||dev.deviceName||dev.ip||dev.username){
+      var dk=[dev.deviceType,dev.deviceName,dev.ip,dev.username].join('|').toLowerCase();
+      if(!g.deviceKeys[dk]){g.deviceKeys[dk]=1;g.devices.push(dev);}
+    }
+  });
+  return {groups:order.map(function(k){
+    var g=groups[k];delete g.deviceKeys;return g;}),skipped:skipped};
+}
+function vaultSiteRecord(group){
+  return {name:group.name,location:group.location||'',
+    notes:'Created from Site Vault. NVR Collect pending: collect from the NVR on site to add camera details.',
+    source:'site-vault',collectPending:true,
+    vaultDevices:group.devices||[],
+    savedAt:new Date().toISOString(),entries:[],manualScan:null,scanDone:false,
+    simulated:false,importedName:'Site Vault',lastSnapshot:null,lastDiff:null,snapshots:{}};
+}
+
 var api={CATEGORIES:CATEGORIES,normSerial:normSerial,normMac:normMac,normIp:normIp,
   rowsToEntries:rowsToEntries,parseDelimited:parseDelimited,parseScanText:parseScanText,
   parseXlsxBuffer:parseXlsxBuffer,compare:compare,summaryText:summaryText,toCsv:toCsv,
@@ -1175,10 +1224,15 @@ var api={CATEGORIES:CATEGORIES,normSerial:normSerial,normMac:normMac,normIp:norm
   ppmReportCsv:ppmReportCsv,ppmReportExcel:ppmReportExcel,snapshotSummary:snapshotSummary,
   simulatedCollect:simulatedCollect,crc32:crc32,zipStore:zipStore,buildXlsx:buildXlsx,
   totalReportSheets:totalReportSheets,buildTotalReportXlsx:buildTotalReportXlsx,buildSitePdfData:buildSitePdfData,
-  channelLayout:channelLayout,entriesLayout:entriesLayout};
+  channelLayout:channelLayout,entriesLayout:entriesLayout,
+  groupVaultSites:groupVaultSites,vaultSiteRecord:vaultSiteRecord,vaultSiteKey:vaultSiteKey};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;}
 if(typeof document==='undefined')return;
 window.AinViewNvrCompare=api;
+api.createSitesFromVault=createSitesFromVault;
+api.syncSitesFromVault=createSitesFromVault;
+api.syncSiteToVault=syncSiteToVault;
+api.createSitesFromVaultUI=createSitesFromVaultUI;
 
 /* ---------------- UI ---------------- */
 var STORE_KEY='ainview_nvr_compare_v1';
@@ -1502,6 +1556,72 @@ function loadSites(){
     return o&&typeof o==='object'?o:{};}catch(e){return {};}
 }
 function storeSites(all){try{localStorage.setItem(SITES_KEY,JSON.stringify(all));}catch(e){}}
+
+function createSitesFromVault(entries){
+  /* Sync, not just create: a new vault site makes a portal site; an existing
+     portal site only gains missing details (location, vault devices).
+     Collected camera entries/notes are never overwritten or deleted. */
+  var grouped=groupVaultSites(entries);
+  var all=loadSites(),byKey={};
+  Object.keys(all).forEach(function(n){byKey[vaultSiteKey(n)]=n;});
+  var created=[],updated=[],existing=[],passwordsSkipped=0,changed=false;
+  grouped.groups.forEach(function(g){
+    passwordsSkipped+=g.passwordCount||0;
+    var key=vaultSiteKey(g.name);
+    if(byKey[key]){
+      var name=byKey[key],rec=all[name],dirty=false;
+      existing.push(name);
+      if(!rec.location&&g.location){rec.location=g.location;dirty=true;}
+      var have={};
+      (rec.vaultDevices||[]).forEach(function(d){
+        have[[d.deviceType,d.deviceName,d.ip,d.username].join('|').toLowerCase()]=1;});
+      (g.devices||[]).forEach(function(d){
+        var dk=[d.deviceType,d.deviceName,d.ip,d.username].join('|').toLowerCase();
+        if(!have[dk]){rec.vaultDevices=(rec.vaultDevices||[]).concat([d]);have[dk]=1;dirty=true;}
+      });
+      if(!(rec.entries||[]).length&&!rec.collectPending){rec.collectPending=true;dirty=true;}
+      if(dirty){all[name]=rec;updated.push(name);changed=true;}
+      return;
+    }
+    all[g.name]=vaultSiteRecord(g);
+    byKey[key]=g.name;created.push(g.name);changed=true;
+  });
+  if(changed)storeSites(all);
+  renderSites();
+  return {created:created,updated:updated,existing:existing,skipped:grouped.skipped,
+    passwordsSkipped:passwordsSkipped,totalSites:grouped.groups.length};
+}
+function syncSiteToVault(name,rec,oldName){
+  /* Reverse sync (portal -> vault), only what is safe: site name/location.
+     Portal PIN passwords are never written to the vault in plain form.
+     Skipped silently when the vault is locked. */
+  try{
+    var ui=window.NetvoraVaultUI,st=ui&&ui._state;
+    if(!st||!st.pin||window.__ainviewSyncing)return null;
+    window.__ainviewSyncing=true;
+    var res=null;
+    if(oldName&&vaultSiteKey(oldName)!==vaultSiteKey(name)&&ui.renameSiteEntries){
+      res=ui.renameSiteEntries(oldName,name,rec&&rec.location);
+    }else if(ui.ensureSiteEntry){
+      res=ui.ensureSiteEntry(name,rec&&rec.location);
+    }
+    window.__ainviewSyncing=false;
+    return res;
+  }catch(e){window.__ainviewSyncing=false;return null;}
+}
+function createSitesFromVaultUI(){
+  var st=null;
+  try{st=window.NetvoraVaultUI&&window.NetvoraVaultUI._state;}catch(e){}
+  if(!st||!st.pin){
+    setStatus('Site Vault is locked. Unlock Site Vault with your PIN first, then tap Create from Site Vault again.',false);
+    return null;
+  }
+  var res=createSitesFromVault(st.entries||[]);
+  setStatus('Site Portal synced from Site Vault: '+res.created.length+' site(s) created, '+
+    res.updated.length+' updated, '+(res.existing.length-res.updated.length)+' already up to date.'+
+    (res.passwordsSkipped?' Passwords were not copied; add them in Site Portal Edit with your Portal PIN.':''));
+  return res;
+}
 function clearData(){
   state.entries=[];state.manualScan=null;state.scanDone=false;state.simulated=false;
   state.importedName='';state.siteName='';state.page='main';state.view={kind:'total',value:''};
@@ -1593,11 +1713,13 @@ function saveSite(name){
   var all=loadSites();
   var prev=all[name]||{};
   all[name]={name:name,location:prev.location||'',notes:prev.notes||'',
+    source:prev.source||'',collectPending:false,vaultDevices:prev.vaultDevices||[],
     savedAt:new Date().toISOString(),entries:state.entries,
     manualScan:state.manualScan,scanDone:state.scanDone,simulated:state.simulated,
     importedName:state.importedName,lastSnapshot:lastSnapshot,lastDiff:lastDiff,
     snapshots:loadSnapshots()};
   storeSites(all);state.siteName=name;persist();renderSites();
+  syncSiteToVault(name,all[name]);
   setStatus('Site data saved: '+name+' ('+state.entries.length+' cameras).');
   savePasswordsFromForm(name,(state.entries[0]||{}).nvr||'NVR 1');
   return true;
@@ -1733,6 +1855,7 @@ function saveSiteEdit(){
   if(newName!==portalSite)delete all[portalSite];
   all[newName]=rec;storeSites(all);
   var oldSite=portalSite;portalSite=newName;
+  syncSiteToVault(newName,rec,oldSite);
   var pin=s(el('nvcEditPin').value);
   var nvrPass=el('nvcEditNvrPw').value,camPass=el('nvcEditCamPw').value;
   var perCam={};
@@ -1784,6 +1907,7 @@ function renameSite(oldName,newName){
     if(state.siteName===oldName)state.siteName=newName;
   }
   renameSiteName='';siteMenuOpen='';renderSites();
+  syncSiteToVault(newName,all[newName],oldName);
   setStatus('Site renamed: '+newName+'.');
   return true;
 }
@@ -1882,6 +2006,7 @@ function renderSites(){
       '<span class="nvc-menu" id="nvcSiteTopMenu">'+
       '<button type="button" data-nvc-top-act="selectall">Select All</button>'+
       '<button type="button" data-nvc-top-act="unselectall">Unselect All</button>'+
+      '<button type="button" data-nvc-top-act="create-from-vault">Create from Site Vault</button>'+
       '<button type="button" data-nvc-top-act="compare-model">Compare by Model</button>'+
       '<button type="button" data-nvc-top-act="compare-serial">Compare by Serial</button>'+
       '<button type="button" class="nvc-menu-del" data-nvc-top-act="delete-selected"'+(sel.length?'':' disabled style="opacity:.4"')+'>Delete Selected'+(sel.length?' ('+sel.length+')':'')+'</button>'+
@@ -1920,7 +2045,8 @@ function renderSites(){
       '<div class="nvc-site-main"><b>'+esc(name)+'</b>'+
       '<span class="nvc-site-meta">'+sum.total+' cameras &bull; '+sum.nvrCount+' NVR &bull; Live '+sum.live+
       ' &bull; Offline '+sum.offline+' &bull; Empty '+sum.empty+' &bull; Duplicate '+sum.duplicate+'</span>'+
-      '<span class="nvc-site-meta">Saved '+esc(when)+(r.location?' &bull; '+esc(r.location):'')+'</span></div>'+
+      '<span class="nvc-site-meta">Saved '+esc(when)+(r.location?' &bull; '+esc(r.location):'')+
+      (r.collectPending?' &bull; <b>NVR Collect pending</b>':'')+'</span></div>'+
       '<span class="nvc-menu-wrap"><button type="button" class="nvc-icon-btn" data-nvc-menu-site="'+esc(name)+'" title="More" aria-label="More options">&#8942;</button>'+menu+'</span></div>';
   }).join('');
   box.innerHTML=h;
@@ -1985,6 +2111,7 @@ function wireSiteToolbar(){
       var act=b.getAttribute('data-nvc-top-act'),sel=selectedSiteNames();
       if(act==='selectall'){siteTopMenuOpen=false;selectAll();}
       else if(act==='unselectall'){siteTopMenuOpen=false;unselectAll();}
+      else if(act==='create-from-vault'){siteTopMenuOpen=false;createSitesFromVaultUI();}
       else if(act==='compare-model')openSiteCompare('model');
       else if(act==='compare-serial')openSiteCompare('serial');
       else if(act==='delete-selected'){
@@ -2086,7 +2213,28 @@ function renderSiteDetail(){
     row('NVRs',sum.nvrCount)+
     row('Duplicate',sum.duplicate+' (Same IP '+sum.sameIp+')')+
     (rec.location?row('Location',rec.location):'')+
+    (rec.collectPending?row('Status','Created from Site Vault — NVR Collect pending'):'')+
     (rec.notes?row('Notes',rec.notes):'')+'</div>';
+  if(rec.vaultDevices&&rec.vaultDevices.length){
+    h+='<div class="nvc-report"><b>Site Vault Devices ('+rec.vaultDevices.length+')</b>'+
+      rec.vaultDevices.map(function(d){
+        return '<div class="nvc-line"><span>'+esc(d.deviceName||d.deviceType||'Device')+'</span><b>'+
+          esc([d.deviceType,d.ip,d.username].filter(Boolean).join(' • ')||'N/A')+'</b></div>';
+      }).join('')+
+      '<p class="nvc-empty">Passwords stay in Site Vault. Add them here via Edit with your Portal PIN.</p></div>';
+  }
+  if(!sum.total){
+    h+='<p class="nvc-empty">No camera details yet. On site, collect from the NVR (Collect Data from NVR), then Save Site Data with this same site name — details merge into this entry.</p>';
+    box.innerHTML=h;
+    el('nvcPortalEdit').onclick=function(){editSite(portalSite);};
+    el('nvcPortalLoad').onclick=function(){openSite(portalSite);};
+    el('nvcPortalDl').onclick=function(){portalDlOpen=!portalDlOpen;renderSiteDetail();};
+    el('nvcPortalSelect').onclick=function(){portalSelectMode=!portalSelectMode;portalSelected={};renderSiteDetail();};
+    var ex0=el('nvcPortalReport'),pf0=el('nvcPortalPdf');
+    if(ex0)ex0.onclick=function(){portalDlOpen=false;downloadSiteExcel(portalSite);renderSiteDetail();};
+    if(pf0)pf0.onclick=function(){portalDlOpen=false;downloadSitePdf(portalSite);renderSiteDetail();};
+    return;
+  }
   /* per-NVR tabs: only the opened NVR cameras show */
   h+='<div class="nvc-tabs">'+nvrNames.map(function(name){
     var g=sum.perNvr[name];

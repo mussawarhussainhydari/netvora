@@ -1040,11 +1040,85 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
       return raw ? JSON.parse(raw) : null;
     } catch (e) { return null; }
   }
+  function syncPortalFromVault() {
+    /* Every vault save (manual add, Excel/CSV import, shared import, edit)
+       also syncs Site Portal: portal site is created or missing details are
+       filled, so sites never have to be made twice. Merge-only in the
+       portal; collected camera data is never overwritten. Passwords are
+       not copied to the portal plain record. */
+    try {
+      var api = window.AinViewNvrCompare;
+      if (api && api.createSitesFromVault && !window.__ainviewSyncing) {
+        window.__ainviewLastVaultSync = api.createSitesFromVault(state.entries);
+        return window.__ainviewLastVaultSync;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function syncStatusText() {
+    var r = window.__ainviewLastVaultSync;
+    if (!r) return '';
+    return ' Site Portal synced: ' + r.created.length + ' site(s) created, ' +
+      r.updated.length + ' updated.';
+  }
   async function persist() {
     if (!state.pin) throw new Error('The vault is locked.');
     var env = await encryptJson(state.pin, { entries: state.entries }, 'netvora-vault');
     localStorage.setItem(VAULT_KEY, JSON.stringify(env));
     touchLockTimer();
+    syncPortalFromVault();
+  }
+  async function addEntries(newEntries) {
+    if (!state.pin) throw new Error('The vault is locked.');
+    var existing = {};
+    state.entries.forEach(function (e) { existing[entryKey(e)] = 1; });
+    var added = 0, skipped = 0;
+    (newEntries || []).forEach(function (raw) {
+      var e = normalizeEntry(Object.assign({}, raw, { id: uid(), updatedAt: new Date().toISOString() }));
+      if (!e.site || /^unknown site$/i.test(e.site)) { skipped++; return; }
+      if (existing[entryKey(e)]) { skipped++; return; }
+      existing[entryKey(e)] = 1;
+      state.entries.push(e);
+      added++;
+    });
+    if (added) await persist(); else syncPortalFromVault();
+    renderEntries();
+    return { added: added, skipped: skipped, sync: window.__ainviewLastVaultSync || null };
+  }
+  function siteKeyOf(name) { return String(name || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  async function ensureSiteEntry(name, location) {
+    /* Portal -> vault: make sure the site exists in the vault (name/location
+       only, no password). Existing vault entries are left untouched except
+       an empty location is filled. */
+    if (!state.pin || !name) return null;
+    var key = siteKeyOf(name), found = null, dirty = false;
+    state.entries.forEach(function (e) {
+      if (siteKeyOf(e.site) === key) {
+        found = e;
+        if (!e.location && location) { e.location = location; dirty = true; }
+      }
+    });
+    if (!found) {
+      state.entries.push(normalizeEntry({ site: name, location: location || '',
+        notes: 'Created from Site Portal. Add username/password here in Site Vault.',
+        updatedAt: new Date().toISOString() }));
+      dirty = true;
+    }
+    if (dirty) await persist();
+    return { created: !found, updated: dirty && !!found };
+  }
+  async function renameSiteEntries(oldName, newName, location) {
+    if (!state.pin || !oldName || !newName) return null;
+    var key = siteKeyOf(oldName), changed = 0;
+    state.entries.forEach(function (e) {
+      if (siteKeyOf(e.site) === key) {
+        e.site = newName;
+        if (!e.location && location) e.location = location;
+        changed++;
+      }
+    });
+    if (changed) { await persist(); return { renamed: changed }; }
+    return ensureSiteEntry(newName, location);
   }
   function lockVault(msg) {
     state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null;
@@ -1275,7 +1349,7 @@ async function savePreview() {
       state.preview = [];
       el('nvPaste').value = '';
       renderVault();
-      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.', true);
+      status(added + ' entries saved' + (skipped ? ', ' + skipped + ' duplicates skipped' : '') + '.' + syncStatusText(), true);
     } catch (e) { status(e.message, false); }
   }
 
@@ -1394,7 +1468,7 @@ async function savePreview() {
       await persist();
       fillManual(null);
       renderEntries();
-      status('Entry saved.', true);
+      status('Entry saved.' + syncStatusText(), true);
     } catch (err) { status(err.message, false); }
   }
   async function deleteEntry(i) {
@@ -1497,7 +1571,7 @@ async function savePreview() {
     try {
       await persist();
       renderEntries();
-      status(added + ' shared entries saved to your vault.', true);
+      status(added + ' shared entries saved to your vault.' + syncStatusText(), true);
     } catch (e) { status(e.message, false); }
   }
 
@@ -1640,6 +1714,7 @@ async function savePreview() {
     },
     cancelEdit: function () { state.editingId = null; fillManual(null); },
     saveManual: saveManual, deleteEntry: deleteEntry, applyCommon: applyCommon,
+    addEntries: addEntries, ensureSiteEntry: ensureSiteEntry, renameSiteEntries: renameSiteEntries, syncPortalFromVault: syncPortalFromVault,
     exportShare: exportShare, openShareFile: openShareFile, openShare: openShare,
     importShared: importShared,
     selectSite: function (btn) {

@@ -1,7 +1,7 @@
 package com.netvora.app;
 
 /**
- * AinV Ai assistant script (v1.5.12.34), kept in its own class so no single
+ * AinV Ai assistant script (v1.5.12.35), kept in its own class so no single
  * Java string constant exceeds the 64 KB class-file limit.
  * Same script as assistant.js / desktop net_tools.py.
  * Java text block: JS backslash escapes are doubled in this file.
@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.34 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.35 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -743,13 +743,13 @@ var KB=[
  [/recording nahi|record nahi|not recording|playback/, 'If the NVR is not recording, check: HDD status/health and format, whether the recording schedule is on, channel recording enabled, correct date/time, and the overwrite setting when the disk is full. Confirm live view first, then playback.'],
  [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset is done only through the official process:<br><b>Hikvision:</b> Forgot Password in SADP/HiTools, export the XML/QR, send it to the supplier, and apply the key you receive.<br><b>Dahua:</b> ConfigTool/DMSS QR or the NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>The AinView Device Reset page prepares the request. I do not crack or bypass passwords.'],
  [/subnet|usable ip|kitne ip|24/, 'A /24 subnet has 256 addresses: .0 network, .255 broadcast, and the gateway is usually .1. About <b>253 IPs</b> are left for cameras. 300 cameras will not fit in one /24; you need another subnet or a /23.'],
+ [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
+];
+function savedDevices(){
 """;
     }
     private static String js2() {
         return """
- [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
-];
-function savedDevices(){
  try{var d=JSON.parse(localStorage.getItem('netvora_devices')||'[]');if(Array.isArray(d)&&d.length)return Promise.resolve(d);}catch(e){}
  try{var s=JSON.parse(localStorage.getItem('netvora_saved')||'[]');if(Array.isArray(s)&&s.length)return Promise.resolve(s);}catch(e){}
  if(!isAndroid&&window.fetch)return fetch('/api/all').then(function(r){return r.json();}).then(function(j){return j.devices||[];}).catch(function(){return [];});
@@ -941,8 +941,95 @@ function vaultLookup(t){
    +'<br>Say "first one" or the number, and I will tell you that password.';
 }
 function searchVault(q){return vaultLookup('site vault mein '+q+' dhundo');}
+
+/* Vault -> Site Portal command (v1.5.12.35): "Site vault men jo bhi sites
+   hai unke site portal bana do site name k hisab se" is an ACTION, not a
+   vault search. Roman Urdu + English forms; a password question that only
+   mentions the portal (no bana/create/make) still goes to vault search. */
+function isVaultPortalCommand(t){
+ t=' '+String(t||'').toLowerCase()+' ';
+ if(!/\\bportal\\b/.test(t))return false;
+ if(/\\b(bana|banao|banado|banaein|create|make|generate)\\b/.test(t))return true;
+ if(/\\b(vault|sites?)\\b/.test(t)&&/\\b(add|shamil)\\b/.test(t))return true;
+ return false;
+}
+function vaultToPortal(){
+ var st=vaultState();
+ if(!st||!st.pin){
+   openPage('vault');
+   return 'Site Vault band hai, Mussawar. Pehle PIN se vault kholo, phir yehi bolo — main vault ki saari sites ke Site Portal bana dungi. Site Vault khol diya hai.';
+ }
+ var api=window.AinViewNvrCompare;
+ if(!api||typeof api.createSitesFromVault!=='function'){
+   return 'Site Portal wala hissa abhi load nahi hua, Mussawar. App band kar ke dobara kholo, phir yehi bolo.';
+ }
+ var res=api.createSitesFromVault(st.entries||[]);
+ var h='Ho gaya, Mussawar. Site Vault se <b>'+res.created.length+' site(s)</b> Site Portal mein bana di hain';
+ if(res.updated&&res.updated.length)h+=', <b>'+res.updated.length+' site(s)</b> ki missing details update kar di hain (purani camera details waisi ki waisi hain)';
+ var upToDate=res.existing.length-((res.updated||[]).length);
+ if(upToDate>0)h+=', aur <b>'+upToDate+' site(s)</b> pehle se Site Portal mein thi, duplicate nahi bana';
+ h+='.';
+ if(res.created.length){
+   h+='<br>Nayi sites:<br>'+res.created.slice(0,10).map(function(n){return '&bull; <b>'+esc(n)+'</b>';}).join('<br>');
+   if(res.created.length>10)h+='<br>... aur '+(res.created.length-10)+' aur. Poori list Site Portal mein hai.';
+ }
+ if(res.skipped)h+='<br>'+res.skipped+' entry bina site name ke thi, wo chhor di.';
+ h+='<br>Har site par vault wali details (device, IP, username, location) add kar di hain aur <b>NVR Collect pending</b> ka nishan laga diya hai — site par ja kar NVR se Collect kar ke Save Site Data usi naam se karna, camera details usi entry mein merge ho jayengi.';
+ if(res.passwordsSkipped)h+='<br>Passwords copy nahi kiye — wo Site Vault mein hi mehfooz hain. Portal mein password chahiye to Site Portal mein site khol kar Edit mein Portal PIN ke saath add karna, wahan PIN-encrypted save hota hai.';
+ return h;
+}
+
+
+/* Chat mein site data dena (v1.5.12.35): "ye data vault mein add kar do:
+   site X, IP ..., username ..., password ..." -> Site Vault mein add, aur
+   vault save ke saath Site Portal khud sync (site bane ya update ho).
+   Password jawab mein repeat nahi hota, Gemini history mein nahi jata. */
+function parseSiteData(text){
+ var raw=String(text||'');
+ function grab(re){var m=raw.match(re);return m?m[1].trim().replace(/[,;]+$/,''):'';}
+ var site=grab(/\\bsite(?:\\s*name)?\\s*[:=\\-]\\s*([^\\n,;]+)/i)
+   ||grab(/\\bsite\\s+(?:ka\\s+naam|name)\\s+(?:hai\\s+)?([^\\n,;]+)/i)
+   ||grab(/\\bsite\\s+([A-Za-z0-9][^\\n,;]{0,60}?)(?:,|;|\\s+ip\\b|\\s+username\\b)/i);
+ var ip=(raw.match(/\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b/)||[])[0]||'';
+ var user=grab(/\\b(?:username|user\\s*name|user|login)\\s*[:=\\-]?\\s*([A-Za-z0-9._@\\-]+)/i);
+ var pass=grab(/\\b(?:password|pasword|passward|pwd|pass)\\s*[:=\\-]\\s*(\\S+)/i)
+   ||grab(/\\b(?:password|pasword|pwd)\\s+(?:hai\\s+)?(\\S+)/i);
+ var device=grab(/\\b(?:device|nvr|dvr|camera|cam)\\s*(?:name|no\\.?)?\\s*[:=\\-]\\s*([^\\n,;]+)/i);
+ var location=grab(/\\b(?:location|address|jagah)\\s*[:=\\-]\\s*([^\\n,;]+)/i);
+ if(!site)return null;
+ var type=/\\bnvr\\b/i.test(raw)?'NVR':/\\bdvr\\b/i.test(raw)?'DVR':/\\b(camera|cam)\\b/i.test(raw)?'Camera':'';
+ return {site:site,location:location,deviceType:type,deviceName:device||type,
+   ip:ip,username:user,password:pass};
+}
+function isSiteDataAdd(text,t){
+ if(!parseSiteData(text))return false;
+ var d=parseSiteData(text);
+ if(!d.ip&&!d.username&&!d.password)return false;
+ return /\\b(add|save|shamil|rakh|likh)\\b/.test(t)||/\\b(vault|portal)\\b/.test(t)
+   ||/site\\s*[:=\\-]/.test(String(text).toLowerCase());
+}
+function addSiteDataFromChat(text){
+ var d=parseSiteData(text);
+ if(!d)return 'Site ka naam saaf nahi mila, Mussawar. Is tarah likho: "vault mein add kar do: site Dar Al Buteen 1, IP 192.168.1.10, username admin, password ..." — password yahan chat mein likha to vault mein encrypted save hoga, main jawab mein repeat nahi karungi.';
+ var st=vaultState(),ui=window.NetvoraVaultUI;
+ if(!st||!st.pin||!ui||typeof ui.addEntries!=='function'){
+   openPage('vault');
+   return 'Site Vault band hai, Mussawar. Pehle PIN se vault kholo, phir yehi data dobara bhejo — main vault mein add kar ke Site Portal bhi sync kar dungi. Data maine kahin plain save nahi kiya. Site Vault khol diya hai.';
+ }
+ return ui.addEntries([d]).then(function(r){
+   var sync=r.sync||{};
+   var h='Ho gaya, Mussawar. <b>'+esc(d.site)+'</b> ka data ';
+   h+=r.added?'Site Vault mein add kar diya hai (encrypted).':'pehle se Site Vault mein tha, duplicate nahi banaya.';
+   if((sync.created||[]).indexOf(d.site)>=0)h+='<br>Site Portal mein <b>'+esc(d.site)+'</b> ki site bhi bana di hai, NVR Collect pending ke nishan ke saath.';
+   else if((sync.updated||[]).indexOf(d.site)>=0)h+='<br>Site Portal mein <b>'+esc(d.site)+'</b> pehle se thi, uski missing details update kar di hain — purani camera details waisi ki waisi hain.';
+   else h+='<br>Site Portal sync ho gaya hai, alag se site nahi banani padegi.';
+   h+='<br>Password vault mein encrypted hai; portal ke plain record mein copy nahi kiya.';
+   return h;
+ }).catch(function(){return 'Data add nahi ho saka, Mussawar. Vault khula hai ya nahi check kar ke dobara bhejo.';});
+}
+
 function helpText(){
- return 'I am <b>AinV Ai</b>. When online, I think and search with Gemini to answer; offline, I search the app data.<br>&bull; "scan"<br>&bull; "show saved devices" or "search 192.168.0.169"<br>&bull; "show the al ghurair password" (Roman Urdu spellings also work)<br>&bull; "nvr compare" - NVR list vs network scan<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 days recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop is slow, check it" (on the laptop)<br>&bull; "full control: open Notepad and type Salam" (control by looking at the laptop screen)<br>&bull; "install vlc" / "delete this file" - I will confirm first<br>&bull; Ask any CCTV/network question online';
+ return 'I am <b>AinV Ai</b>. When online, I think and search with Gemini to answer; offline, I search the app data.<br>&bull; "scan"<br>&bull; "show saved devices" or "search 192.168.0.169"<br>&bull; "show the al ghurair password" (Roman Urdu spellings also work)<br>&bull; "vault ki sites ke site portal bana do" - Site Portal entries from Site Vault<br>&bull; "nvr compare" - NVR list vs network scan<br>&bull; "10 camera 4MP bandwidth" / "16 camera 7 days recording disk"<br>&bull; "seekho: gate camera ka IP = 192.168.1.64"<br>&bull; "laptop is slow, check it" (on the laptop)<br>&bull; "full control: open Notepad and type Salam" (control by looking at the laptop screen)<br>&bull; "install vlc" / "delete this file" - I will confirm first<br>&bull; Ask any CCTV/network question online';
 }
 /* Laptop control (desktop only): diagnose bina confirm, action confirm ke baad.
    Whitelist actions backend mein hain; Gemini output se kabhi command nahi chalti. */
@@ -1336,6 +1423,7 @@ function classifyIntent(t){
  t=String(t||'').toLowerCase();
  if(/^(assalam|salam|asalam)/.test(t))return 'greeting-salam';
  if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you)/.test(t))return 'greeting';
+ if(isVaultPortalCommand(t))return 'vault-to-portal';
  if(/password|username|vault/.test(t)&&extractVaultQuery(t))return 'site-password';
  if(/(total|kitne|kitni|count)/.test(t)&&/(saved|device|camera|nvr|dvr)/.test(t))return 'device-count';
  if(/camera kitne|kitne camera/.test(t))return 'device-count';
@@ -1405,11 +1493,21 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    var others=CTX.lastMatches.filter(function(e){return e!==CTX.lastEntry;});
    if(others.length===1){done(entryAnswer(others[0]));return;}
    if(others.length>1){CTX.lastMatches=others;done('Remaining entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Say the number.');return;}
+""";
+    }
+    private static String js3() {
+        return """
  }
  var isReset=/reset|bhool gaya|bhool gaye|forgot|lost|yaad nahi/.test(t);
  if(isReset&&/password|camera|nvr|dvr|device/.test(t)&&!/page|kholo|open/.test(t)){
    VOICE_REPLY=false;
    done(resetCardHtml(resetPrefill(t,ip)));
+   return;
+ }
+ if(isVaultPortalCommand(t)){done(vaultToPortal());return;}
+ if(isSiteDataAdd(text,t)){
+   var addAns=addSiteDataFromChat(text);
+   if(addAns&&typeof addAns.then==='function')addAns.then(done);else done(addAns);
    return;
  }
  var vaultIntent=!isReset&&(/vault/.test(t)||((/password|username/.test(t))&&(extractVaultQuery(t).length>1||/batao|kya hai|check/.test(t)))||(/site/.test(t)&&/password|username|ip/.test(t)));
@@ -1494,10 +1592,6 @@ var I18N=[
  ['Calculator','Calculator','کیلکولیٹر'],['Batch IP Plan','Batch IP Plan','بیچ آئی پی پلان'],
  ['Device Reset','Device Reset','ڈیوائس ری سیٹ'],['NVR Camera Passwords','NVR Camera Passwords','این وی آر کیمرہ پاس ورڈ'],
  ['Site Memory','Site Memory','سائٹ میموری'],['Check Update','Check Update','اپڈیٹ چیک کریں'],
-""";
-    }
-    private static String js3() {
-        return """
  ['Language','Language','زبان'],['Settings','Settings','سیٹنگز'],['Color / Theme','Color / Theme','رنگ / تھیم'],
  ['Display','Display','ڈسپلے'],['Font size','Font size','فونٹ سائز'],['Small','Small','چھوٹا'],['Normal','Normal','عام'],['Large','Large','بڑا'],
  ['Dark','Dark','ڈارک'],['Light','Light','لائٹ'],['Emerald','Emerald','زمرد'],['Navy','Navy','نیوی'],['Teal','Teal','ٹیل'],['Purple','Purple','جامنی'],
@@ -1956,9 +2050,8 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,vaultMatches:vaultMatches,classifyIntent:classifyIntent,savedBreakdownText:savedBreakdownText,entryAnswer:entryAnswer,entryUser:entryUser,entryPass:entryPass,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,isVaultPortalCommand:isVaultPortalCommand,vaultToPortal:vaultToPortal,parseSiteData:parseSiteData,isSiteDataAdd:isSiteDataAdd,addSiteDataFromChat:addSiteDataFromChat,vaultMatches:vaultMatches,classifyIntent:classifyIntent,savedBreakdownText:savedBreakdownText,entryAnswer:entryAnswer,entryUser:entryUser,entryPass:entryPass,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();
-
 """;
     }
 }

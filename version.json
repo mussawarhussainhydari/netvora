@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.34",
-  "version_code": 296,
-  "versionCode": 296,
+  "version": "1.5.12.35",
+  "version_code": 297,
+  "versionCode": 297,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.34/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.34/AinView.exe",
-  "notes": "AinView v1.5.12.34: Site Portal compact list with 3-dot menus, Select mode, Compare by Model/Serial, R1 C1 camera cards, per-NVR tabs, camera select/delete, PIN-protected NVR/camera passwords in Site Portal.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.34/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.35/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.35/AinView.exe",
+  "notes": "AinView v1.5.12.35: AinV Ai vault-to-portal command, Site Vault and Site Portal auto sync, Create from Site Vault menu, NVR Collect pending mark.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.35/AinView-Setup.exe"
 }
