@@ -1,4 +1,4 @@
-/* AinV Solution NVR Compare v1.5.12.47 (original code).
+/* AinV Solution NVR Compare v1.5.12.48 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with

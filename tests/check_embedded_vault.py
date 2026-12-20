@@ -45,11 +45,11 @@ for token in ["Device Management", "Site Memory", "NVR Camera Passwords", "Devic
 check("Android no-cache preserved", "LOAD_NO_CACHE" in java and "clearCache(true)" not in java)
 check("Android back button preserved", "handleBack" in java and "onBackPressed" in java)
 check("Android direct APK update preserved", "downloadApk" in java and "canRequestPackageInstalls" in java)
-check("version 1.5.12.47 in app.py", 'VERSION = "1.5.12.47"' in app)
-check("version 1.5.12.47 in MainActivity", 'CURRENT_VERSION = "1.5.12.47"' in java)
-check("versionCode 309 / versionName 1.5.12.47", "versionCode 309" in gradle and 'versionName "1.5.12.47"' in gradle)
-check("version.json 1.5.12.47 + v1.5.12.47 urls", '"version":"1.5.12.47"' in version and "releases/download/v1.5.12.47/AinV-Solution.apk" in version
-      and "releases/download/v1.5.12.47/AinV-Solution.exe" in version)
+check("version 1.5.12.48 in app.py", 'VERSION = "1.5.12.48"' in app)
+check("version 1.5.12.48 in MainActivity", 'CURRENT_VERSION = "1.5.12.48"' in java)
+check("versionCode 310 / versionName 1.5.12.48", "versionCode 310" in gradle and 'versionName "1.5.12.48"' in gradle)
+check("version.json 1.5.12.48 + v1.5.12.48 urls", '"version":"1.5.12.48"' in version and "releases/download/v1.5.12.48/AinV-Solution.apk" in version
+      and "releases/download/v1.5.12.48/AinV-Solution.exe" in version)
 check("no plaintext export offered", "plain password file is never exported" in vault)
 
 sys.exit(1 if failures else 0)

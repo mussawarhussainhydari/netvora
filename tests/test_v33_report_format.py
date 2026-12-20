@@ -1,4 +1,4 @@
-"""v1.5.12.47: proper styled Excel table + PDF table grid reports."""
+"""v1.5.12.48: proper styled Excel table + PDF table grid reports."""
 import io, json, pathlib, subprocess, zipfile
 import openpyxl
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -110,6 +110,6 @@ assert nvc in (R / 'net_tools.py').read_text()
 java = (R / 'android/app/src/main/java/com/netvora/app/NvrCompareFeatures.java').read_text()
 for needle in ('buildSitePdfData', 'XLSX_STYLES', 'Summary by NVR'):
     assert needle in java and needle in nvc, needle
-assert 'VERSION = "1.5.12.47"' in (R / 'app.py').read_text()
-assert 'versionCode 309' in (R / 'android/app/build.gradle').read_text()
+assert 'VERSION = "1.5.12.48"' in (R / 'app.py').read_text()
+assert 'versionCode 310' in (R / 'android/app/build.gradle').read_text()
 print('PASS test_v33_report_format: styled xlsx + pdf grid, 297/219/78,', n_pages, 'pdf pages')

@@ -1,4 +1,4 @@
-"""v1.5.12.47: Site Vault search survives Show/Hide/Copy/Delete, Site Portal
+"""v1.5.12.48: Site Vault search survives Show/Hide/Copy/Delete, Site Portal
 search/scroll survive menu actions, embedded copies synced, html3/4/5
 method boundaries present after sync (the .32/.35 Android build bug).
 Run: python3 tests/test_v36_vault_search.py"""
@@ -46,10 +46,10 @@ sync = (R / "tools/sync_site_vault.py").read_text()
 assert "private String html{boundary}()" in sync
 
 # Version: app .36/298, version.json released .37/298.
-assert 'VERSION = "1.5.12.47"' in app and "VERSION_CODE = 309" in app
-assert 'CURRENT_VERSION = "1.5.12.47"' in main and "CURRENT_VERSION_CODE = 309" in main
-assert "versionCode 309" in gradle and 'versionName "1.5.12.47"' in gradle
+assert 'VERSION = "1.5.12.48"' in app and "VERSION_CODE = 310" in app
+assert 'CURRENT_VERSION = "1.5.12.48"' in main and "CURRENT_VERSION_CODE = 310" in main
+assert "versionCode 310" in gradle and 'versionName "1.5.12.48"' in gradle
 vj = (R / "version.json").read_text()
-assert '"version":"1.5.12.47"' in vj and '"version_code":309' in vj
+assert '"version":"1.5.12.48"' in vj and '"version_code":310' in vj
 
 print("PASS v36 vault/portal search state, embedded sync, html boundaries, version")

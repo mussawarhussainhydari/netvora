@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.47: English default UI, Android download bridge,
+"""AinView v1.5.12.48: English default UI, Android download bridge,
 Clear Data, Save Site Data (multiple sites open/delete).
 Run: python3 tests/test_v32_fixes.py
 """
@@ -9,15 +9,15 @@ sys.path.insert(0, ROOT)
 def read(rel): return open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
 
 import app
-assert app.VERSION == "1.5.12.47" and app.VERSION_CODE == 309, (app.VERSION, app.VERSION_CODE)
+assert app.VERSION == "1.5.12.48" and app.VERSION_CODE == 310, (app.VERSION, app.VERSION_CODE)
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert 'CURRENT_VERSION = "1.5.12.47"' in main and "CURRENT_VERSION_CODE = 309" in main
+assert 'CURRENT_VERSION = "1.5.12.48"' in main and "CURRENT_VERSION_CODE = 310" in main
 gradle = read("android/app/build.gradle")
-assert "versionCode 309" in gradle and 'versionName "1.5.12.47"' in gradle
+assert "versionCode 310" in gradle and 'versionName "1.5.12.48"' in gradle
 # version.json stays on released .31 until .32 assets exist (pre-release)
 import json
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.47" and "/v1.5.12.47/AinV-Solution.apk" in vj["apk_url"], vj
+assert vj["version"] == "1.5.12.48" and "/v1.5.12.48/AinV-Solution.apk" in vj["apk_url"], vj
 
 # --- download bridge native ---
 net = read("android/app/src/main/java/com/netvora/app/NetTools.java")
