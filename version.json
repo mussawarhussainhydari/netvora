@@ -6,6 +6,6 @@
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.43/AinView.apk",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.43/AinView.exe",
-  "notes": "AinView v1.5.12.43: AinV Ai clipboard typing fix, Laptop Approval screen, smaller smooth fonts.",
+  "notes": "AinView v1.5.12.43: AinV Ai clipboard typing fix, Laptop Approval screen with fingerprint approval, smaller smooth fonts.",
   "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.43/AinView-Setup.exe"
 }
