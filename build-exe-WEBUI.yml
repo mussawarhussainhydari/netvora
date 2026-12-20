@@ -1,0 +1,112 @@
+name: Build AinV Solution EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - app.py
+      - net_tools.py
+      - nvr_tools.py
+      - scanner_table.js
+      - site_vault.js
+      - version.json
+      - assets/ainview-logo.b64
+      - tools/make_icon.py
+      - tests/check_navigation.py
+      - tests/navigation_dom.js
+      - tests/test_desktop_shell.py
+      - .github/workflows/build-exe.yml
+      - installer/AinV-Solution.iss
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Navigation regression test
+        run: python tests/check_navigation.py
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pywebview pillow pystray
+
+      - name: Generate app icon
+        run: python tools/make_icon.py
+
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          Write-Host "Building AinV Solution version $version"
+          python -m PyInstaller --noconfirm --clean --onefile --windowed `
+            --name AinV-Solution `
+            --icon assets/ainview.ico `
+            --add-data "scanner_table.js;." `
+            --add-data "site_vault.js;." `
+            --add-data "version.json;." `
+            --add-data "assets/ainview-logo.b64;assets" `
+            --add-data "assets/ainview.ico;assets" `
+            --hidden-import clr_loader `
+            --hidden-import pythonnet `
+            --collect-all webview `
+            --collect-all pystray `
+            app.py
+          if (-not (Test-Path dist/AinV-Solution.exe)) { throw 'AinV-Solution.exe was not created' }
+          Copy-Item dist/AinV-Solution.exe dist/AinV-Ai.exe
+          Get-Item dist/AinV-Solution.exe, dist/AinV-Ai.exe | Format-List Name, Length
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DMyAppVersion=$version" installer/AinV-Solution.iss
+          if (-not (Test-Path dist/AinV-Solution-Setup.exe)) { throw 'AinV-Solution-Setup.exe was not created' }
+          Get-Item dist/AinV-Solution-Setup.exe | Format-List Name, Length
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AinV-Solution-Windows
+          path: |
+            dist/AinV-Solution.exe
+            dist/AinV-Ai.exe
+            dist/AinV-Solution-Setup.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          Write-Host "Publishing release $tag"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag dist/AinV-Solution.exe dist/AinV-Ai.exe dist/AinV-Solution-Setup.exe --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
+          } else {
+            gh release create $tag dist/AinV-Solution.exe dist/AinV-Ai.exe dist/AinV-Solution-Setup.exe --title "AinV Solution $tag" --notes "AinV Solution $tag — download AinV-Solution-Setup.exe below to install (recommended), or run AinV-Solution.exe / AinV-Ai.exe directly."
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
+          }
+          echo "Release $tag created."
