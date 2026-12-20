@@ -2,14 +2,14 @@
 
 Standalone AinV Ai: own window (chat + Live Voice + Full Control),
 own Desktop/Start shortcut, system tray icon (Open / Quit),
-Ctrl+Alt+A global hotkey. Separate process: closing AinView does not
+Ctrl+Alt+A global hotkey. Separate process: closing AinV Solution does not
 close AinV Ai and vice versa. Data/key/Site Vault are shared.
 Same safety rules: confirm before delete/send/payment/install,
 STOP always works.
 """
 import os, platform, socket, sys, threading
 
-AI_INSTANCE_PORT = 47823   # AinView uses 47821 - alag, dono sath chal sakte hain
+AI_INSTANCE_PORT = 47823   # AinV Solution uses 47821 - alag, dono sath chal sakte hain
 HOTKEY = "Ctrl+Alt+A"
 _lock = None
 _window = None

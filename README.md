@@ -1,8 +1,13 @@
-# AinView
+# AinV Solution
 
-AinView (formerly Netvora) is a CCTV, networking and ZK attendance/access control assistant for site technicians. Tagline: SCAN - DIAGNOSE - SOLVE.
+AinV Solution (formerly AinView, originally Netvora) is a CCTV, networking and ZK attendance/access control assistant for site technicians, under the main brand **AinV**. Tagline: SCAN - DIAGNOSE - SOLVE. The inbuilt AI assistant is **AinV Ai**.
 
 It helps with site memory, device lists, fault history, LAN scanning, and bandwidth/storage calculations. Configuration changes require user approval.
+
+## v1.5.12.46
+
+- **Renamed to AinV Solution** (main brand AinV; PDF editor is AinV PDF Editor, AI is AinV Ai). Android app label, headers, window titles, installer and shortcuts now say AinV Solution; downloads are `AinV-Solution.apk`, `AinV-Solution.exe` and `AinV-Solution-Setup.exe` (`AinV-Ai.exe` unchanged).
+- Install-over safe: same package ID (`com.netvora.app`), same signing key, same data folder, so Site Vault, saved devices and settings are preserved. The logo image still reads "AinView SOLUTIONS" until new artwork is approved.
 
 ## v1.5.12.22
 

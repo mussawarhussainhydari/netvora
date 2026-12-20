@@ -38,7 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Foreground service that owns IP scanning and SADP/ONVIF discovery so a
- * scan keeps running when AinView is minimized or the screen is off.
+ * scan keeps running when AinV Solution is minimized or the screen is off.
  *
  * Results and progress are written to SharedPreferences as they arrive, so
  * MainActivity can restore them whenever the user returns (including after
@@ -533,11 +533,11 @@ public class ScanService extends Service {
         if (manager == null) return;
         NotificationChannel progress = new NotificationChannel(CHANNEL_PROGRESS,
                 "Background scans", NotificationManager.IMPORTANCE_LOW);
-        progress.setDescription("Shows AinView scan progress while the app is in the background");
+        progress.setDescription("Shows AinV Solution scan progress while the app is in the background");
         manager.createNotificationChannel(progress);
         NotificationChannel done = new NotificationChannel(CHANNEL_DONE,
                 "Scan results", NotificationManager.IMPORTANCE_DEFAULT);
-        done.setDescription("Tells you when a AinView scan has finished");
+        done.setDescription("Tells you when an AinV Solution scan has finished");
         manager.createNotificationChannel(done);
     }
 
@@ -552,13 +552,13 @@ public class ScanService extends Service {
     private Notification buildProgressNotification() {
         boolean discovery = "discovery".equals(type);
         String title = cancelled.get()
-                ? "Stopping AinView scan..."
-                : discovery ? "AinView discovery running"
-                : "AinView IP scan running";
+                ? "Stopping AinV Solution scan..."
+                : discovery ? "AinV Solution discovery running"
+                : "AinV Solution IP scan running";
         String text;
         if (discovery) {
             text = "Searching SADP / ONVIF - found " + foundCount.get()
-                    + " device(s). Tap to open AinView.";
+                    + " device(s). Tap to open AinV Solution.";
         } else if (total > 0) {
             int percent = (int) Math.round(100.0 * doneCount.get() / total);
             text = rangeLabel + " - " + percent + "% (" + doneCount.get()
@@ -610,7 +610,7 @@ public class ScanService extends Service {
     }
 
     private void showCompletionNotification(String status) {
-        // The in-app status already reports the result when AinView is open;
+        // The in-app status already reports the result when AinV Solution is open;
         // the notification matters when the user has moved on to other apps.
         if (uiForeground) return;
         String title;
@@ -621,13 +621,13 @@ public class ScanService extends Service {
                 + ". Tap to view results.";
         if ("complete".equals(status)) {
             title = "discovery".equals(type)
-                    ? "AinView discovery complete" : "AinView scan complete";
+                    ? "AinV Solution discovery complete" : "AinV Solution scan complete";
             text = foundText;
         } else if ("stopped".equals(status)) {
-            title = "AinView scan stopped";
+            title = "AinV Solution scan stopped";
             text = foundText;
         } else {
-            title = "AinView scan could not finish";
+            title = "AinV Solution scan could not finish";
             text = statusMessage.isEmpty() ? foundText : statusMessage;
         }
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26

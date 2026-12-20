@@ -1,6 +1,6 @@
 package com.netvora.app;
 
-/** AinView logo (approved branding, SOLUTIONS in logo only) as data URI.
+/** AinV Solution logo (approved emerald/gold branding; image text still reads AinV Solution SOLUTIONS) as data URI.
  * Chunked + separator call keeps Java string constants under 64KB. */
 final class LogoData {
     private LogoData() {}

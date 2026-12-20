@@ -16,7 +16,7 @@ public class ApkFileProvider extends ContentProvider {
 
     private File apkFile(Uri uri) throws FileNotFoundException {
         File dir = new File(getContext().getCacheDir(), "updates");
-        File f = new File(dir, "AinView.apk");
+        File f = new File(dir, "AinV-Solution.apk");
         try {
             if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath())) throw new FileNotFoundException("bad path");
         } catch (java.io.IOException e) { throw new FileNotFoundException("bad path"); }

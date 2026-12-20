@@ -16,7 +16,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Cleartext is required only to talk to cameras/NVRs on the site LAN,
          which serve plain HTTP; there is no other cleartext endpoint. -->
-    <application android:icon="@mipmap/ic_launcher" android:label="AinView" android:hardwareAccelerated="true" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+    <application android:icon="@mipmap/ic_launcher" android:label="AinV Solution" android:hardwareAccelerated="true" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -30,4 +30,4 @@
     </application>
 </manifest>
 
-<!-- AinView v1.5.12.21 in-app update -->
+<!-- AinV Solution v1.5.12.46 in-app update -->

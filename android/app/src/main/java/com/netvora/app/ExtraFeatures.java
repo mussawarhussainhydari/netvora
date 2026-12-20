@@ -2,7 +2,7 @@ package com.netvora.app;
 
 /**
  * Extra scanner tools injected into the existing WebView page.
- * Original code written for AinView: CSV export, saved IP ranges,
+ * Original code written for AinV Solution: CSV export, saved IP ranges,
  * device-type confidence reasons, site snapshot compare, an expanded
  * offline MAC vendor list, Wake-on-LAN, ping graph, traceroute and an
  * RTSP stream helper. The same script is used by the desktop app, where
@@ -92,7 +92,7 @@ function vendorGuess(hostname, mac) {
   return '';
 }
 
-/* Why AinView thinks a device is a camera, router, mobile, etc. */
+/* Why AinV Solution thinks a device is a camera, router, mobile, etc. */
 function classifyDetailed(ip, hostname, ports, mac) {
   var h = String(hostname || '').toLowerCase();
   var p = String(ports || '');
@@ -448,7 +448,7 @@ function initExtraFeatures() {
   card.id = 'netvoraExtraTools';
   card.innerHTML =
     '<h3>Scan tools</h3>' +
-    '<div class="small muted">Background scan keeps running when AinView is minimized. Results are saved and restored when you return.</div>' +
+    '<div class="small muted">Background scan keeps running when AinV Solution is minimized. Results are saved and restored when you return.</div>' +
     '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">' +
     '<button class="btn" onclick="exportScanCsv()">Export CSV</button>' +
     '<button class="btn secondary" onclick="stopBackgroundScan()">Stop background scan</button></div>' +
@@ -490,7 +490,7 @@ function initExtraFeatures() {
 }
 function modelFromSerial(serial,model){model=String(model||'').trim();if(model&&!/^\\d+$/.test(model))return model;let m=String(serial||'').toUpperCase().match(/^([A-Z]{2,4}-[A-Z0-9]+(?:-[A-Z0-9]+)?)/);return m?m[1].replace(/(20\\d{2}(0[1-9]|1[0-2])([0-2]\\d|3[01])).*$/,'').replace(/([A-Z]\\d)\\d{6,}$/,'$1'):model}window.modelFromSerial=modelFromSerial;let _go=window.go;window.go=function(id){document.querySelectorAll('.page').forEach(p=>{let on=p.id==='page-'+id;p.classList.toggle('active',on);p.style.display=on?'block':'none'});let scan=document.getElementById('page-scanner');document.querySelectorAll('body > .card').forEach(c=>{if(scan&&/Scan tools|confidence/i.test(c.textContent))scan.appendChild(c)});if(_go&&_go!==window.go){try{_go(id)}catch(e){}}document.querySelectorAll('.page').forEach(p=>{let on=p.id==='page-'+id;p.classList.toggle('active',on);p.style.display=on?'block':'none'});window.scrollTo(0,0)};
 initExtraFeatures();
-/* AinView scanner table v1.5.12.7: unified online-device table.
+/* AinV Solution scanner table v1.5.12.7: unified online-device table.
    Root-cause fix: scan() stored results in lexical let DEV, while the
    late render() override read window.DEV (never set) -> always 0/0.
    This module owns the table, syncs DEV/window.DEV/window.SCAN, merges
@@ -833,7 +833,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
 
-/* AinView v1.5.12.26 Brand/Model/Serial/MAC scan table */
+/* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */
 """;
     }
 }

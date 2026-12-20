@@ -1,4 +1,4 @@
-"""Original AinView network tools for the desktop app.
+"""Original AinV Solution network tools for the desktop app.
 
 Provides Wake-on-LAN, ping timing and traceroute helpers plus the extra
 scanner JavaScript (CSV export, saved IP ranges, device-type confidence
@@ -341,7 +341,7 @@ function initExtraFeatures() {
 }
 initExtraFeatures();
 
-/* AinView scanner table v1.5.12.7: unified online-device table.
+/* AinV Solution scanner table v1.5.12.7: unified online-device table.
    Root-cause fix: scan() stored results in lexical let DEV, while the
    late render() override read window.DEV (never set) -> always 0/0.
    This module owns the table, syncs DEV/window.DEV/window.SCAN, merges
@@ -684,9 +684,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
 
-/* AinView v1.5.12.26 Brand/Model/Serial/MAC scan table */
+/* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */
 
-/* AinView Bandwidth / Load v1.5.12.21 (original code).
+/* AinV Solution Bandwidth / Load v1.5.12.21 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -939,13 +939,13 @@ function checkSwitch(){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinView built-in database')+
+      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinV Solution built-in database')+
       '. Confirm on the switch datasheet before the final decision.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> details are not in AinView\'s built-in list.</p>'+
+    '<p><b>'+esc(model)+'</b> details are not in AinV Solution\'s built-in list.</p>'+
     '<p>Search for online specs? Only the model name will go to the internet, no password or site data.</p>'+
     '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, search online</button> '+
     '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">No, leave it</button></div>';
@@ -1093,7 +1093,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else buildPage();
 })();
 
-/* AinView NVR Compare v1.5.12.35 (original code).
+/* AinV Solution NVR Compare v1.5.12.46 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -1998,7 +1998,7 @@ function totalReportSheets(snapshots,entries,compareResult,meta){
   var simulated=!!meta.simulated||snaps.some(function(x){return x.simulated;});
   var dateOnly=s(date).slice(0,10);
   var summary=[];
-  summary.push(['AinView — Total Report'+(simulated?'  (SIMULATED DATA — test sample)':'')]);
+  summary.push(['AinV Solution — Total Report'+(simulated?'  (SIMULATED DATA — test sample)':'')]);
   summary.push(['Site: '+(site||'N/A')+'    Date: '+dateOnly]);
   summary.push(['NVR','Brand','Model','Serial','Firmware / Version','IP','Channels','Added','Live','Offline','Empty',
      'HDD Health','HDD Capacity (GB)','HDD Free (GB)','Backup Days','Collected At']);
@@ -2177,7 +2177,7 @@ function buildSitePdfData(name,rec,sum){
   }
   /* Summary page */
   var ops=[];
-  headerBlock(ops,'AinView Site Report — '+name,
+  headerBlock(ops,'AinV Solution Site Report — '+name,
     'Date: '+date+(rec.location?'    Location: '+rec.location:'')+
     '    Channels: '+layTot.capacity+'    Added: '+layTot.added+'    Live: '+layTot.live+
     '    Offline: '+layTot.offline+'    Empty: '+layTot.empty+
@@ -2243,7 +2243,7 @@ function buildSitePdfData(name,rec,sum){
   var pageIds=[];
   pages.forEach(function(pageOps,pi){
     var stream=pageOps.join('\n')+'\n0.35 0.35 0.35 rg BT /F1 9 Tf '+(W/2-40)+' 22 Td (Page '+(pi+1)+' of '+pages.length+') Tj ET'+
-      '\nBT /F1 9 Tf '+M+' 22 Td (AinView — '+pdfEsc2(name)+') Tj ET';
+      '\nBT /F1 9 Tf '+M+' 22 Td (AinV Solution — '+pdfEsc2(name)+') Tj ET';
     var contentId=obj('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
     pageIds.push(obj('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 '+W+' '+H+'] '+
       '/Resources << /Font << /F1 '+fontId+' 0 R /F2 '+fontBId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));
@@ -3914,7 +3914,7 @@ function buildPage(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPage);
 else buildPage();
 })();
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.44 (original code).
+/* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.46 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -4181,7 +4181,7 @@ function liveMicErrorMsg(err){
  var name=(err&&(err.name||err.code))||'';
  var detail=(err&&err.message)?(' ('+err.message+')'):'';
  if(name==='NotAllowedError'||name==='SecurityError'||name==='PERMISSION_DENIED')
-  return 'Microphone permission is off. Allow Microphone for AinView in phone Settings and try again.';
+  return 'Microphone permission is off. Allow Microphone for AinV Solution in phone Settings and try again.';
  if(name==='NotFoundError'||name==='DevicesNotFoundError'||name==='NO_MIC')
   return 'No microphone was found on this device. Check your headset/mic and try again.';
  if(name==='NotReadableError'||name==='TrackStartError'||name==='MIC_BUSY')
@@ -4524,7 +4524,7 @@ function offlineContext(){
 }
 function geminiCall(model,text,useSearch,ctx){
  var body={
-  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. LAPTOP CONTROL SAKHT RULE: Tum AinV Ai ho aur laptop par tumhare paas asal Full Control hai: app kholna, type karna, click karna, Desktop par text file banana, delete/install/download confirm ke baad karna. Kabhi mat kaho ke system access nahi hai, main app nahi khol sakti, ya main sirf chat hun. Device action wali request app ka control engine khud chalata hai; agar koi kaam waqai mumkin nahi to saaf wajah batao aur qareebi mumkin kaam pesh karo. '+ctx}]},
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinV Solution app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. LAPTOP CONTROL SAKHT RULE: Tum AinV Ai ho aur laptop par tumhare paas asal Full Control hai: app kholna, type karna, click karna, Desktop par text file banana, delete/install/download confirm ke baad karna. Kabhi mat kaho ke system access nahi hai, main app nahi khol sakti, ya main sirf chat hun. Device action wali request app ka control engine khud chalata hai; agar koi kaam waqai mumkin nahi to saaf wajah batao aur qareebi mumkin kaam pesh karo. '+ctx}]},
   contents:CTX.history.slice(-4).concat([{role:'user',parts:[{text:text}]}])
  };
  if(useSearch)body.tools=[{google_search:{}}];
@@ -4652,13 +4652,13 @@ function calcAnswer(t){
  return out;
 }
 var KB=[
- [/offline|band ho|nahi chal|no video|signal nahi/, 'Camera offline checks, in this order:<br>1) Check the port light on the PoE switch and the camera power.<br>2) Test the cable/connector; try another port.<br>3) Ping the IP; no reply means an IP conflict or a cable problem.<br>4) Recheck the IP, username, password and protocol (ONVIF/manufacturer) on the NVR channel.<br>5) Scan with AinView to see whether the camera appears on the network.'],
- [/stutter|ruk ruk|slow|lag|freeze/, 'A stuttering camera is usually bandwidth/uplink load. Add up the Mbps of every camera; stuttering happens when the total is over 70% of uplink capacity. Changing the VLAN/IP series does not create bandwidth - the path must be widened: a separate uplink, the NVR on the core switch, 10G or LACP. Check the total on the AinView Bandwidth / Load page.'],
+ [/offline|band ho|nahi chal|no video|signal nahi/, 'Camera offline checks, in this order:<br>1) Check the port light on the PoE switch and the camera power.<br>2) Test the cable/connector; try another port.<br>3) Ping the IP; no reply means an IP conflict or a cable problem.<br>4) Recheck the IP, username, password and protocol (ONVIF/manufacturer) on the NVR channel.<br>5) Scan with AinV Solution to see whether the camera appears on the network.'],
+ [/stutter|ruk ruk|slow|lag|freeze/, 'A stuttering camera is usually bandwidth/uplink load. Add up the Mbps of every camera; stuttering happens when the total is over 70% of uplink capacity. Changing the VLAN/IP series does not create bandwidth - the path must be widened: a separate uplink, the NVR on the core switch, 10G or LACP. Check the total on the AinV Solution Bandwidth / Load page.'],
  [/vlan|trunk|guest/, 'A VLAN means separate networks inside one switch. If the AP has both office and guest SSIDs, keep the port as <b>Trunk</b> so both VLANs travel separately on one cable. To stop guests reaching the cameras, always add an inter-VLAN block rule on the router/firewall; a VLAN alone is not security. Three VLANs do not need three uplinks; one trunk uplink carries them all.'],
  [/poe|power.*camera|camera.*power/, 'With PoE, check two things: per-port watts (a normal camera is 6-12W, PTZ more) and the switch total PoE budget. If the total load exceeds the budget, some ports turn off. For example, write "16 camera poe" and I will calculate it.'],
- [/ip conflict|duplicate ip|same ip/, 'Signs of an IP conflict: the camera comes and goes, and ping reply times change. Fix: scan to find the duplicate IP, give every camera a static IP or DHCP reservation, and keep a record of the range. AinView Batch IP Plan can make a clean plan.'],
+ [/ip conflict|duplicate ip|same ip/, 'Signs of an IP conflict: the camera comes and goes, and ping reply times change. Fix: scan to find the duplicate IP, give every camera a static IP or DHCP reservation, and keep a record of the range. AinV Solution Batch IP Plan can make a clean plan.'],
  [/recording nahi|record nahi|not recording|playback/, 'If the NVR is not recording, check: HDD status/health and format, whether the recording schedule is on, channel recording enabled, correct date/time, and the overwrite setting when the disk is full. Confirm live view first, then playback.'],
- [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset is done only through the official process:<br><b>Hikvision:</b> Forgot Password in SADP/HiTools, export the XML/QR, send it to the supplier, and apply the key you receive.<br><b>Dahua:</b> ConfigTool/DMSS QR or the NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>The AinView Device Reset page prepares the request. I do not crack or bypass passwords.'],
+ [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset is done only through the official process:<br><b>Hikvision:</b> Forgot Password in SADP/HiTools, export the XML/QR, send it to the supplier, and apply the key you receive.<br><b>Dahua:</b> ConfigTool/DMSS QR or the NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>The AinV Solution Device Reset page prepares the request. I do not crack or bypass passwords.'],
  [/subnet|usable ip|kitne ip|24/, 'A /24 subnet has 256 addresses: .0 network, .255 broadcast, and the gateway is usually .1. About <b>253 IPs</b> are left for cameras. 300 cameras will not fit in one /24; you need another subnet or a /23.'],
  [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
 ];
@@ -4950,7 +4950,7 @@ function laptopPost(path,body){
  return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})
   .then(function(r){return r.json();});
 }
-function laptopOnly(){return 'This is a laptop task, Mussawar; it cannot be done from the phone. Open AinView on the laptop and tell AinV Ai the same thing, and I will check and tell you there.';}
+function laptopOnly(){return 'This is a laptop task, Mussawar; it cannot be done from the phone. Open AinV Solution on the laptop and tell AinV Ai the same thing, and I will check and tell you there.';}
 function fmtDiagnose(d){
  var h='<b>Laptop diagnosis</b><br>';
  if(d.os)h+='System: '+esc(d.os)+'<br>';
@@ -5093,7 +5093,7 @@ function laptopRoute(t,text){
      say('Working on it...');
      laptopPost('/api/laptop/action',{action:ctl.action,target:ctl.target,content:ctl.content})
        .then(function(d){say(esc(d.message||'Done.'));})
-       .catch(function(){say('The file could not be created. Check whether AinView is running on the laptop.');});
+       .catch(function(){say('The file could not be created. Check whether AinV Solution is running on the laptop.');});
      return '';
    }
    return runControlSteps(ctl);
@@ -5103,7 +5103,7 @@ function laptopRoute(t,text){
    if(isAndroid)return laptopOnly();
    say('Checking the laptop...');
    laptopPost('/api/laptop/diagnose').then(function(d){say(fmtDiagnose(d));})
-    .catch(function(){say('Laptop diagnosis could not be done. Reopen AinView and try again.');});
+    .catch(function(){say('Laptop diagnosis could not be done. Reopen AinV Solution and try again.');});
    return '';
  }
  if(/(network|internet|wifi|wi-fi).*(check|slow|nahi|masla)|check.*(network|internet|wifi)/.test(t)){
@@ -5291,14 +5291,14 @@ function fcStart(task){
  fcState('Running...');
  fcLog('Starting: '+task);
  laptopPost('/api/laptop/fc/start',{task:task}).then(function(){return fcStep();})
-  .catch(function(){fcLog('Could not reach the laptop backend. Reopen AinView and try again.');FC.running=false;});
+  .catch(function(){fcLog('Could not reach the laptop backend. Reopen AinV Solution and try again.');FC.running=false;});
 }
 function fcRoute(t,text){
  var m=text.match(/full\s*control\s*(?:mode)?\s*:?\s*(.*)$/i)
   ||text.match(/screen\s+dekh\s+kar\s+(.+)$/i)
   ||text.match(/laptop\s+control\s+karo\s*:?\s*(.*)$/i);
  if(!m&&!/full control|jarvis/.test(t))return null;
- if(isAndroid)return 'In this phase Full Control is only on the laptop (Windows), Mussawar; I will not run fake control on the phone. Open AinView on the laptop and tell AinV Ai: "full control: open Notepad and type Salam". Phone control will come in a later phase within Android limits.';
+ if(isAndroid)return 'In this phase Full Control is only on the laptop (Windows), Mussawar; I will not run fake control on the phone. Open AinV Solution on the laptop and tell AinV Ai: "full control: open Notepad and type Salam". Phone control will come in a later phase within Android limits.';
  var task=(m&&m[1]||'').trim();
  /* Deterministic kaam (Notepad/file) bina Gemini vision ke; baqi panel
     mein auto-start, user ko alag se Start nahi dabana padta. */
@@ -5316,9 +5316,9 @@ function fcRoute(t,text){
  return '';
 }
 /* Password reset workflow: official manufacturer process only.
-   AinView request file tayyar karta hai, label photo attach hoti hai,
+   AinV Solution request file tayyar karta hai, label photo attach hoti hai,
    email draft banta hai - send user apni email se khud karta hai.
-   Asal SADP/EZTool challenge file device khud banata hai; AinView
+   Asal SADP/EZTool challenge file device khud banata hai; AinV Solution
    usay fake nahi karta, file mein saaf likha hota hai. */
 var RESET_SEQ=0;
 function resetBrandOf(t){
@@ -5330,17 +5330,17 @@ function resetBrandOf(t){
  return '';
 }
 function resetNote(brand,type){
- if(brand==='Hikvision')return 'Note: This is the AinView reset request summary, NOT the SADP/HiTools challenge XML. The real challenge XML/QR is exported from the device in SADP/HiTools (Forgot Password > Export). Attach that exported file or QR screenshot with this request if you have it. Do not reboot the device or re-export after exporting; the reply key is commonly valid about 48 hours.';
- if(brand==='Dahua')return type==='NVR'||type==='DVR'?'Note: Dahua NVR/DVR reset is mainly the local GUI Forgot Password flow (security questions, QR scan with DMSS, reserved email). ConfigTool XML export is documented for IPC and is model/firmware dependent for NVR. This file is the AinView request summary for Dahua support/distributor, not a ConfigTool challenge file.':'Note: For Dahua IPC, ConfigTool Password Reset can export the real XML challenge file; attach that exported XML with this request if you have it. This file is the AinView request summary, not a ConfigTool challenge file. Do not close ConfigTool or reboot the camera after exporting until the result file is imported.';
+ if(brand==='Hikvision')return 'Note: This is the AinV Solution reset request summary, NOT the SADP/HiTools challenge XML. The real challenge XML/QR is exported from the device in SADP/HiTools (Forgot Password > Export). Attach that exported file or QR screenshot with this request if you have it. Do not reboot the device or re-export after exporting; the reply key is commonly valid about 48 hours.';
+ if(brand==='Dahua')return type==='NVR'||type==='DVR'?'Note: Dahua NVR/DVR reset is mainly the local GUI Forgot Password flow (security questions, QR scan with DMSS, reserved email). ConfigTool XML export is documented for IPC and is model/firmware dependent for NVR. This file is the AinV Solution request summary for Dahua support/distributor, not a ConfigTool challenge file.':'Note: For Dahua IPC, ConfigTool Password Reset can export the real XML challenge file; attach that exported XML with this request if you have it. This file is the AinV Solution request summary, not a ConfigTool challenge file. Do not close ConfigTool or reboot the camera after exporting until the result file is imported.';
  if(brand==='UNV')return 'Note: UNV reset is via device Forgot Password QR (EZView/UNV Link, code to linked email) or the official Uniview Product Password Reset form. This file has the form fields ready: serial, model, system date. Attach the QR screenshot from the Forgot Password page if you have it.';
- if(brand==='Wisenet / Hanwha')return 'Note: Wisenet/Hanwha lost-password recovery is usually the physical reset button per model manual, or Hanwha Vision support/supplier with proof of ownership. This file is the AinView request summary for support.';
- if(brand==='CP Plus')return 'Note: CP Plus recovery is the on-screen Forgot Password flow (QR/security question/email) or physical reset button per model manual, otherwise CP Plus support/supplier with proof of purchase. This file is the AinView request summary for support.';
- return 'Note: Official manufacturer/supplier reset process only. This file is the AinView request summary.';
+ if(brand==='Wisenet / Hanwha')return 'Note: Wisenet/Hanwha lost-password recovery is usually the physical reset button per model manual, or Hanwha Vision support/supplier with proof of ownership. This file is the AinV Solution request summary for support.';
+ if(brand==='CP Plus')return 'Note: CP Plus recovery is the on-screen Forgot Password flow (QR/security question/email) or physical reset button per model manual, otherwise CP Plus support/supplier with proof of purchase. This file is the AinV Solution request summary for support.';
+ return 'Note: Official manufacturer/supplier reset process only. This file is the AinV Solution request summary.';
 }
 function resetFile(d){
  var nl=String.fromCharCode(10),date=d.date||new Date().toISOString();
  var xml='<?xml version="1.0" encoding="UTF-8"?>'+nl
-  +'<AinViewPasswordResetRequest>'+nl
+  +'<AinVSolutionPasswordResetRequest>'+nl
   +'  <Brand>'+esc(d.brand)+'</Brand>'+nl
   +'  <DeviceType>'+esc(d.type)+'</DeviceType>'+nl
   +'  <Model>'+esc(d.model)+'</Model>'+nl
@@ -5354,7 +5354,7 @@ function resetFile(d){
   +'  <LabelPhotoAttached>'+(d.label?'yes':'no')+'</LabelPhotoAttached>'+nl
   +'  <Request>Please provide the official manufacturer reset key/code or official reset instructions for this device.</Request>'+nl
   +'  <Important>'+esc(resetNote(d.brand,d.type))+'</Important>'+nl
-  +'</AinViewPasswordResetRequest>'+nl;
+  +'</AinVSolutionPasswordResetRequest>'+nl;
  var name=(d.brand||'device').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-reset-request-'+(d.serial||'device').replace(/[^A-Za-z0-9-]+/g,'')+'.xml';
  return {name:name,content:xml};
 }
@@ -5367,7 +5367,7 @@ function resetEmailDraft(d){
   +'Serial number: '+d.serial+nl+'Device IP: '+d.ip+nl
   +(d.mac?'MAC: '+d.mac+nl:'')+(d.site?'Site/customer: '+d.site+nl:'')
   +(d.deviceDate?'Device system date/time: '+d.deviceDate+nl:'')
-  +nl+'Attached: (1) reset request file from AinView'+(d.label?', (2) photo of the device label':'')+'.'+nl
+  +nl+'Attached: (1) reset request file from AinV Solution'+(d.label?', (2) photo of the device label':'')+'.'+nl
   +resetNote(d.brand,d.type)+nl+nl
   +'Please advise the official reset process. Thank you.'+nl;
  return {to:d.supportEmail||'',subject:subject,body:body};
@@ -5508,7 +5508,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
      say('Working on it, please wait...');
      laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
        .then(function(d){done(esc(d.message||'Done.'));})
-       .catch(function(){done('The task could not be done. Check whether AinView is running on the laptop.');});
+       .catch(function(){done('The task could not be done. Check whether AinV Solution is running on the laptop.');});
      return;
    }
    if(/^(nahi|na|no|ruk|mat karo|cancel)\b/.test(t)){CTX.pendingAction=null;done('Okay, not done.');return;}
@@ -5864,7 +5864,7 @@ function buildUI(){
   +'<button type="button" class="ainvChip" data-ainv-mode="light">Light</button>'
   +'<button type="button" class="ainvChip" data-ainv-mode="dark">Dark</button>'
   +'</div>'
-  +'<div id="ainvPreview" style="border-radius:14px;padding:14px;margin:10px 0"><b>Preview</b><div>AinView — IP Scanner, Saved Devices, Site Vault</div><button type="button" id="ainvPreviewBtn" class="btn" style="margin-top:8px">Scan</button></div>'
+  +'<div id="ainvPreview" style="border-radius:14px;padding:14px;margin:10px 0"><b>Preview</b><div>AinV Solution — IP Scanner, Saved Devices, Site Vault</div><button type="button" id="ainvPreviewBtn" class="btn" style="margin-top:8px">Scan</button></div>'
   +'<p id="ainvContrastWarn" style="display:none;color:#b45309;font-weight:700;margin:6px 0"></p>'
   +'<div style="margin:8px 0"><button type="button" id="ainvAppearanceReset" class="ainvChip">Reset appearance</button></div>'
   +'<h3 style="margin-top:18px">Voice</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'

@@ -75,6 +75,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           V=${{ steps.ver.outputs.version }}
-          cp android/app/build/outputs/apk/release/app-release.apk AinView.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinView v$V" --notes "AinView v$V. Permanent signing, install-over, data preserved."
-          gh release upload "v$V" AinView.apk --clobber
+          cp android/app/build/outputs/apk/release/app-release.apk AinV-Solution.apk
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinV Solution v$V" --notes "AinV Solution v$V. Permanent signing, install-over, data preserved."
+          gh release upload "v$V" AinV-Solution.apk --clobber

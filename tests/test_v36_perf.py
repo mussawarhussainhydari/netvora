@@ -1,4 +1,4 @@
-"""v1.5.12.44 smoothness: big lists render in pages, search is debounced,
+"""v1.5.12.46 smoothness: big lists render in pages, search is debounced,
 portal list uses a cached light summary, unused permission removed,
 hardware acceleration on. Simulated data only.
 Run: python3 tests/test_v36_perf.py"""
@@ -37,7 +37,7 @@ assert "LOAD_NO_CACHE" in main
 assert nvr.strip() in read("net_tools.py")
 assert vault.strip() in read("app.py")
 core = scanner.strip()
-brand = "/* AinView v1.5.12.26 Brand/Model/Serial/MAC scan table */"
+brand = "/* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */"
 core = core[:core.rindex(brand)].rstrip()
 assert core in read("net_tools.py"), "scanner copy in net_tools.py stale"
 import re

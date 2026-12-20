@@ -12,7 +12,7 @@ public final class BandwidthFeatures {
 
     public static String js() {
         return """
-/* AinView Bandwidth / Load v1.5.12.21 (original code).
+/* AinV Solution Bandwidth / Load v1.5.12.21 (original code).
    Per-camera Mbps (measured only when the device actually answers with
    encoder config; otherwise a clearly labelled ESTIMATE), selected-camera
    total, NVR incoming total, switch uplink load vs capacity, switch model
@@ -265,13 +265,13 @@ function checkSwitch(){
     state.switchSpec=spec;
     var cams=selectedDevices().filter(function(d){return deviceMbps(d).mbps>0;});var per=cams.length?r2(totalMbps(cams).total/cams.length):4;
     out.innerHTML='<p><b>'+esc(switchCapacityText(spec,per||4))+'</b></p>'+
-      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinView built-in database')+
+      '<p><small>Source: '+(spec.online?'online search (with your permission)':'AinV Solution built-in database')+
       '. Confirm on the switch datasheet before the final decision.</small></p>';
     renderTotals();return;
   }
   state.switchSpec=null;
   out.innerHTML='<div style="border:1px solid #d97706;border-radius:10px;padding:12px">'+
-    '<p><b>'+esc(model)+'</b> details are not in AinView\\'s built-in list.</p>'+
+    '<p><b>'+esc(model)+'</b> details are not in AinV Solution\\'s built-in list.</p>'+
     '<p>Search for online specs? Only the model name will go to the internet, no password or site data.</p>'+
     '<button type="button" id="bwOnlineOk" style="padding:10px 18px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;cursor:pointer">OK, search online</button> '+
     '<button type="button" id="bwOnlineNo" style="padding:10px 18px;border:0;border-radius:8px;background:#64748b;color:#fff;cursor:pointer">No, leave it</button></div>';

@@ -22,14 +22,14 @@ def main():
         # delete needs confirm, bare name resolves on Desktop
         assert laptop_tools.do_action("delete", "test.txt").get("need_confirm")
     # installer English only
-    iss = (ROOT / "installer/AinView.iss").read_text()
+    iss = (ROOT / "installer/AinV-Solution.iss").read_text()
     for urdu in ("banayein", "chalain", "tray mein"):
         assert urdu not in iss, urdu
-    for en in ("Create desktop shortcuts", "Launch AinView", "Launch AinV Ai"):
+    for en in ("Create desktop shortcuts", "Launch AinV Solution", "Launch AinV Ai"):
         assert en in iss, en
     # version .38/300
-    assert '"1.5.12.44"' in (ROOT / "version.json").read_text()
-    assert "versionCode 306" in (ROOT / "android/app/build.gradle").read_text()
+    assert '"1.5.12.46"' in (ROOT / "version.json").read_text()
+    assert "versionCode 308" in (ROOT / "android/app/build.gradle").read_text()
     print("test_v38_control PASS")
 
 if __name__ == "__main__":

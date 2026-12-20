@@ -1,4 +1,4 @@
-"""AinV Ai Full Control mode (Phase 1, laptop/Windows) for AinView.
+"""AinV Ai Full Control mode (Phase 1, laptop/Windows) for AinV Solution.
 
 Screen dekh kar ek action: screenshot -> Gemini vision (user ki apni key,
 JS side se) -> model sirf EK action JSON deta hai -> yahan whitelist se

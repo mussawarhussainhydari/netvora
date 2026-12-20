@@ -33,8 +33,8 @@ assert "2468" not in h and tm.verify_pin("2468", h) and not tm.verify_pin("1111"
 assert tm.enabled(["--temporary"], {}) and not tm.enabled([], {})
 keep = tempfile.mkdtemp(prefix="keep-")
 assert tm.wipe_temp_dir(keep) is False and os.path.isdir(keep)
-bat = tm.delete_helper_bat(r"C:\Users\x\Downloads\AinView.exe")
-assert "del /f /q" in bat and "AinView.exe" in bat and "%~f0" in bat
+bat = tm.delete_helper_bat(r"C:\Users\x\Downloads\AinV-Solution.exe")
+assert "del /f /q" in bat and "AinV-Solution.exe" in bat and "%~f0" in bat
 
 normal = tempfile.mkdtemp(prefix="ainview-normal-")
 sentinel = os.path.join(normal, "keep.txt")

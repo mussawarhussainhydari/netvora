@@ -1,4 +1,4 @@
-/* AinView scanner table v1.5.12.7: unified online-device table.
+/* AinV Solution scanner table v1.5.12.7: unified online-device table.
    Root-cause fix: scan() stored results in lexical let DEV, while the
    late render() override read window.DEV (never set) -> always 0/0.
    This module owns the table, syncs DEV/window.DEV/window.SCAN, merges
@@ -341,4 +341,4 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
 
-/* AinView v1.5.12.26 Brand/Model/Serial/MAC scan table */
+/* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */

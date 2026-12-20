@@ -1,4 +1,4 @@
-/* AinView Site Vault v1.5.12.7
+/* AinV Solution Site Vault v1.5.12.7
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -30,7 +30,7 @@
   }
   function subtle() {
     if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;
-    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the AinView Android app.');
+    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the AinV Solution Android app.');
   }
   function randomBytes(n) {
     var arr = new Uint8Array(n);
@@ -59,7 +59,7 @@
   }
   async function decryptJson(pin, envelope) {
     if (!envelope || !envelope.salt || !envelope.iv || !envelope.data) {
-      throw new Error('This does not look like an AinView vault/share file.');
+      throw new Error('This does not look like an AinV Solution vault/share file.');
     }
     var key = await deriveKey(pin, b64decode(envelope.salt), envelope.iterations || ITERATIONS);
     var plain;
@@ -1589,7 +1589,7 @@ async function savePreview() {
       el('nvSharePin').value = ''; el('nvSharePin2').value = '';
       var sitePart = entries.length && entries.every(function (e) { return e.site === entries[0].site; })
         ? entries[0].site.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'selected-sites';
-      downloadText('AinView-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
+      downloadText('AinV-Solution-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
     } catch (e) { status(e.message, false); }
   }
   async function openShareFile(input) {
@@ -1604,7 +1604,7 @@ async function savePreview() {
     try {
       var text = await readFile(state.pendingShareFile);
       var env = JSON.parse(text);
-      if (env.format !== 'netvora-share') throw new Error('This is not an AinView share file.');
+      if (env.format !== 'netvora-share') throw new Error('This is not an AinV Solution share file.');
       var data = await decryptJson(pin, env);
       state.shared = (data.entries || []).map(normalizeEntry);
       el('nvOpenSharePin').value = '';

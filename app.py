@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""AinView - CCTV / network / ZK site assistant.
-Windows desktop: AinView.exe opens its own AinView window (pywebview /
+"""AinV Solution - CCTV / network / ZK site assistant.
+Windows desktop: AinV-Solution.exe opens its own AinV Solution window (pywebview /
 Edge WebView2) - no browser, no localhost page for the user. The HTTP
 backend below runs hidden on 127.0.0.1 on a random port and only the
-AinView window talks to it. Dev fallback: python app.py --browser
+AinV Solution window talks to it. Dev fallback: python app.py --browser
 serves http://127.0.0.1:8765 for testing.
 Data (site_ai.db + WebView profile with Site Vault localStorage) lives
 in %APPDATA%\\AinView on Windows so it survives EXE updates.
@@ -35,18 +35,18 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.45"
+VERSION = "1.5.12.46"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 307
-EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
+VERSION_CODE = 308
+EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinV-Solution.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
 except Exception:
     pass
 def _migrate_legacy_data(new_dir, legacy_dir):
-    r"""AinView rename: copy %APPDATA%\Netvora data to %APPDATA%\AinView
+    r"""AinV Solution rename: copy %APPDATA%\Netvora data to %APPDATA%\AinView
     once (db + WebView profile/Site Vault). Never deletes the old folder."""
     try:
         if os.path.abspath(new_dir) == os.path.abspath(legacy_dir):
@@ -183,7 +183,7 @@ OUI_BRAND.update({"3C:EF:8C":"Dahua","A0:BD:1D":"Dahua","4C:11:BF":"Dahua","E0:5
 def http_probe(ip):
     """No-credential web title/server hint for brand/model. Never sends a password."""
     try:
-        req = urllib.request.Request("http://%s/" % ip, headers={"User-Agent": "AinView"})
+        req = urllib.request.Request("http://%s/" % ip, headers={"User-Agent": "AinV Solution"})
         with urllib.request.urlopen(req, timeout=1.5) as r:
             body = r.read(65536).decode("utf-8", "ignore")
             server = r.headers.get("Server", "") or ""
@@ -338,7 +338,7 @@ def apply_update():
     if os.path.exists(me):
         with open(me + ".backup", "wb") as f: f.write(open(me,"rb").read())
     with open(me, "wb") as f: f.write(code)
-    return {"ok":True,"note":"Update done. Close AinView and run AinView.bat again. Your site data is safe."}
+    return {"ok":True,"note":"Update done. Close AinV Solution and run AinV-Solution.bat again. Your site data is safe."}
 
 LOGO_DATA_URI = "data:image/webp;base64," + (
     "UklGRipsAABXRUJQVlA4IB5sAABwOQGdASqAAYABPo06lkelIyIhMNc76KARiWpu372JlK3ulrj31f7J+kryT3vfSMo/bt2R5vb9"
@@ -714,7 +714,7 @@ LOGO_DATA_URI = "data:image/webp;base64," + (
 )
 
 HTML = r"""<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>
-<title>AinView</title>
+<title>AinV Solution</title>
 <style>
 body{font-family:'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;letter-spacing:.1px;line-height:1.45;margin:0;background:#eef2f7;color:#17202a}
 header{background:#123c69;color:#fff;padding:18px}header h1{margin:0}header p{margin:4px 0;opacity:.85}
@@ -748,7 +748,7 @@ table tbody tr:hover{background:#e8f1fb}
 a{color:#0b5ed7}
 .card{border-color:#d7e3ef;box-shadow:0 2px 8px rgba(18,60,105,.07)}
 
-/* AinView v1.5.12.21: networking circuit/nodes background + corner logo */
+/* AinV Solution v1.5.12.21: networking circuit/nodes background + corner logo */
 body{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27260%27%20height%3D%27260%27%20viewBox%3D%270%200%20260%20260%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27rgba%2814%2C116%2C144%2C0.16%29%27%20stroke-width%3D%271.4%27%3E%3Cpath%20d%3D%27M0%2052%20H84%20L112%2080%20H196%20L224%2052%20H260%27%2F%3E%3Cpath%20d%3D%27M0%20188%20H64%20L96%20156%20H168%20L200%20188%20H260%27%2F%3E%3Cpath%20d%3D%27M52%200%20V72%20L84%20104%20V260%27%2F%3E%3Cpath%20d%3D%27M208%200%20V88%20L176%20120%20V260%27%2F%3E%3Cpath%20d%3D%27M112%2080%20L140%20108%20L196%2080%27%2F%3E%3Cpath%20d%3D%27M96%20156%20L128%20188%20L168%20156%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%27108%27%20r%3D%2726%27%2F%3E%3Ccircle%20cx%3D%27128%27%20cy%3D%27188%27%20r%3D%2718%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27rgba%2814%2C116%2C144%2C0.35%29%27%3E%3Ccircle%20cx%3D%2784%27%20cy%3D%2752%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27196%27%20cy%3D%2780%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27140%27%20cy%3D%27108%27%20r%3D%275%27%2F%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%27188%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27168%27%20cy%3D%27156%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%27128%27%20cy%3D%27188%27%20r%3D%274%27%2F%3E%3Ccircle%20cx%3D%2752%27%20cy%3D%27104%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27208%27%20cy%3D%2788%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27224%27%20cy%3D%2752%27%20r%3D%273.5%27%2F%3E%3Ccircle%20cx%3D%27200%27%20cy%3D%27188%27%20r%3D%273.5%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),linear-gradient(135deg,#e8f0ec 0%,#eef3f8 55%,#e6efe9 100%);background-size:260px 260px,100% 100%}
 header{display:flex;align-items:center;gap:10px;padding:10px 14px;height:96px}nav{top:96px}
 .brandLogo{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:2px solid rgba(212,175,55,.85);background:#06231c}
@@ -757,18 +757,18 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.45</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.46</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
-<section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
+<section id=home class="tab on"><div class=homeBrand><div><h2>AinV Solution</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
 <p>First scan the network in <b>Device Management</b>, then total devices, cameras/NVR, ZK and free IPs will appear here.</p>
-<p>This is AinView desktop software - no browser needed. Data stays safe on this laptop, including after updates. <b>Note:</b> Site Vault entries saved in the old browser version do not appear here automatically - import your Excel/CSV file once in Site Vault.</p></section>
+<p>This is AinV Solution desktop software - no browser needed. Data stays safe on this laptop, including after updates. <b>Note:</b> Site Vault entries saved in the old browser version do not appear here automatically - import your Excel/CSV file once in Site Vault.</p></section>
 
 <section id=scanTab class=tab style=display:none><h2>Device Management</h2>
 Start IP <input id=sip value='192.168.1.1'> End IP <input id=eip value='192.168.1.254'><button onclick=doScanRange()>Scan Range</button><br>
 Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doScan()>Scan Network</button> <span class=msg id=scanmsg>Ready</span><br>
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
-<div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
+<div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinV Solution through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
 <section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.45</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
@@ -787,7 +787,7 @@ Cameras <input id=cams type=number value=12> Mbps each <input id=mbps type=numbe
 Days <input id=days type=number value=15> Watts/camera <input id=watts type=number value=12>
 <button onclick=calc()>Calculate</button><p id=calcout></p><div class=card><h3>Bandwidth Calculator</h3>Device <select id=bwType><option>IPC</option><option>NVR</option><option>DVR</option></select> Channels <input id=bwCh type=number value=16> Resolution <select id=bwRes><option value=1>720p</option><option value=2 selected>1080p</option><option value=3>3MP</option><option value=4>4MP</option><option value=5>5MP</option><option value=8>4K</option></select> FPS <input id=bwFps type=number value=25> Encoding <select id=bwEnc><option value=1>H.265</option><option value=1.8>H.264</option></select><button onclick=calcBandwidth()>Calculate</button><p id=bwOut></p></div><div class=card><h3>Disk Calculator</h3>Mode <select id=diskMode><option value=space>Recording Space</option><option value=time>Recording Time</option></select> Resolution <select id=diskRes><option value=1>720p</option><option value=2 selected>1080p</option><option value=4>4MP</option><option value=8>4K</option></select> Encoding <select id=diskEnc><option value=1>H.265</option><option value=1.8>H.264</option></select> FPS <input id=diskFps type=number value=25> Cameras <input id=diskCams type=number value=16> Days <input id=diskDays type=number value=30> HDD GB <input id=diskHdd type=number value=4000> Bitrate Mbps (0=auto) <input id=diskBitrate type=number value=0><button onclick=calcDisk()>Calculate</button><p id=diskOut></p></div><div class=card><h3>Focal Length Calculator</h3>Sensor <select id=focalSensor><option value=3.6>1/4 inch</option><option value=4.8 selected>1/3 inch</option><option value=5.6>1/2.8 inch</option><option value=5.9>1/2.7 inch</option><option value=6.4>1/2 inch</option><option value=7.2>1/1.8 inch</option></select> Object distance (m) <input id=focalDist type=number value=10> Object/scene width (m) <input id=focalWidth type=number value=5><button onclick=calcFocal()>Calculate</button><p id=focalOut></p></div><div class=card><h3>NVR Channel Calculator</h3>NVR number <input id=nvrNum type=number value=1> IPC number <input id=nvrIpc type=number value=16> Main Mbps <input id=nvrMain type=number value=4> Sub Mbps <input id=nvrSub type=number value=1><button onclick=calcNvrChannels()>Calculate</button><p id=nvrChOut></p></div><div class=card><h3>PoE Calculator</h3>Cameras <input id=poeCams type=number value=16> Watts/camera <input id=poeWatts type=number value=12> Switch budget W <input id=poeBudget type=number value=250><button onclick=calcPoe()>Calculate</button><p id=poeOut></p></div></section>
 
-<section id=nvrTab class=tab style=display:none><h2>NVR Camera Passwords</h2><p>Enter NVR admin details here only. Credentials are not saved, logged or uploaded; password field is cleared after connecting. Password is shown only if the NVR official API returns it in plaintext (Hikvision may). Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed by this NVR. No brute-force, decrypt, exploit or bypass.</p>IP <input id=nvrIp placeholder='192.168.1.100'> Brand <select id=nvrBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Port <input id=nvrPort type=number value=80> Username <input id=nvrUser value=admin> Password <input id=nvrPass type=password><button onclick=loadNvrCameras()>Connect and List Cameras</button><button onclick=clearNvr()>Clear</button><p id=nvrStatus></p><div id=nvrResults></div><h3>IP change / re-add guidance</h3><p>Note channel, camera IP, username and known password. Change camera IP in manufacturer tool or camera web page, then in NVR delete offline channel and re-add with new IP, same username/password, protocol and port. Test login before saving.</p></section><section id=resetTab class=tab style=display:none><h2>Device Reset Assistant</h2><p>Official reset only. AinView does not generate reset keys, crack passwords or bypass security.</p>Brand <select id=resetBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Device IP <input id=resetIp> Model <input id=resetModel> Serial <input id=resetSerial> MAC <input id=resetMac> Site/customer <input id=resetSite> Contact email <input id=resetEmail><button onclick=generateResetRequest()>Generate Reset Request</button><h3>XML request (.xml)</h3><textarea id=resetXml rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetXml')>Copy XML</button><h3>Text request (.txt)</h3><textarea id=resetTxt rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetTxt')>Copy Text</button><h3>Official steps</h3><p>Hikvision: SADP/HiTools select device, Forgot Password, export XML, email supplier/manufacturer with site proof, receive key/code, apply in SADP/HiTools, set new password.</p><p>Dahua IPC: ConfigTool/DMSS QR or Forgot Password, scan QR, email supplier/manufacturer with XML/details, receive code, apply in official tool. Dahua NVR: mainly local GUI Forgot Password flow / supplier support.</p><p>UNV: EZTools, QR/email or official form, or physical reset button if model supports it; apply received code in EZTools.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p>Other: supplier/manufacturer official support with serial/MAC/site proof.</p>Received reset key/code (reference only, not saved) <input id=resetKey style='width:60%'><button onclick=clearReset()>Clear Key and Request</button><p>If admin password is known, factory reset only via official device login/API with confirmation.</p></section><script>
+<section id=nvrTab class=tab style=display:none><h2>NVR Camera Passwords</h2><p>Enter NVR admin details here only. Credentials are not saved, logged or uploaded; password field is cleared after connecting. Password is shown only if the NVR official API returns it in plaintext (Hikvision may). Dahua/UNV/Wisenet/Hanwha/CP Plus: Password not exposed by this NVR. No brute-force, decrypt, exploit or bypass.</p>IP <input id=nvrIp placeholder='192.168.1.100'> Brand <select id=nvrBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Port <input id=nvrPort type=number value=80> Username <input id=nvrUser value=admin> Password <input id=nvrPass type=password><button onclick=loadNvrCameras()>Connect and List Cameras</button><button onclick=clearNvr()>Clear</button><p id=nvrStatus></p><div id=nvrResults></div><h3>IP change / re-add guidance</h3><p>Note channel, camera IP, username and known password. Change camera IP in manufacturer tool or camera web page, then in NVR delete offline channel and re-add with new IP, same username/password, protocol and port. Test login before saving.</p></section><section id=resetTab class=tab style=display:none><h2>Device Reset Assistant</h2><p>Official reset only. AinV Solution does not generate reset keys, crack passwords or bypass security.</p>Brand <select id=resetBrand><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select> Device IP <input id=resetIp> Model <input id=resetModel> Serial <input id=resetSerial> MAC <input id=resetMac> Site/customer <input id=resetSite> Contact email <input id=resetEmail><button onclick=generateResetRequest()>Generate Reset Request</button><h3>XML request (.xml)</h3><textarea id=resetXml rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetXml')>Copy XML</button><h3>Text request (.txt)</h3><textarea id=resetTxt rows=10 style='width:95%'></textarea><button onclick=copyResetText('resetTxt')>Copy Text</button><h3>Official steps</h3><p>Hikvision: SADP/HiTools select device, Forgot Password, export XML, email supplier/manufacturer with site proof, receive key/code, apply in SADP/HiTools, set new password.</p><p>Dahua IPC: ConfigTool/DMSS QR or Forgot Password, scan QR, email supplier/manufacturer with XML/details, receive code, apply in official tool. Dahua NVR: mainly local GUI Forgot Password flow / supplier support.</p><p>UNV: EZTools, QR/email or official form, or physical reset button if model supports it; apply received code in EZTools.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p>Other: supplier/manufacturer official support with serial/MAC/site proof.</p>Received reset key/code (reference only, not saved) <input id=resetKey style='width:60%'><button onclick=clearReset()>Clear Key and Request</button><p>If admin password is known, factory reset only via official device login/API with confirmation.</p></section><script>
 let DEV=[],FREE=[];
 async function j(u,o){let r=await fetch(u,o);return r.json()}
 function esc(x){return String(x??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -799,9 +799,9 @@ if(d.error){updmsg.textContent=d.error;return}
 NV_UPDATE_EXE=d.setup_url||d.exe_url||'';
 updmsg.textContent=d.update_available?('Update available: v'+d.latest+' (current v'+d.current+') - press the Download button'):('You are on the latest version v'+d.current+' \u2713');
 let db=document.getElementById('updDownloadBtn');if(db){db.style.display=d.update_available?'inline-block':'none';db.textContent='Download & Install v'+d.latest;}}
-async function downloadUpdateExe(){let db=document.getElementById('updDownloadBtn');if(db)db.disabled=true;updmsg.textContent='Downloading the update; AinView will install it and reopen...';
+async function downloadUpdateExe(){let db=document.getElementById('updDownloadBtn');if(db)db.disabled=true;updmsg.textContent='Downloading the update; AinV Solution will install it and reopen...';
 try{let d=await j('/api/update/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:NV_UPDATE_EXE})});
-updmsg.textContent=d.ok?(d.installing?'Download complete, the installer is running - AinView will close and reopen as the new version. Your data is safe.':('Download complete: '+d.path+' ('+Math.round(d.bytes/1024)+' KB).')):('Download failed: '+(d.error||'unknown'));}catch(e){updmsg.textContent='Download failed: '+e.message}
+updmsg.textContent=d.ok?(d.installing?'Download complete, the installer is running - AinV Solution will close and reopen as the new version. Your data is safe.':('Download complete: '+d.path+' ('+Math.round(d.bytes/1024)+' KB).')):('Download failed: '+(d.error||'unknown'));}catch(e){updmsg.textContent='Download failed: '+e.message}
 if(db)db.disabled=false}
 async function applyUpdate(){if(!confirm('Install the update? Your site data will stay safe.'))return;
 let d=await j('/api/update/apply',{method:'POST'});updmsg.textContent=d.note||d.error||'Done'}
@@ -864,14 +864,14 @@ async function loadAll(){let d=await j('/api/all');
 all.innerHTML='<h3>Sites</h3>'+d.sites.map(s=>`<p><b>${esc(s.name)}</b> - ${esc(s.location||'')}</p>`).join('')+
 '<h3>Saved Devices</h3>'+d.devices.map(x=>`<p>${esc(x.ip)} | ${esc(x.type||'')} | ${esc(x.model||'')} | ${esc(x.mac||'')}</p>`).join('')+
 '<h3>Faults</h3>'+d.faults.map(f=>`<p><b>${esc(f.title)}</b> - ${esc(f.solution||'')} (${esc(f.status)})</p>`).join('')}
-function $(i){return document.getElementById(i);}async function api(u,b){return j(u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined);}let nvrCams=[];let nvrBrand=''; async function discoverDevices(){$('discoveryOut').innerHTML='<p class=muted>Sending SADP and ONVIF discovery probes...</p>';try{let r=await api('/api/discover');discoveryDevices=r.devices||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';(r.devices||[]).forEach(d=>{h+=`<div class=item><b>${esc(d.source)} - ${esc(d.ip)}</b><div class=muted>Model: ${esc(d.model||'Unknown')}</div><div class=muted>Serial: ${esc(d.serial||'')}</div><div class=muted>MAC: ${esc(d.mac||'')}</div><div class=muted>Firmware: ${esc(d.firmware||'')}</div><div class=muted>Activation: ${esc(d.activation||'')}</div></div>`});$('discoveryOut').innerHTML=h;}catch(e){$('discoveryOut').innerHTML='<p class=muted>Discovery failed: '+esc(e.message)+'</p>';}} async function loadNvrCameras(){let ip=$('nvrIp').value.trim(),brand=$('nvrBrand').value,user=$('nvrUser').value.trim(),pass=$('nvrPass').value,port=+$('nvrPort').value||80;if(!ip||!user||!pass){$('nvrOut').innerHTML='<p class=muted>Enter NVR IP, username and admin password.</p>';return;}nvrBrand=brand;$('nvrOut').innerHTML='<p class=muted>Connecting to the NVR using its official API...</p>';try{let r=await api('/api/nvr/cameras',{brand,ip,port,user,password:pass});nvrCams=r.cameras||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';nvrCams.forEach((c,i)=>{h+=`<div class=item><b>Channel ${esc(c.channel||i+1)} - ${esc(c.ip||'')}</b><div class=muted>Username: ${esc(c.username||'')}</div><div class=muted>Password: ${c.exposed?esc(c.password||''):'Password not exposed by this NVR'}</div>${c.ip?`<button class='btn small' onclick='testCam(${i})'>Test Camera Login</button>`:''}<div class=muted id=nvrTest${i}></div></div>`});$('nvrOut').innerHTML=h;}catch(e){$('nvrOut').innerHTML='<p class=muted>Failed: '+esc(e.message)+'</p>';}$('nvrPass').value='';} function clearNvr(){$('nvrPass').value='';nvrCams=[];$('nvrOut').innerHTML='<p class=muted>Cleared. Credentials were not saved.</p>';} async function testCam(i){let c=nvrCams[i];if(!c)return;let el=$('nvrTest'+i);if(!c.exposed||!c.password){el.textContent='Password not exposed by this NVR, so a retrieved-password login test is not possible. Use the known camera password on the camera web page.';return;}el.textContent='Testing camera login...';try{let r=await api('/api/nvr/test',{brand:nvrBrand,ip:c.ip,port:c.port||80,user:c.username||'admin',password:c.password});el.textContent=(r.ok?'Login OK: ':'Login failed: ')+r.message;}catch(e){el.textContent='Login failed: '+e.message;}} function xesc(s){return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');} let resetDeviceOptions=[];let discoveryDevices=[];function setResetStatus(msg,ok){let s=$('resetStatus');if(s)s.innerHTML='<span style=color:'+(ok?'#4ade80':'#f87171')+'>'+esc(msg)+'</span>';}function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';if(t.indexOf('uniview')>=0||t.indexOf('unv')>=0)return 'UNV';return '';}function resetTextField(text,label){let t=String(text||'');let i=t.toLowerCase().indexOf(label);if(i<0)return '';let rest=t.slice(i+label.length);while(rest.length&&(rest.charAt(0)===':'||rest.charAt(0)==='='||rest.charAt(0)===' '))rest=rest.slice(1);let end=rest.length;[';',','].forEach(function(sep){let k=rest.indexOf(sep);if(k>=0&&k<end)end=k;});return rest.slice(0,end).trim();}function fillResetFromDevice(d,source){if(!d)return;$('resetIp').value=d.ip||'';$('resetModel').value=d.model||'';$('resetSerial').value=d.serial||'';if(d.mac)$('resetMac').value=d.mac;$('resetBrand').value=inferResetBrand(d.brandText||d.label||'');let missing=[];if(!$('resetBrand').value)missing.push('Brand');if(!$('resetIp').value.trim())missing.push('Device IP');if(!$('resetModel').value.trim())missing.push('Model');if(!$('resetSerial').value.trim())missing.push('Serial number');setResetStatus('Auto-filled from '+source+': '+d.label+(missing.length?'. Still required: '+missing.join(', ')+'.':'. All required fields are filled.'),!missing.length);}async function populateResetDevices(){let saved=[];try{let d=await j('/api/all');saved=d.devices||[];}catch(e){}resetDeviceOptions=[];(discoveryDevices||[]).forEach(function(d){resetDeviceOptions.push({label:'Discovered: '+(d.model||d.source||'Device')+' - '+(d.ip||''),ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.brand||'')+' '+(d.source||'')+' '+(d.model||'')});});(DEV||[]).forEach(function(d){resetDeviceOptions.push({label:'Scanned: '+(d.type||'Device')+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.hostname||'')+' '+(d.type||'')+' '+(d.model||'')});});saved.forEach(function(d){resetDeviceOptions.push({label:'Saved: '+(d.name||d.ip)+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:resetTextField(d.notes||'','serial'),mac:d.mac||'',brandText:(d.brand||'')+' '+(d.type||'')+' '+(d.name||'')+' '+(d.notes||'')});});let sel=$('resetDevicePick');if(!sel)return;let current=sel.value;let html='<option value=>Select saved / scanned device (optional)</option>';resetDeviceOptions.forEach(function(d,i){html+='<option value='+i+'>'+esc(d.label)+'</option>';});sel.innerHTML=html;if(current!==''&&resetDeviceOptions[Number(current)])sel.value=current;if(!$('resetIp').value.trim()&&resetDeviceOptions.length){sel.value='0';fillResetFromDevice(resetDeviceOptions[0],'your devices');}}function applyResetDevicePick(){let i=$('resetDevicePick').value;if(i==='')return;fillResetFromDevice(resetDeviceOptions[Number(i)],'selected device');}function validResetIp(ip){let p=String(ip||'').split('.');return p.length===4&&p.every(function(x){return x!==''&&Number(x)>=0&&Number(x)<=255;});}function validateResetRequest(brand,ip,model,serial){let missing=[];if(!brand)missing.push(['Brand','resetBrand']);if(!ip)missing.push(['Device IP','resetIp']);if(!model)missing.push(['Model','resetModel']);if(!serial)missing.push(['Serial number','resetSerial']);if(missing.length){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please fill required field(s) before generating: '+missing.map(function(m){return m[0];}).join(', ')+'.',false);$(missing[0][1]).focus();return false;}if(!validResetIp(ip)){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please enter a valid Device IP address (for example 192.168.1.64) before generating.',false);$('resetIp').focus();return false;}return true;}function generateResetRequest(){let brand=$('resetBrand').value,ip=$('resetIp').value.trim(),model=$('resetModel').value.trim(),serial=$('resetSerial').value.trim(),mac=$('resetMac').value.trim(),site=$('resetSite').value.trim(),email=$('resetEmail').value.trim(),date=new Date().toISOString(),nl=String.fromCharCode(10);$('resetXml').value='<?xml version="1.0" encoding="UTF-8"?>'+nl+'<ResetRequest>'+nl+'  <Brand>'+xesc(brand)+'</Brand>'+nl+'  <DeviceIP>'+xesc(ip)+'</DeviceIP>'+nl+'  <Model>'+xesc(model)+'</Model>'+nl+'  <SerialNumber>'+xesc(serial)+'</SerialNumber>'+nl+'  <MAC>'+xesc(mac)+'</MAC>'+nl+'  <SiteCustomer>'+xesc(site)+'</SiteCustomer>'+nl+'  <ContactEmail>'+xesc(email)+'</ContactEmail>'+nl+'  <Date>'+date+'</Date>'+nl+'  <Note>Official password reset request. Please provide the manufacturer reset key/code or official reset instructions.</Note>'+nl+'</ResetRequest>';$('resetTxt').value='AinView Device Reset Request'+nl+'Date: '+date+nl+'Brand: '+brand+nl+'Device IP: '+ip+nl+'Model: '+model+nl+'Serial Number: '+serial+nl+'MAC: '+mac+nl+'Site/Customer: '+site+nl+'Contact Email: '+email+nl+nl+'Please provide the official manufacturer reset key/code or reset instructions for this devices. This request was prepared for the supplier/manufacturer official reset process.';} function copyResetText(which){let t=$(which===0||which==='resetXml'?'resetXml':'resetTxt');if(!t||!t.value.trim()){setResetStatus('Generate the reset request first, then copy it.',false);return;}t.select();try{document.execCommand('copy');alert('Copied. Paste it into an email or save it as a '+(which==0?'.xml':'.txt')+' file.');}catch(e){alert('Select the text and copy it manually.');}} function clearReset(){$('resetKey').value='';$('resetXml').value='';$('resetTxt').value='';let s=$('resetStatus');if(s)s.innerHTML='';} function recBitrate(base,enc,fps){let v=(parseFloat(base)||2)*((parseFloat(fps)||25)/25);if(enc=='H.264')v*=1.8;return v;} function calcBandwidth(){let ch=parseFloat($('bwChannels').value)||0,per=recBitrate($('bwRes').value,$('bwEnc').value,$('bwFps').value),total=per*ch;$('bwOut').textContent=$('bwType').value+': recommended '+per.toFixed(2)+' Mbps per channel, total '+total.toFixed(2)+' Mbps, with 20% headroom '+(total*1.2).toFixed(2)+' Mbps incoming.';} function calcDisk(){let manual=parseFloat($('diskBitrate').value)||0,per=manual>0?manual:recBitrate($('diskRes').value,$('diskEnc').value,$('diskFps').value),cams=parseFloat($('diskCams').value)||0;if($('diskMode').value=='time'){let hdd=parseFloat($('diskHdd').value)||0,days=(per*cams)>0?(hdd*1000*8)/(per*cams*86400):0;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras, '+hdd+' GB records about '+days.toFixed(1)+' days ('+(days*24).toFixed(0)+' hours).';}else{let d=parseFloat($('diskDays').value)||0,gb=per*cams*d*86400/8/1000;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras for '+d+' days: about '+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB). Add 10-20% margin.';}} function calcFocal(){let sensor=parseFloat($('focalSensor').value)||5.6,dist=parseFloat($('focalDist').value)||0,width=parseFloat($('focalWidth').value)||0;if(!dist||!width){$('focalOut').textContent='Enter object distance and scene width.';return;}let f=sensor*dist/width,fov=2*Math.atan(sensor/(2*f))*180/Math.PI,lenses=[2.8,3.6,4,6,8,12,16,25],near=lenses[0];lenses.forEach(x=>{if(Math.abs(x-f)<Math.abs(near-f))near=x;});$('focalOut').textContent='Focal length about '+f.toFixed(1)+' mm (nearest common lens '+near+' mm), horizontal view about '+fov.toFixed(0)+' degrees.';} function calcNvrChannels(){let nvrs=parseFloat($('nvrCalcNvrs').value)||1,ipcs=parseFloat($('nvrCalcIpcs').value)||0,total=ipcs*((parseFloat($('nvrCalcMain').value)||0)+(parseFloat($('nvrCalcSub').value)||0));$('nvrCalcOut').textContent='Total incoming bandwidth about '+total.toFixed(2)+' Mbps for '+ipcs+' IPCs, about '+(total/nvrs).toFixed(2)+' Mbps and '+Math.ceil(ipcs/nvrs)+' channels per NVR. Add 20% headroom: '+(total*1.2).toFixed(2)+' Mbps.';} function calcPoe(){let total=(parseFloat($('poeCams').value)||0)*(parseFloat($('poeWatts').value)||0),budget=parseFloat($('poeBudget').value)||0;$('poeOut').textContent='Total PoE load '+total.toFixed(1)+' W, budget '+budget+' W, remaining '+(budget-total).toFixed(1)+' W - '+(total<=budget?'OK':'OVER BUDGET, use a larger PoE switch or split cameras')+'.';} function calc(){let c=+cams.value,m=+mbps.value,d=+days.value,w=+watts.value;
+function $(i){return document.getElementById(i);}async function api(u,b){return j(u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined);}let nvrCams=[];let nvrBrand=''; async function discoverDevices(){$('discoveryOut').innerHTML='<p class=muted>Sending SADP and ONVIF discovery probes...</p>';try{let r=await api('/api/discover');discoveryDevices=r.devices||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';(r.devices||[]).forEach(d=>{h+=`<div class=item><b>${esc(d.source)} - ${esc(d.ip)}</b><div class=muted>Model: ${esc(d.model||'Unknown')}</div><div class=muted>Serial: ${esc(d.serial||'')}</div><div class=muted>MAC: ${esc(d.mac||'')}</div><div class=muted>Firmware: ${esc(d.firmware||'')}</div><div class=muted>Activation: ${esc(d.activation||'')}</div></div>`});$('discoveryOut').innerHTML=h;}catch(e){$('discoveryOut').innerHTML='<p class=muted>Discovery failed: '+esc(e.message)+'</p>';}} async function loadNvrCameras(){let ip=$('nvrIp').value.trim(),brand=$('nvrBrand').value,user=$('nvrUser').value.trim(),pass=$('nvrPass').value,port=+$('nvrPort').value||80;if(!ip||!user||!pass){$('nvrOut').innerHTML='<p class=muted>Enter NVR IP, username and admin password.</p>';return;}nvrBrand=brand;$('nvrOut').innerHTML='<p class=muted>Connecting to the NVR using its official API...</p>';try{let r=await api('/api/nvr/cameras',{brand,ip,port,user,password:pass});nvrCams=r.cameras||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';nvrCams.forEach((c,i)=>{h+=`<div class=item><b>Channel ${esc(c.channel||i+1)} - ${esc(c.ip||'')}</b><div class=muted>Username: ${esc(c.username||'')}</div><div class=muted>Password: ${c.exposed?esc(c.password||''):'Password not exposed by this NVR'}</div>${c.ip?`<button class='btn small' onclick='testCam(${i})'>Test Camera Login</button>`:''}<div class=muted id=nvrTest${i}></div></div>`});$('nvrOut').innerHTML=h;}catch(e){$('nvrOut').innerHTML='<p class=muted>Failed: '+esc(e.message)+'</p>';}$('nvrPass').value='';} function clearNvr(){$('nvrPass').value='';nvrCams=[];$('nvrOut').innerHTML='<p class=muted>Cleared. Credentials were not saved.</p>';} async function testCam(i){let c=nvrCams[i];if(!c)return;let el=$('nvrTest'+i);if(!c.exposed||!c.password){el.textContent='Password not exposed by this NVR, so a retrieved-password login test is not possible. Use the known camera password on the camera web page.';return;}el.textContent='Testing camera login...';try{let r=await api('/api/nvr/test',{brand:nvrBrand,ip:c.ip,port:c.port||80,user:c.username||'admin',password:c.password});el.textContent=(r.ok?'Login OK: ':'Login failed: ')+r.message;}catch(e){el.textContent='Login failed: '+e.message;}} function xesc(s){return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');} let resetDeviceOptions=[];let discoveryDevices=[];function setResetStatus(msg,ok){let s=$('resetStatus');if(s)s.innerHTML='<span style=color:'+(ok?'#4ade80':'#f87171')+'>'+esc(msg)+'</span>';}function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';if(t.indexOf('uniview')>=0||t.indexOf('unv')>=0)return 'UNV';return '';}function resetTextField(text,label){let t=String(text||'');let i=t.toLowerCase().indexOf(label);if(i<0)return '';let rest=t.slice(i+label.length);while(rest.length&&(rest.charAt(0)===':'||rest.charAt(0)==='='||rest.charAt(0)===' '))rest=rest.slice(1);let end=rest.length;[';',','].forEach(function(sep){let k=rest.indexOf(sep);if(k>=0&&k<end)end=k;});return rest.slice(0,end).trim();}function fillResetFromDevice(d,source){if(!d)return;$('resetIp').value=d.ip||'';$('resetModel').value=d.model||'';$('resetSerial').value=d.serial||'';if(d.mac)$('resetMac').value=d.mac;$('resetBrand').value=inferResetBrand(d.brandText||d.label||'');let missing=[];if(!$('resetBrand').value)missing.push('Brand');if(!$('resetIp').value.trim())missing.push('Device IP');if(!$('resetModel').value.trim())missing.push('Model');if(!$('resetSerial').value.trim())missing.push('Serial number');setResetStatus('Auto-filled from '+source+': '+d.label+(missing.length?'. Still required: '+missing.join(', ')+'.':'. All required fields are filled.'),!missing.length);}async function populateResetDevices(){let saved=[];try{let d=await j('/api/all');saved=d.devices||[];}catch(e){}resetDeviceOptions=[];(discoveryDevices||[]).forEach(function(d){resetDeviceOptions.push({label:'Discovered: '+(d.model||d.source||'Device')+' - '+(d.ip||''),ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.brand||'')+' '+(d.source||'')+' '+(d.model||'')});});(DEV||[]).forEach(function(d){resetDeviceOptions.push({label:'Scanned: '+(d.type||'Device')+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.hostname||'')+' '+(d.type||'')+' '+(d.model||'')});});saved.forEach(function(d){resetDeviceOptions.push({label:'Saved: '+(d.name||d.ip)+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:resetTextField(d.notes||'','serial'),mac:d.mac||'',brandText:(d.brand||'')+' '+(d.type||'')+' '+(d.name||'')+' '+(d.notes||'')});});let sel=$('resetDevicePick');if(!sel)return;let current=sel.value;let html='<option value=>Select saved / scanned device (optional)</option>';resetDeviceOptions.forEach(function(d,i){html+='<option value='+i+'>'+esc(d.label)+'</option>';});sel.innerHTML=html;if(current!==''&&resetDeviceOptions[Number(current)])sel.value=current;if(!$('resetIp').value.trim()&&resetDeviceOptions.length){sel.value='0';fillResetFromDevice(resetDeviceOptions[0],'your devices');}}function applyResetDevicePick(){let i=$('resetDevicePick').value;if(i==='')return;fillResetFromDevice(resetDeviceOptions[Number(i)],'selected device');}function validResetIp(ip){let p=String(ip||'').split('.');return p.length===4&&p.every(function(x){return x!==''&&Number(x)>=0&&Number(x)<=255;});}function validateResetRequest(brand,ip,model,serial){let missing=[];if(!brand)missing.push(['Brand','resetBrand']);if(!ip)missing.push(['Device IP','resetIp']);if(!model)missing.push(['Model','resetModel']);if(!serial)missing.push(['Serial number','resetSerial']);if(missing.length){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please fill required field(s) before generating: '+missing.map(function(m){return m[0];}).join(', ')+'.',false);$(missing[0][1]).focus();return false;}if(!validResetIp(ip)){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please enter a valid Device IP address (for example 192.168.1.64) before generating.',false);$('resetIp').focus();return false;}return true;}function generateResetRequest(){let brand=$('resetBrand').value,ip=$('resetIp').value.trim(),model=$('resetModel').value.trim(),serial=$('resetSerial').value.trim(),mac=$('resetMac').value.trim(),site=$('resetSite').value.trim(),email=$('resetEmail').value.trim(),date=new Date().toISOString(),nl=String.fromCharCode(10);$('resetXml').value='<?xml version="1.0" encoding="UTF-8"?>'+nl+'<ResetRequest>'+nl+'  <Brand>'+xesc(brand)+'</Brand>'+nl+'  <DeviceIP>'+xesc(ip)+'</DeviceIP>'+nl+'  <Model>'+xesc(model)+'</Model>'+nl+'  <SerialNumber>'+xesc(serial)+'</SerialNumber>'+nl+'  <MAC>'+xesc(mac)+'</MAC>'+nl+'  <SiteCustomer>'+xesc(site)+'</SiteCustomer>'+nl+'  <ContactEmail>'+xesc(email)+'</ContactEmail>'+nl+'  <Date>'+date+'</Date>'+nl+'  <Note>Official password reset request. Please provide the manufacturer reset key/code or official reset instructions.</Note>'+nl+'</ResetRequest>';$('resetTxt').value='AinV Solution Device Reset Request'+nl+'Date: '+date+nl+'Brand: '+brand+nl+'Device IP: '+ip+nl+'Model: '+model+nl+'Serial Number: '+serial+nl+'MAC: '+mac+nl+'Site/Customer: '+site+nl+'Contact Email: '+email+nl+nl+'Please provide the official manufacturer reset key/code or reset instructions for this devices. This request was prepared for the supplier/manufacturer official reset process.';} function copyResetText(which){let t=$(which===0||which==='resetXml'?'resetXml':'resetTxt');if(!t||!t.value.trim()){setResetStatus('Generate the reset request first, then copy it.',false);return;}t.select();try{document.execCommand('copy');alert('Copied. Paste it into an email or save it as a '+(which==0?'.xml':'.txt')+' file.');}catch(e){alert('Select the text and copy it manually.');}} function clearReset(){$('resetKey').value='';$('resetXml').value='';$('resetTxt').value='';let s=$('resetStatus');if(s)s.innerHTML='';} function recBitrate(base,enc,fps){let v=(parseFloat(base)||2)*((parseFloat(fps)||25)/25);if(enc=='H.264')v*=1.8;return v;} function calcBandwidth(){let ch=parseFloat($('bwChannels').value)||0,per=recBitrate($('bwRes').value,$('bwEnc').value,$('bwFps').value),total=per*ch;$('bwOut').textContent=$('bwType').value+': recommended '+per.toFixed(2)+' Mbps per channel, total '+total.toFixed(2)+' Mbps, with 20% headroom '+(total*1.2).toFixed(2)+' Mbps incoming.';} function calcDisk(){let manual=parseFloat($('diskBitrate').value)||0,per=manual>0?manual:recBitrate($('diskRes').value,$('diskEnc').value,$('diskFps').value),cams=parseFloat($('diskCams').value)||0;if($('diskMode').value=='time'){let hdd=parseFloat($('diskHdd').value)||0,days=(per*cams)>0?(hdd*1000*8)/(per*cams*86400):0;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras, '+hdd+' GB records about '+days.toFixed(1)+' days ('+(days*24).toFixed(0)+' hours).';}else{let d=parseFloat($('diskDays').value)||0,gb=per*cams*d*86400/8/1000;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras for '+d+' days: about '+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB). Add 10-20% margin.';}} function calcFocal(){let sensor=parseFloat($('focalSensor').value)||5.6,dist=parseFloat($('focalDist').value)||0,width=parseFloat($('focalWidth').value)||0;if(!dist||!width){$('focalOut').textContent='Enter object distance and scene width.';return;}let f=sensor*dist/width,fov=2*Math.atan(sensor/(2*f))*180/Math.PI,lenses=[2.8,3.6,4,6,8,12,16,25],near=lenses[0];lenses.forEach(x=>{if(Math.abs(x-f)<Math.abs(near-f))near=x;});$('focalOut').textContent='Focal length about '+f.toFixed(1)+' mm (nearest common lens '+near+' mm), horizontal view about '+fov.toFixed(0)+' degrees.';} function calcNvrChannels(){let nvrs=parseFloat($('nvrCalcNvrs').value)||1,ipcs=parseFloat($('nvrCalcIpcs').value)||0,total=ipcs*((parseFloat($('nvrCalcMain').value)||0)+(parseFloat($('nvrCalcSub').value)||0));$('nvrCalcOut').textContent='Total incoming bandwidth about '+total.toFixed(2)+' Mbps for '+ipcs+' IPCs, about '+(total/nvrs).toFixed(2)+' Mbps and '+Math.ceil(ipcs/nvrs)+' channels per NVR. Add 20% headroom: '+(total*1.2).toFixed(2)+' Mbps.';} function calcPoe(){let total=(parseFloat($('poeCams').value)||0)*(parseFloat($('poeWatts').value)||0),budget=parseFloat($('poeBudget').value)||0;$('poeOut').textContent='Total PoE load '+total.toFixed(1)+' W, budget '+budget+' W, remaining '+(budget-total).toFixed(1)+' W - '+(total<=budget?'OK':'OVER BUDGET, use a larger PoE switch or split cameras')+'.';} function calc(){let c=+cams.value,m=+mbps.value,d=+days.value,w=+watts.value;
 let bw=c*m,spare=bw*1.2,gb=m*10.8*c*d,poe=c*w;
 calcout.innerHTML=`Total bandwidth: <b>${bw} Mbps</b> (with 20% spare: <b>${spare.toFixed(1)} Mbps</b>)<br>`+
 `Storage for ${d} days: <b>${Math.round(gb).toLocaleString()} GB</b> (about ${(gb/1000).toFixed(1)} TB) - use a larger disk than this<br>`+
 `PoE total: <b>${poe} W</b> - use a switch with more watts than this`}
 checkUpdate();</script><script>/*netvora-extra-marker*/
 </script><script>/*SITE_VAULT_START*/
-/* AinView Site Vault v1.5.12.7
+/* AinV Solution Site Vault v1.5.12.7
    Local-only encrypted site credentials.
    - Vault and share files: AES-GCM-256, key derived with PBKDF2-SHA256.
    - PIN and plaintext passwords are never written to localStorage or files.
@@ -903,7 +903,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   }
   function subtle() {
     if (typeof crypto !== 'undefined' && crypto.subtle) return crypto.subtle;
-    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the AinView Android app.');
+    throw new Error('Secure crypto is not available here. On the laptop open http://127.0.0.1:8765 (not the LAN IP), or use the AinV Solution Android app.');
   }
   function randomBytes(n) {
     var arr = new Uint8Array(n);
@@ -932,7 +932,7 @@ checkUpdate();</script><script>/*netvora-extra-marker*/
   }
   async function decryptJson(pin, envelope) {
     if (!envelope || !envelope.salt || !envelope.iv || !envelope.data) {
-      throw new Error('This does not look like an AinView vault/share file.');
+      throw new Error('This does not look like an AinV Solution vault/share file.');
     }
     var key = await deriveKey(pin, b64decode(envelope.salt), envelope.iterations || ITERATIONS);
     var plain;
@@ -2462,7 +2462,7 @@ async function savePreview() {
       el('nvSharePin').value = ''; el('nvSharePin2').value = '';
       var sitePart = entries.length && entries.every(function (e) { return e.site === entries[0].site; })
         ? entries[0].site.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'selected-sites';
-      downloadText('AinView-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
+      downloadText('AinV-Solution-' + (sitePart || 'sites') + '.netvora', JSON.stringify(env, null, 2));
     } catch (e) { status(e.message, false); }
   }
   async function openShareFile(input) {
@@ -2477,7 +2477,7 @@ async function savePreview() {
     try {
       var text = await readFile(state.pendingShareFile);
       var env = JSON.parse(text);
-      if (env.format !== 'netvora-share') throw new Error('This is not an AinView share file.');
+      if (env.format !== 'netvora-share') throw new Error('This is not an AinV Solution share file.');
       var data = await decryptJson(pin, env);
       state.shared = (data.entries || []).map(normalizeEntry);
       el('nvOpenSharePin').value = '';
@@ -2770,7 +2770,7 @@ document.addEventListener('DOMContentLoaded',()=>{let scan=document.getElementBy
 </script>"""
 
 
-# --- AinV Ai standalone: shared data between AinView and AinV Ai windows ---
+# --- AinV Ai standalone: shared data between AinV Solution and AinV Ai windows ---
 # Both apps are separate processes (closing one never kills the other) but
 # share %APPDATA%\AinView: same DB, and these prefs (Gemini key, learned
 # answers, language/voice, ENCRYPTED Site Vault envelope only - never a
@@ -2843,7 +2843,7 @@ def ai_startup_set(enabled):
 STANDALONE_JS = """<script>
 /* AinV Ai standalone sync + Start-with-Windows toggle (laptop only).
    Shared prefs: Gemini key/learned/language/voice + encrypted vault
-   envelope sync between AinView and AinV Ai windows via local backend. */
+   envelope sync between AinV Solution and AinV Ai windows via local backend. */
 (function(){
  var KEYS=['ainv_gemini_key','ainv_gemini_model','ainv_learned','ainv_voice_name','ainv_voice_on','netvora_site_vault_v1'];
  var snap={};
@@ -2889,7 +2889,7 @@ STANDALONE_JS = """<script>
 </script>"""
 
 AI_ONLY_JS = """<script>
-/* Standalone AinV Ai window: sirf Ai, poori window. AinView ke pages
+/* Standalone AinV Ai window: sirf Ai, poori window. AinV Solution ke pages
    is window mein nahi dikhte; data/key/vault wohi shared hai. */
 (function(){
  var st=document.createElement('style');
@@ -2953,7 +2953,7 @@ window.AINVIEW_TEMPORARY=true;
   overlay=el('div','position:fixed;inset:0;z-index:100000;background:#06231c;'+
    'display:flex;align-items:center;justify-content:center;padding:20px');
   var box=el('div','background:#fff;border-radius:16px;padding:28px;max-width:380px;width:100%;text-align:center');
-  box.appendChild(el('h2','margin:0 0 6px;color:#0b2e25','AinView Temporary Mode'));
+  box.appendChild(el('h2','margin:0 0 6px;color:#0b2e25','AinV Solution Temporary Mode'));
   box.appendChild(el('p','color:#475569;margin:0 0 16px',
    pinSet?'Enter the PIN. The software will not open without it.'
          :'First time: set your PIN. This PIN is only for this session and ends when you close.'));
@@ -2992,11 +2992,11 @@ window.AINVIEW_TEMPORARY=true;
    x.onclick=fn;b.appendChild(x);return x;}
   mk('Lock',function(){post('/api/temp/lock').then(function(){showLock(true);});});
   mk('Close and delete data',function(){
-   if(!confirm('Close AinView? All data from this session will be deleted.'))return;
+   if(!confirm('Close AinV Solution? All data from this session will be deleted.'))return;
    post('/api/temp/exit',{delete_file:false}).then(function(){
     document.body.innerHTML='<p style="padding:40px;font-size:18px">Closed. Data has been deleted.</p>';});});
   mk('Close and delete the file too',function(){
-   if(!confirm('Close AinView and delete the AinView file from this laptop too?'))return;
+   if(!confirm('Close AinV Solution and delete the AinV Solution file from this laptop too?'))return;
    post('/api/temp/exit',{delete_file:true}).then(function(d){
     document.body.innerHTML='<p style="padding:40px;font-size:18px">Closed. Data has been deleted. '+
      ((d&&d.message)||'')+'</p>';});});
@@ -3038,7 +3038,7 @@ TEMP_CARD_JS = r"""<script>
   card.style.cssText='border:1px solid #d7e3ef;border-radius:14px;padding:16px;margin:14px 0;background:#fff';
   card.innerHTML='<h3 style="margin:0 0 6px">Temporary Mode</h3>'+
    '<p style="color:#475569;margin:0 0 10px">To run it on a colleague\'s laptop over AnyDesk: '+
-   'Send the AinView file there and run <b>AinView.exe --temporary</b>. A PIN will be required, nothing will be saved, '+
+   'Send the AinV Solution file there and run <b>AinV-Solution.exe --temporary</b>. A PIN will be required, nothing will be saved, '+
    'data will be deleted on close.</p>'+
    '<input id=tempPin1 type=password inputmode=numeric placeholder="Temporary PIN" autocomplete=off> '+
    '<input id=tempPin2 type=password inputmode=numeric placeholder="PIN again" autocomplete=off> '+
@@ -3087,13 +3087,13 @@ class H(BaseHTTPRequestHandler):
                 html = html + TEMP_CARD_JS
             html = html + STANDALONE_JS
             if u.path == "/ai":
-                html = html.replace("<title>AinView</title>", "<title>AinV Ai</title>")
+                html = html.replace("<title>AinV Solution</title>", "<title>AinV Ai</title>")
                 html = html + AI_ONLY_JS
             b = html.encode(); self.send_response(200)
             self.send_header("Content-Type","text/html; charset=utf-8")
             self.send_header("Cache-Control","no-store")  # WebView must never serve a stale UI after update
             self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b); return
-        if u.path == "/api/version": self.send_json({"name":"AinView","version":VERSION,"version_code":VERSION_CODE}); return
+        if u.path == "/api/version": self.send_json({"name":"AinV Solution","version":VERSION,"version_code":VERSION_CODE}); return
         if u.path in ("/api/discover","/api/update/check"): self.send_json(discover_sadp_onvif() if u.path=="/api/discover" else check_update()); return
         if u.path == "/api/scan":
             try:
@@ -3193,8 +3193,8 @@ class H(BaseHTTPRequestHandler):
                     self.send_json({"error":"The update link did not look safe, so it was blocked."},400); return
                 dest_dir = os.path.join(os.path.expanduser("~"), "Downloads")
                 os.makedirs(dest_dir, exist_ok=True)
-                is_setup = url.endswith("AinView-Setup.exe")
-                dest = os.path.join(dest_dir, "AinView-Setup-v%s.exe" % (info.get("latest") or "update") if is_setup else "AinView-v%s.exe" % (info.get("latest") or "update"))
+                is_setup = url.endswith("AinV-Solution-Setup.exe") or url.endswith("AinView-Setup.exe")
+                dest = os.path.join(dest_dir, "AinV-Solution-Setup-v%s.exe" % (info.get("latest") or "update") if is_setup else "AinV-Solution-v%s.exe" % (info.get("latest") or "update"))
                 total = 0
                 with urllib.request.urlopen(url, timeout=60) as r, open(dest + ".part","wb") as f:
                     while True:
@@ -3214,7 +3214,7 @@ class H(BaseHTTPRequestHandler):
                 self.send_json({"ok":True,"path":dest,"bytes":total}); return
             if u.path.startswith("/api/laptop/"):
                 if laptop_tools is None:
-                    self.send_json({"ok":False,"message":"Laptop control is not available in this install; download the latest AinView.exe."}); return
+                    self.send_json({"ok":False,"message":"Laptop control is not available in this install; download the latest AinV-Solution.exe."}); return
                 if u.path == "/api/laptop/diagnose": self.send_json(laptop_tools.diagnose()); return
                 if u.path == "/api/laptop/app-check": self.send_json(laptop_tools.app_check(data.get("name",""))); return
                 if u.path == "/api/laptop/network": self.send_json(laptop_tools.network_check()); return
@@ -3222,7 +3222,7 @@ class H(BaseHTTPRequestHandler):
                     self.send_json(laptop_tools.do_action(data.get("action",""), data.get("target",""), data.get("confirm") is True, data.get("content",""))); return
                 if u.path.startswith("/api/laptop/fc/"):
                     if full_control is None:
-                        self.send_json({"ok":False,"message":"Full Control is not available in this install; download the latest AinView.exe."}); return
+                        self.send_json({"ok":False,"message":"Full Control is not available in this install; download the latest AinV-Solution.exe."}); return
                     if u.path == "/api/laptop/fc/start": self.send_json(full_control.start(data.get("task",""))); return
                     if u.path == "/api/laptop/fc/stop": self.send_json(full_control.stop(data.get("reason","user"))); return
                     if u.path == "/api/laptop/fc/status": self.send_json(full_control.status()); return
@@ -3318,7 +3318,7 @@ class H(BaseHTTPRequestHandler):
 _instance_lock = None
 
 def _single_instance():
-    """True if we are the first AinView; else focus the open window."""
+    """True if we are the first AinV Solution; else focus the open window."""
     global _instance_lock
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -3328,7 +3328,7 @@ def _single_instance():
         if platform.system() == "Windows":
             try:
                 import ctypes
-                hwnd = ctypes.windll.user32.FindWindowW(None, "AinView")
+                hwnd = ctypes.windll.user32.FindWindowW(None, "AinV Solution")
                 if hwnd:
                     ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
                     ctypes.windll.user32.SetForegroundWindow(hwnd)
@@ -3390,13 +3390,13 @@ def run_desktop():
     except Exception:
         # WebView2/pywebview unavailable: tell the user plainly instead of
         # silently opening a browser.
-        msg = ("The AinView desktop window could not open. Microsoft Edge "
-               "WebView2 Runtime is needed - install it and run AinView again: "
+        msg = ("The AinV Solution desktop window could not open. Microsoft Edge "
+               "WebView2 Runtime is needed - install it and run AinV Solution again: "
                "https://developer.microsoft.com/microsoft-edge/webview2/")
         if platform.system() == "Windows":
             try:
                 import ctypes
-                ctypes.windll.user32.MessageBoxW(0, msg, "AinView", 0x10)
+                ctypes.windll.user32.MessageBoxW(0, msg, "AinV Solution", 0x10)
             except Exception:
                 print(msg)
         else:
@@ -3405,7 +3405,7 @@ def run_desktop():
         return
     _ws = load_window_state("ainview", 1100, 760)
     _win = webview.create_window(
-        "AinView", "http://127.0.0.1:%d/" % port,
+        "AinV Solution", "http://127.0.0.1:%d/" % port,
         width=_ws["width"], height=_ws["height"],
         x=_ws.get("x"), y=_ws.get("y"), min_size=(800, 540))
     watch_window_state("ainview", _win)
@@ -3423,7 +3423,7 @@ if __name__ == "__main__":
         import ainv_ai; ainv_ai.run()
     elif "--browser" in sys.argv:
         db().close()
-        print("AinView v%s (dev browser mode)" % VERSION)
+        print("AinV Solution v%s (dev browser mode)" % VERSION)
         print("On the laptop:  http://127.0.0.1:8765")
         try:
             ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()

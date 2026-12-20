@@ -1,4 +1,4 @@
-/* AinView NVR Compare v1.5.12.35 (original code).
+/* AinV Solution NVR Compare v1.5.12.46 (original code).
    Import an NVR camera list (Excel .xlsx sheets "NVR 1".."NVR 5" with
    columns No | Status | IP | Name | Model | Serial Number, or CSV / pasted
    rows), keep it only on this device (localStorage), and compare it with
@@ -903,7 +903,7 @@ function totalReportSheets(snapshots,entries,compareResult,meta){
   var simulated=!!meta.simulated||snaps.some(function(x){return x.simulated;});
   var dateOnly=s(date).slice(0,10);
   var summary=[];
-  summary.push(['AinView — Total Report'+(simulated?'  (SIMULATED DATA — test sample)':'')]);
+  summary.push(['AinV Solution — Total Report'+(simulated?'  (SIMULATED DATA — test sample)':'')]);
   summary.push(['Site: '+(site||'N/A')+'    Date: '+dateOnly]);
   summary.push(['NVR','Brand','Model','Serial','Firmware / Version','IP','Channels','Added','Live','Offline','Empty',
      'HDD Health','HDD Capacity (GB)','HDD Free (GB)','Backup Days','Collected At']);
@@ -1082,7 +1082,7 @@ function buildSitePdfData(name,rec,sum){
   }
   /* Summary page */
   var ops=[];
-  headerBlock(ops,'AinView Site Report — '+name,
+  headerBlock(ops,'AinV Solution Site Report — '+name,
     'Date: '+date+(rec.location?'    Location: '+rec.location:'')+
     '    Channels: '+layTot.capacity+'    Added: '+layTot.added+'    Live: '+layTot.live+
     '    Offline: '+layTot.offline+'    Empty: '+layTot.empty+
@@ -1148,7 +1148,7 @@ function buildSitePdfData(name,rec,sum){
   var pageIds=[];
   pages.forEach(function(pageOps,pi){
     var stream=pageOps.join('\n')+'\n0.35 0.35 0.35 rg BT /F1 9 Tf '+(W/2-40)+' 22 Td (Page '+(pi+1)+' of '+pages.length+') Tj ET'+
-      '\nBT /F1 9 Tf '+M+' 22 Td (AinView — '+pdfEsc2(name)+') Tj ET';
+      '\nBT /F1 9 Tf '+M+' 22 Td (AinV Solution — '+pdfEsc2(name)+') Tj ET';
     var contentId=obj('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
     pageIds.push(obj('<< /Type /Page /Parent PAGES_ID /MediaBox [0 0 '+W+' '+H+'] '+
       '/Resources << /Font << /F1 '+fontId+' 0 R /F2 '+fontBId+' 0 R >> >> /Contents '+contentId+' 0 R >>'));

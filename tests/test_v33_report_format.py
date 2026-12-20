@@ -1,4 +1,4 @@
-"""v1.5.12.44: proper styled Excel table + PDF table grid reports."""
+"""v1.5.12.46: proper styled Excel table + PDF table grid reports."""
 import io, json, pathlib, subprocess, zipfile
 import openpyxl
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -46,7 +46,7 @@ assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'NVR 3', 'NVR 4', 'NVR 5',
 z = zipfile.ZipFile('/tmp/v33.xlsx')
 assert 'xl/styles.xml' in z.namelist()
 ws = wb['Summary']
-assert ws['A1'].value.startswith('AinView') and ws['A1'].font.bold and ws['A1'].font.sz == 16
+assert ws['A1'].value.startswith('AinV Solution') and ws['A1'].font.bold and ws['A1'].font.sz == 16
 assert 'Channels: 320' in ws['A2'].value and 'Added: 297' in ws['A2'].value and 'Live: 219' in ws['A2'].value and 'Empty: 23' in ws['A2'].value
 assert ws.row_dimensions[1].height == 20 and ws.row_dimensions[2].height == 15
 assert {str(r) for r in ws.merged_cells.ranges} >= {'A1:P1', 'A2:P2'}, ws.merged_cells.ranges
@@ -96,7 +96,7 @@ pages = subprocess.run(['pdfinfo', '/tmp/v33.pdf'], capture_output=True, text=Tr
 assert '842 x 595' in pages, pages
 n_pages = int([l for l in pages.splitlines() if l.startswith('Pages')][0].split(':')[1])
 assert n_pages >= 15, n_pages
-for needle in ['AinView Site Report', 'Summary by NVR', 'NVR 1 - Cameras', 'NVR 5 - Cameras',
+for needle in ['AinV Solution Site Report', 'Summary by NVR', 'NVR 1 - Cameras', 'NVR 5 - Cameras',
                'Offline Cameras', 'Serial Number', 'Page 1 of', f'Page {n_pages} of {n_pages}',
                'Channels: 320', 'Added: 297', 'Live: 219', 'Offline: 78', 'Empty: 23', 'Empty Channels', 'D35']:
     assert needle in text, needle
@@ -110,6 +110,6 @@ assert nvc in (R / 'net_tools.py').read_text()
 java = (R / 'android/app/src/main/java/com/netvora/app/NvrCompareFeatures.java').read_text()
 for needle in ('buildSitePdfData', 'XLSX_STYLES', 'Summary by NVR'):
     assert needle in java and needle in nvc, needle
-assert 'VERSION = "1.5.12.44"' in (R / 'app.py').read_text()
-assert 'versionCode 306' in (R / 'android/app/build.gradle').read_text()
+assert 'VERSION = "1.5.12.46"' in (R / 'app.py').read_text()
+assert 'versionCode 308' in (R / 'android/app/build.gradle').read_text()
 print('PASS test_v33_report_format: styled xlsx + pdf grid, 297/219/78,', n_pages, 'pdf pages')

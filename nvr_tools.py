@@ -1,4 +1,4 @@
-"""AinView SADP/ONVIF discovery and NVR camera helpers.
+"""AinV Solution SADP/ONVIF discovery and NVR camera helpers.
 
 Official/authorized APIs only. Camera passwords are returned only when the
 NVR API itself returns them in plaintext after admin login. Credentials are

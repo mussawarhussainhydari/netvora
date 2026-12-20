@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.44: write_file content actually written+verified; type log shows text."""
+"""v1.5.12.46: write_file content actually written+verified; type log shows text."""
 import os, pathlib, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))

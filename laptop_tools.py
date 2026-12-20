@@ -1,4 +1,4 @@
-"""AinV Ai laptop diagnose/control for AinView desktop (original code).
+"""AinV Ai laptop diagnose/control for AinV Solution desktop (original code).
 
 Whitelist only: structured actions parsed by the assistant, never arbitrary
 commands and never anything from Gemini output. Destructive actions require
@@ -342,7 +342,7 @@ def do_action(action, target, confirm=False, content=""):
             return {"ok": False, "message": "Tell me the clear program name."}
         proc = target.replace(" ", "").lower()
         if proc in ("explorer", "winlogon", "csrss", "lsass", "system", "ainview", "netvora"):
-            return {"ok": False, "message": "This is a system/AinView program; I will not close it."}
+            return {"ok": False, "message": "This is a system/AinV Solution program; I will not close it."}
         if IS_WIN:
             txt, code = _run(["taskkill", "/IM", proc + ".exe", "/F"])
             return {"ok": code == 0, "message": target + " closed." if code == 0 else target + " did not close, or it was not running."}

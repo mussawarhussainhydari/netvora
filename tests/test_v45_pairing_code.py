@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""v1.5.12.45: pairing-code Laptop Approval, local laptop build only."""
+"""v1.5.12.45 pairing-code (version check bumped to .46 rename release): Laptop Approval, local laptop build only."""
 import pathlib, re
 ROOT = pathlib.Path(__file__).parent.parent
 java = (ROOT/"android/app/src/main/java/com/netvora/app/ApprovalFeatures.java").read_text()
 main = (ROOT/"android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 app = (ROOT/"app.py").read_text()
 checks = [
- ("version .45", 'VERSION = "1.5.12.45"' in app and "VERSION_CODE = 307" in app),
+ ("version .46", 'VERSION = "1.5.12.46"' in app and "VERSION_CODE = 308" in app),
  ("pair posts code to /v1/pair", '"/v1/pair"' in java and 'put("code"' in java),
  ("8-digit code enforced", "digits.length() != 8" in java),
  ("no token paste field", "agentToken" not in java and "Approver token" not in java),

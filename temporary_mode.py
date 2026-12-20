@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView Temporary Mode.
+"""AinV Solution Temporary Mode.
 
 Colleague ke laptop par AnyDesk se chalane ke liye: PIN ke baghair nahi
 khulta, saara data ek temporary folder mein rehta hai (normal
@@ -18,7 +18,7 @@ PIN teen tareeqon se aa sakta hai:
 
 Chal rahi EXE khud ko reliably delete nahi kar sakti (Windows file lock
 rakhta hai), is liye "band karke file delete" ek chhoti helper .bat
-banati hai jo AinView band hone ke baad EXE aur khud ko delete karti hai.
+banati hai jo AinV Solution band hone ke baad EXE aur khud ko delete karti hai.
 """
 import hashlib, hmac, os, secrets, shutil, subprocess, sys, tempfile, threading
 
@@ -126,9 +126,9 @@ def pin_hash_from_args(argv=None, env=None):
 
 
 def delete_helper_bat(exe_path):
-    """Helper .bat ka text: AinView band hone ka wait, phir EXE + khud delete."""
+    """Helper .bat ka text: AinV Solution band hone ka wait, phir EXE + khud delete."""
     return ("@echo off\r\n"
-            "rem AinView Temporary Mode: delete file after closing\r\n"
+            "rem AinV Solution Temporary Mode: delete file after closing\r\n"
             "ping -n 4 127.0.0.1 >nul\r\n"
             "del /f /q \"%s\" >nul 2>&1\r\n"
             "del /f /q \"%%~f0\" >nul 2>&1\r\n" % exe_path)
@@ -140,7 +140,7 @@ def launch_delete_helper(exe_path, work_dir=None):
     if not exe_path or not os.path.exists(exe_path):
         return {"ok": False, "message": "EXE file not found. Please delete it yourself."}
     folder = work_dir or os.path.dirname(os.path.abspath(exe_path))
-    bat = os.path.join(folder, "AinView-Temporary-Delete.bat")
+    bat = os.path.join(folder, "AinV-Solution-Temporary-Delete.bat")
     try:
         with open(bat, "w", encoding="utf-8", newline="") as f:
             f.write(delete_helper_bat(os.path.abspath(exe_path)))
@@ -152,5 +152,5 @@ def launch_delete_helper(exe_path, work_dir=None):
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception as e:
             return {"ok": False, "message": "Delete helper did not run: %s" % e}
-        return {"ok": True, "message": "The AinView file will be deleted after closing."}
+        return {"ok": True, "message": "The AinV Solution file will be deleted after closing."}
     return {"ok": True, "message": "Delete helper created: %s (will run on Windows)." % bat}

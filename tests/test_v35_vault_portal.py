@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.44: AinV Ai "vault ki sites ke site portal bana do" intent +
+"""v1.5.12.46: AinV Ai "vault ki sites ke site portal bana do" intent +
 Site Vault -> Site Portal creation (group by site, no duplicate, no
 password copy, NVR Collect pending). Local build; version.json stays .34
 until Mussawar approves release."""
@@ -130,11 +130,11 @@ for f in ("nvr_compare.js", "net_tools.py",
     assert "createSitesFromVault" in t and "Create from Site Vault" in t, f
     assert "collectPending" in t, f
 app = (ROOT / "app.py").read_text()
-assert 'VERSION = "1.5.12.44"' in app and "VERSION_CODE = 306" in app
-assert "versionCode 306" in (ROOT / "android/app/build.gradle").read_text()
+assert 'VERSION = "1.5.12.46"' in app and "VERSION_CODE = 308" in app
+assert "versionCode 308" in (ROOT / "android/app/build.gradle").read_text()
 # version.json release pointer NOT changed before approval
 vj = json.loads((ROOT / "version.json").read_text())
-assert vj["version"] == "1.5.12.44" and vj["version_code"] == 306, vj
+assert vj["version"] == "1.5.12.46" and vj["version_code"] == 308, vj
 vault_js = (ROOT / "site_vault.js").read_text()
 for needle in ("syncPortalFromVault", "addEntries", "ensureSiteEntry",
                "renameSiteEntries", "Site Portal synced"):

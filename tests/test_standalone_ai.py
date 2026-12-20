@@ -20,7 +20,7 @@ assert ainv_ai.AI_INSTANCE_PORT != 47821
 src = open(os.path.join(os.path.dirname(__file__), "..", "ainv_ai.py")).read()
 for needle in ("Open AinV Ai", "Quit AinV Ai", "RegisterHotKey", "/ai", "webview-ai"):
     assert needle in src, needle
-iss = open(os.path.join(os.path.dirname(__file__), "..", "installer", "AinView.iss")).read()
+iss = open(os.path.join(os.path.dirname(__file__), "..", "installer", "AinV-Solution.iss")).read()
 assert "AinV-Ai.exe" in iss and "{userdesktop}\\AinV Ai" in iss and "{group}\\AinV Ai" in iss
 assert "ainvStartupToggle" in app.STANDALONE_JS and "Start with Windows" in app.STANDALONE_JS
 assert "assistantTab" in app.AI_ONLY_JS
