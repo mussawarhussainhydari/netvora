@@ -29,7 +29,7 @@ UninstallDisplayIcon={app}\AinView.exe
 UninstallDisplayName=AinView
 
 [Tasks]
-Name: "desktopicon"; Description: "Desktop shortcut banayein"; GroupDescription: "Shortcuts:"
+Name: "desktopicon"; Description: "Create desktop shortcuts"; GroupDescription: "Shortcuts:"
 
 [Files]
 Source: "..\dist\AinView.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -42,7 +42,7 @@ Name: "{userdesktop}\AinView"; Filename: "{app}\AinView.exe"; WorkingDir: "{app}
 Name: "{userdesktop}\AinV Ai"; Filename: "{app}\AinView.exe"; Parameters: "--ai"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\AinView.exe"; Description: "AinView chalain"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\AinView.exe"; Parameters: "--ai"; Description: "AinV Ai chalain (alag app, tray mein rahegi)"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\AinView.exe"; Description: "Launch AinView"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AinView.exe"; Parameters: "--ai"; Description: "Launch AinV Ai (separate app, stays in the tray)"; Flags: nowait postinstall skipifsilent unchecked
 ; No silent auto-launch: silent install/uninstall must finish without
 ; starting the app (a running app makes silent uninstall hang on close).

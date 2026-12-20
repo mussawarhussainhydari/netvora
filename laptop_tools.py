@@ -187,10 +187,42 @@ def _safe_path(path):
     return p, ""
 
 
-def do_action(action, target, confirm=False):
+def _desktop_dir():
+    home = os.path.expanduser("~")
+    for cand in (os.path.join(home, "OneDrive", "Desktop"),
+                 os.path.join(home, "Desktop")):
+        if os.path.isdir(cand):
+            return cand
+    return os.path.join(home, "Desktop")
+
+
+def _user_file_path(target):
+    """Resolve a user file request inside Desktop/Documents/Downloads/home."""
+    home = os.path.expanduser("~")
+    raw = str(target or "").strip().strip('"')
+    low = raw.lower()
+    for word, folder in (("desktop", _desktop_dir()),
+                         ("documents", os.path.join(home, "Documents")),
+                         ("downloads", os.path.join(home, "Downloads"))):
+        if low.startswith(word + "/") or low.startswith(word + "\\"):
+            raw = os.path.join(folder, os.path.basename(raw))
+            break
+    if not os.path.dirname(raw):
+        return os.path.join(_desktop_dir(), os.path.basename(raw))
+    p = os.path.abspath(os.path.expanduser(raw))
+    allowed = [os.path.abspath(x) for x in
+               (_desktop_dir(), os.path.join(home, "Documents"),
+                os.path.join(home, "Downloads"), home)]
+    if any(p == a or p.startswith(a + os.sep) for a in allowed):
+        return p
+    return None
+
+
+def do_action(action, target, confirm=False, content=""):
     action = str(action or "").strip().lower()
     target = str(target or "").strip()
-    if action not in ("install", "uninstall", "download", "delete", "open", "kill"):
+    if action not in ("install", "uninstall", "download", "delete", "open", "kill",
+                      "write_file", "mkdir"):
         return {"ok": False, "message": "This task is not in my allowed list."}
     if action in ("install", "uninstall", "delete", "kill") and confirm is not True:
         return {"ok": False, "need_confirm": True,
@@ -229,7 +261,33 @@ def do_action(action, target, confirm=False):
                     "message": "Downloaded: " + dest + " (" + str(round(total / 1024)) + " KB)"}
         except Exception as e:
             return {"ok": False, "message": "Download failed: " + str(e)}
+    if action in ("write_file", "mkdir"):
+        p = _user_file_path(target)
+        if not p:
+            return {"ok": False, "message": "I can only create files on the Desktop, in Documents, Downloads or your home folder."}
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            if action == "mkdir":
+                os.makedirs(p, exist_ok=True)
+                return {"ok": True, "path": p, "message": "Folder created: " + p}
+            if os.path.splitext(p)[1].lower() not in (".txt", ".md", ".csv", ".log", ".json"):
+                return {"ok": False, "message": "I can create text files (.txt, .md, .csv, .log, .json) only."}
+            data = str(content or "")[:100000]
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(data)
+            return {"ok": True, "path": p, "bytes": len(data.encode("utf-8")),
+                    "message": "File created: " + p}
+        except Exception as e:
+            return {"ok": False, "message": "The file could not be created: " + str(e)}
     if action == "delete":
+        if not os.path.dirname(target.strip().strip('"')):
+            home = os.path.expanduser("~")
+            for folder in (_desktop_dir(), os.path.join(home, "Downloads"),
+                           os.path.join(home, "Documents")):
+                cand = os.path.join(folder, os.path.basename(target.strip().strip('"')))
+                if os.path.exists(cand):
+                    target = cand
+                    break
         p, err = _safe_path(target)
         if err:
             return {"ok": False, "message": err}

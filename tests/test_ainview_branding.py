@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ["AINVIEW_DATA_DIR"] = tempfile.mkdtemp(prefix="ainview-test-")
 import app
-assert app.VERSION == "1.5.12.37" and app.VERSION_CODE == 299
+assert app.VERSION == "1.5.12.38" and app.VERSION_CODE == 300
 html = app.HTML.replace("__AINVIEW_LOGO__", app.LOGO_DATA_URI)
 assert "<title>AinView</title>" in html
 assert "brandLogo" in html and "width:44px;height:44px" in html, "normal-size corner logo"
@@ -31,17 +31,17 @@ with tempfile.TemporaryDirectory() as td:
 # android branding + package preserved
 main = (ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 assert "brandLogo" in main and "LogoData.uri()" in main and "data:image/svg+xml" in main
-assert 'CURRENT_VERSION = "1.5.12.37"' in main and "CURRENT_VERSION_CODE = 299" in main
+assert 'CURRENT_VERSION = "1.5.12.38"' in main and "CURRENT_VERSION_CODE = 300" in main
 manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text()
 assert 'android:label="AinView"' in manifest
 gradle = (ROOT / "android/app/build.gradle").read_text()
 assert 'applicationId "com.netvora.app"' in gradle, "package ID must stay for install-over"
-assert "versionCode 299" in gradle and "generateAinViewLogo" in gradle
+assert "versionCode 300" in gradle and "generateAinViewLogo" in gradle
 logo_b64 = (ROOT / "assets/ainview-logo.b64").read_text()
 assert base64.b64decode(logo_b64)[:8] == b"\x89PNG\r\n\x1a\n", "icon asset is a PNG"
 vj = json.loads((ROOT / "version.json").read_text())
-assert vj["name"] == "AinView" and vj["version"] == "1.5.12.37" and vj["version_code"] == 299
-assert vj["apk_url"].endswith("/v1.5.12.37/AinView.apk") and vj["exe_url"].endswith("/v1.5.12.37/AinView.exe")
+assert vj["name"] == "AinView" and vj["version"] == "1.5.12.38" and vj["version_code"] == 300
+assert vj["apk_url"].endswith("/v1.5.12.38/AinView.apk") and vj["exe_url"].endswith("/v1.5.12.38/AinView.exe")
 iss = (ROOT / "installer/AinView.iss").read_text()
 assert 'MyAppName "AinView"' in iss and "AinView-Setup" in iss
 print("PASS AinView branding: name, corner logo, networking background, migration, package preserved")

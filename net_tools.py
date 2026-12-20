@@ -3914,7 +3914,7 @@ function buildPage(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildPage);
 else buildPage();
 })();
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.37 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.38 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -4524,7 +4524,7 @@ function offlineContext(){
 }
 function geminiCall(model,text,useSearch,ctx){
  var body={
-  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. '+ctx}]},
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinView app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. LAPTOP CONTROL SAKHT RULE: Tum AinV Ai ho aur laptop par tumhare paas asal Full Control hai: app kholna, type karna, click karna, Desktop par text file banana, delete/install/download confirm ke baad karna. Kabhi mat kaho ke system access nahi hai, main app nahi khol sakti, ya main sirf chat hun. Device action wali request app ka control engine khud chalata hai; agar koi kaam waqai mumkin nahi to saaf wajah batao aur qareebi mumkin kaam pesh karo. '+ctx}]},
   contents:CTX.history.slice(-4).concat([{role:'user',parts:[{text:text}]}])
  };
  if(useSearch)body.tools=[{google_search:{}}];
@@ -4968,9 +4968,121 @@ function confirmAction(action,target,label){
  CTX.pendingAction={action:action,target:target};
  return label+'<br><b>Shall I do it?</b> Say "yes" and I will do it; say "no" and I will stop.';
 }
+/* Control intent: device action wali request Gemini chat se PEHLE yahan
+   pakdi jati hai. Aam app/file kaam deterministic steps se chalta hai
+   (Gemini key ke baghair bhi); screen-click wala kaam Full Control panel
+   mein auto-start hota hai. Sawal (kaise/kyun/batao) control nahi hai. */
+function parseControlTask(t,text){
+ var raw=String(text||'').trim();
+ var s=raw.replace(/^(?:laptop\s+control|full\s*control(?:\s*mode)?|jarvis|control)\s*(?:use\s+karo|karo|kar\s+do|use\s+kar\s+ke)?\s*[:.\-]?\s*/i,'').trim();
+ var st=norm(s);
+ if(!s)return null;
+ if(/vault|site portal|saved devices|scanner page|bandwidth|calculator|batch ip|nvr compare|password bata|password kya/.test(st))return null;
+ if(/^(kaise|kyun|kya|kia|how|why|what)\b/.test(st)&&!/kholo|banao|likho|delete|install|download|band karo|click/.test(st))return null;
+ if(/(kaise|how to|tareeqa|tarika)\b/.test(st)&&/(kholo|banao|likho|delete|install)/.test(st))return null;
+ var m,content='';
+ /* Desktop/file banana: "Desktop par ek text file banao test.txt",
+    "test.txt file banao aur usme likho: Salam" */
+ m=s.match(/([\w\-]+\.(?:txt|md|csv|log|json))\b/i);
+ if(m&&/(banao|bana do|create|make|likho|write)/.test(st)){
+   content=(s.match(/(?:likho|write|content)\s*[:\-]\s*(.+)$/i)||[])[1]||'';
+   var fname=m[1].trim().replace(/^(?:ek|a|the|text|file)\s+/i,'');
+   var where=/documents/.test(st)?'Documents/':(/downloads/.test(st)?'Downloads/':'Desktop/');
+   return {kind:'file',action:'write_file',target:where+fname,content:content.trim(),
+     label:'Create '+fname+' on the '+where.replace('/','')};
+ }
+ if(/(folder|directory)\s+(banao|bana do|create|make)|(?:banao|create|make)\s+(?:ek\s+|a\s+)?(?:folder|directory)/.test(st)){
+   m=s.match(/(?:folder|directory)\s+(?:banao|bana do|create|make)?\s*[:\-]?\s*([\w .\-]+)$/i)
+     ||s.match(/(?:banao|create|make)\s+(?:ek\s+|a\s+)?(?:folder|directory)\s+([\w .\-]+)$/i);
+   if(m)return {kind:'file',action:'mkdir',target:'Desktop/'+m[1].trim(),content:'',
+     label:'Create folder '+m[1].trim()+' on the Desktop'};
+ }
+ /* App kholo + type: "Notepad kholo aur usme ye likho: AinV Ai test OK" */
+ m=s.match(/^(.+?)\s+(?:kholo|open karo|open kar do|chalao|start karo)\b\s*(?:aur|and)?\s*(?:usme|us mein|isme|in it)?\s*(?:ye\s+)?(?:likho|type karo|type|write)\s*[:\-]?\s*(.+)$/i)
+   ||s.match(/^(?:open|kholo)\s+(.+?)\s+(?:aur|and)\s+(?:usme\s+|ye\s+)?(?:likho|type|write)\s*[:\-]?\s*(.+)$/i);
+ if(m)return {kind:'steps',label:'Open '+m[1].trim()+' and type',
+   steps:[{action:'open_app',app:m[1].trim(),target:m[1].trim()},
+          {action:'wait'},{action:'type',text:m[2].trim(),target:m[1].trim()}]};
+ /* Sirf type: "likho: Salam" / "type karo Salam" */
+ m=s.match(/^(?:likho|type karo|type kar do|type|write)\s*[:\-]\s*(.+)$/i)
+   ||s.match(/^(?:likho|type karo|type kar do)\s+(.+)$/i);
+ if(m)return {kind:'steps',label:'Type on the laptop',
+   steps:[{action:'type',text:m[1].trim(),target:'focused window'}]};
+ /* App kholo: "Notepad kholo", "Chrome open karo", "open Notepad" */
+ m=s.match(/^(.+?)\s+(?:kholo|open karo|open kar do|chalao|start karo)$/i)
+   ||s.match(/^(?:open|kholo|launch)\s+(.+)$/i);
+ if(m&&!/nahi|error|page|vault|scanner|saved|home|site|settings/.test(norm(m[1])))
+   return {kind:'steps',label:'Open '+m[1].trim(),
+     steps:[{action:'open_app',app:m[1].trim(),target:m[1].trim()}]};
+ /* Click/screen wala kaam: Full Control vision engine */
+ if(/(click karo|click kar do|screen par|button dabao|dabao|scroll karo|right click|double click)/.test(st))
+   return {kind:'panel',task:s};
+ return null;
+}
+function runControlSteps(task){
+ say(fcPanelHtml(task.label));
+ setTimeout(function(){
+   fcWire();
+   if(isAndroid)return;
+   FC.task=task.label;FC.steps=0;FC.running=true;
+   fcState('Running...');
+   fcLog('Starting: '+task.label);
+   laptopPost('/api/laptop/fc/start',{task:task.label}).then(function(){
+     var chain=Promise.resolve();
+     task.steps.forEach(function(step){
+       chain=chain.then(function(){
+         if(!FC.running)return null;
+         if(step.action==='wait'){
+           fcLog('Waiting for the app to open...');
+           return new Promise(function(res){setTimeout(res,1200);});
+         }
+         fcLog('Doing: '+step.action+' '+(step.target||step.app||''));
+         return laptopPost('/api/laptop/fc/action',{action:step,confirm:false})
+           .then(function(r){
+             if(r.need_confirm){
+               return fcConfirm(r.action||step).then(function(yes){
+                 if(!yes){fcLog('You said no, so I did not do it.');fcStop('not confirmed');return null;}
+                 return laptopPost('/api/laptop/fc/action',{action:step,confirm:true});
+               });
+             }
+             return r;
+           }).then(function(r){
+             if(!r)return null;
+             if(!r.ok)throw new Error(r.message||'The action failed.');
+             FC.steps++;fcLog('Done: '+(r.log_entry||r.message||''));
+           });
+       });
+     });
+     return chain.then(function(){
+       if(FC.running){fcLog('Done: '+task.label);fcStop('done');say('Done, Mussawar: '+esc(task.label)+'.');}
+     });
+   }).catch(function(e){
+     fcLog('Problem: '+(e&&e.message||e));fcStop('error');
+     say('The control task could not be done: '+esc(e&&e.message||e));
+   });
+ },50);
+ return '';
+}
 function laptopRoute(t,text){
  var fcAns=fcRoute(t,text);
  if(fcAns!==null)return fcAns;
+ var ctl=parseControlTask(t,text);
+ if(ctl){
+   if(isAndroid)return laptopOnly();
+   if(ctl.kind==='panel'){
+     say(fcPanelHtml(ctl.task));
+     setTimeout(function(){fcWire();fcStart(ctl.task);},50);
+     return '';
+   }
+   if(ctl.kind==='file'){
+     say('Working on it...');
+     laptopPost('/api/laptop/action',{action:ctl.action,target:ctl.target,content:ctl.content})
+       .then(function(d){say(esc(d.message||'Done.'));})
+       .catch(function(){say('The file could not be created. Check whether AinView is running on the laptop.');});
+     return '';
+   }
+   return runControlSteps(ctl);
+ }
  var m;
  if(/\b(laptop|pc|computer|system)\b/.test(t)&&/(slow|hang|check|diagnos|error|masla|theek|tez)/.test(t)&&!/install|uninstall|delete/.test(t)){
    if(isAndroid)return laptopOnly();
@@ -5013,10 +5125,16 @@ function laptopRoute(t,text){
    if(isAndroid)return laptopOnly();
    return confirmAction('download',m[1],'I will download this file to the laptop Downloads folder:<br>'+esc(m[1]));
  }
- m=text.match(/delete\s+(?:karo|kar do)?\s*:?\s*(.+)$/i);
- if(/delete/.test(t)&&m){
+ if(/download/.test(t)&&/(karo|kar do|download)/.test(t)&&!m){
    if(isAndroid)return laptopOnly();
-   var del=m[1].trim();
+   return 'Download karne ke liye file ka link bhejo, Mussawar. Link milte hi main confirm karke Downloads folder mein download kar dungi.';
+ }
+ m=text.match(/delete\s+(?:karo|kar do)?\s*:?\s*(.+)$/i)
+   ||text.match(/^(.+?)\s+(?:file\s+)?(?:delete|hata)\s*(?:karo|kar do|do)$/i)
+   ||text.match(/(?:desktop|downloads|documents)\s+(?:par\s+|se\s+)?(?:se\s+)?([\w .\-]+\.\w+)\s+(?:delete|hata)/i);
+ if(/(delete|hata do|hatao)/.test(t)&&m){
+   if(isAndroid)return laptopOnly();
+   var del=m[1].trim().replace(/^(?:file|desktop se|downloads se)\s+/i,'');
    return confirmAction('delete',del,'I will delete this and send it to the Recycle Bin:<br><b>'+esc(del)+'</b>');
  }
  m=t.match(/^(.+?)\s+(?:band karo|kill karo|close karo)$/);
@@ -5167,8 +5285,19 @@ function fcRoute(t,text){
  if(!m&&!/full control|jarvis/.test(t))return null;
  if(isAndroid)return 'In this phase Full Control is only on the laptop (Windows), Mussawar; I will not run fake control on the phone. Open AinView on the laptop and tell AinV Ai: "full control: open Notepad and type Salam". Phone control will come in a later phase within Android limits.';
  var task=(m&&m[1]||'').trim();
+ /* Deterministic kaam (Notepad/file) bina Gemini vision ke; baqi panel
+    mein auto-start, user ko alag se Start nahi dabana padta. */
+ var ctl=task?parseControlTask(norm(task),task):null;
+ if(ctl&&ctl.kind==='steps')return runControlSteps(ctl);
+ if(ctl&&ctl.kind==='file'){
+   say('Working on it...');
+   laptopPost('/api/laptop/action',{action:ctl.action,target:ctl.target,content:ctl.content})
+     .then(function(d){say(esc(d.message||'Done.'));})
+     .catch(function(){say('The file could not be created.');});
+   return '';
+ }
  say(fcPanelHtml(task));
- setTimeout(fcWire,50);
+ setTimeout(function(){fcWire();if(task)fcStart(task);},50);
  return '';
 }
 /* Password reset workflow: official manufacturer process only.
@@ -5336,6 +5465,8 @@ function classifyIntent(t){
  t=String(t||'').toLowerCase();
  if(/^(assalam|salam|asalam)/.test(t))return 'greeting-salam';
  if(/^(kia hal|kya hal|kaise ho|kaisi ho|how are you)/.test(t))return 'greeting';
+ if(parseControlTask(t,t))return 'laptop-control';
+ if(/full control|jarvis|laptop control/.test(t))return 'laptop-control';
  if(isVaultPortalCommand(t))return 'vault-to-portal';
  if(/password|username|vault/.test(t)&&extractVaultQuery(t))return 'site-password';
  if(/(total|kitne|kitni|count)/.test(t)&&/(saved|device|camera|nvr|dvr)/.test(t))return 'device-count';
@@ -5956,7 +6087,7 @@ function wireLogoMenu(){
 function init(){buildUI();wireLogoMenu();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(init,80);});
 else setTimeout(init,80);
-window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,isVaultPortalCommand:isVaultPortalCommand,vaultToPortal:vaultToPortal,parseSiteData:parseSiteData,isSiteDataAdd:isSiteDataAdd,addSiteDataFromChat:addSiteDataFromChat,vaultMatches:vaultMatches,classifyIntent:classifyIntent,savedBreakdownText:savedBreakdownText,entryAnswer:entryAnswer,entryUser:entryUser,entryPass:entryPass,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
+window.AinVAi={handle:handle,openPage:openPage,_test:{norm:norm,askGemini:askGemini,learnedList:learnedList,learnedAnswer:learnedAnswer,geminiModel:geminiModel,extractVaultQuery:extractVaultQuery,vaultLookup:vaultLookup,isVaultPortalCommand:isVaultPortalCommand,vaultToPortal:vaultToPortal,parseSiteData:parseSiteData,isSiteDataAdd:isSiteDataAdd,addSiteDataFromChat:addSiteDataFromChat,vaultMatches:vaultMatches,classifyIntent:classifyIntent,parseControlTask:parseControlTask,savedBreakdownText:savedBreakdownText,entryAnswer:entryAnswer,entryUser:entryUser,entryPass:entryPass,ctx:CTX,spokenText:spokenText,cleanFinalText:cleanFinalText,showTyping:showTyping,hideTyping:hideTyping,isInterim:isInterim,voiceOn:voiceOn,voiceName:voiceName,geminiSpeak:geminiSpeak,speakNow:speakNow,stopAllAudio:stopAllAudio,playbackState:playbackState,VOICE_CHOICES:VOICE_CHOICES,startLive:startLive,stopLive:stopLive,liveMicErrorMsg:liveMicErrorMsg,liveFail:liveFail,liveState:function(){return {active:LIVE.active,setupDone:LIVE.setupDone,voice:LIVE.voice,model:LIVE_MODEL};},liveOnMessage:liveOnMessage,detectLang:detectLang,fmtDur:fmtDur,voiceBubble:voiceBubble,handleVoiceNote:handleVoiceNote,setLang:setLang,applyLang:applyLang,applyDisplay:applyDisplay,setDisplay:setDisplay,appearance:appearance,contrastRatio:contrastRatio,getLang:function(){return LANG;},translateText:translateText,resetFile:resetFile,resetEmailDraft:resetEmailDraft,resetNote:resetNote,resetApplyGuide:resetApplyGuide,resetBrandOf:resetBrandOf}};
 })();
 '''
 

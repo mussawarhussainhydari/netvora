@@ -4,8 +4,8 @@ app=(root/"app.py").read_text(); main=(root/"android/app/src/main/java/com/netvo
 for n in ["savedTypeFilter","savedBrandFilter","savedStatusFilter","All Types","savedKind"]:
     assert n in app, "app.py missing "+n
     assert n in main, "MainActivity missing "+n
-assert 'VERSION = "1.5.12.37"' in app and "VERSION_CODE = 299" in app
-assert "versionCode 299" in (root/"android/app/build.gradle").read_text()
+assert 'VERSION = "1.5.12.38"' in app and "VERSION_CODE = 300" in app
+assert "versionCode 300" in (root/"android/app/build.gradle").read_text()
 # version.json stays on .27 assets until .28 release exists (no 404 update)
-vj=(root/"version.json").read_text(); assert "v1.5.12.37/AinView.apk" in vj
+vj=(root/"version.json").read_text(); assert "v1.5.12.38/AinView.apk" in vj
 print("test_v28_fixes.py PASS")

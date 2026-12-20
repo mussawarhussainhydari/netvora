@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.37",
-  "version_code": 299,
-  "versionCode": 299,
+  "version": "1.5.12.38",
+  "version_code": 300,
+  "versionCode": 300,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView.exe",
-  "notes": "AinView v1.5.12.37: Settings Back button and Esc, compact AinV Ai window, English-only settings.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.38/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.38/AinView.exe",
+  "notes": "AinView v1.5.12.38: AinV Ai laptop control works from plain commands (open app, type, create file), English installer.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.38/AinView-Setup.exe"
 }
