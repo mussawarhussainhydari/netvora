@@ -1,4 +1,4 @@
-name: Build AinView EXE
+name: Build AinV Solution EXE
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ on:
       - tests/navigation_dom.js
       - tests/test_desktop_shell.py
       - .github/workflows/build-exe.yml
-      - installer/AinView.iss
+      - installer/AinV-Solution.iss
 
 permissions:
   contents: write
@@ -50,9 +50,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
-          Write-Host "Building AinView version $version"
+          Write-Host "Building AinV Solution version $version"
           python -m PyInstaller --noconfirm --clean --onefile --windowed `
-            --name AinView `
+            --name AinV-Solution `
             --icon assets/ainview.ico `
             --add-data "scanner_table.js;." `
             --add-data "site_vault.js;." `
@@ -64,9 +64,9 @@ jobs:
             --collect-all webview `
             --collect-all pystray `
             app.py
-          if (-not (Test-Path dist/AinView.exe)) { throw 'AinView.exe was not created' }
-          Copy-Item dist/AinView.exe dist/AinV-Ai.exe
-          Get-Item dist/AinView.exe, dist/AinV-Ai.exe | Format-List Name, Length
+          if (-not (Test-Path dist/AinV-Solution.exe)) { throw 'AinV-Solution.exe was not created' }
+          Copy-Item dist/AinV-Solution.exe dist/AinV-Ai.exe
+          Get-Item dist/AinV-Solution.exe, dist/AinV-Ai.exe | Format-List Name, Length
 
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
@@ -78,18 +78,18 @@ jobs:
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
-          & $iscc "/DMyAppVersion=$version" installer/AinView.iss
-          if (-not (Test-Path dist/AinView-Setup.exe)) { throw 'AinView-Setup.exe was not created' }
-          Get-Item dist/AinView-Setup.exe | Format-List Name, Length
+          & $iscc "/DMyAppVersion=$version" installer/AinV-Solution.iss
+          if (-not (Test-Path dist/AinV-Solution-Setup.exe)) { throw 'AinV-Solution-Setup.exe was not created' }
+          Get-Item dist/AinV-Solution-Setup.exe | Format-List Name, Length
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AinView-Windows
+          name: AinV-Solution-Windows
           path: |
-            dist/AinView.exe
+            dist/AinV-Solution.exe
             dist/AinV-Ai.exe
-            dist/AinView-Setup.exe
+            dist/AinV-Solution-Setup.exe
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -103,10 +103,10 @@ jobs:
           Write-Host "Publishing release $tag"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/AinView.exe dist/AinV-Ai.exe dist/AinView-Setup.exe --clobber
+            gh release upload $tag dist/AinV-Solution.exe dist/AinV-Ai.exe dist/AinV-Solution-Setup.exe --clobber
             if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
           } else {
-            gh release create $tag dist/AinView.exe dist/AinV-Ai.exe dist/AinView-Setup.exe --title "AinView $tag" --notes "AinView $tag — download AinView-Setup.exe below to install (recommended), or run AinView.exe / AinV-Ai.exe directly."
+            gh release create $tag dist/AinV-Solution.exe dist/AinV-Ai.exe dist/AinV-Solution-Setup.exe --title "AinV Solution $tag" --notes "AinV Solution $tag — Windows installer and portable EXE."
             if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
           }
           echo "Release $tag created."
