@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.33 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.34 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /

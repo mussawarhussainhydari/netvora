@@ -1,7 +1,7 @@
 package com.netvora.app;
 
 /**
- * AinV Ai assistant script (v1.5.12.33), kept in its own class so no single
+ * AinV Ai assistant script (v1.5.12.34), kept in its own class so no single
  * Java string constant exceeds the 64 KB class-file limit.
  * Same script as assistant.js / desktop net_tools.py.
  * Java text block: JS backslash escapes are doubled in this file.
@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.33 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.34 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
