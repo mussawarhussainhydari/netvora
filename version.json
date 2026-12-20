@@ -1,11 +1,1 @@
-{
-  "name": "AinView",
-  "version": "1.5.12.44",
-  "version_code": 306,
-  "versionCode": 306,
-  "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.44/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.44/AinView.exe",
-  "notes": "AinView v1.5.12.44: AinV Ai clipboard typing fix, Laptop Approval screen with fingerprint approval, smaller smooth fonts.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.44/AinView-Setup.exe"
-}
+{"apk_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.45/AinView.apk","download_url":"https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py","exe_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.45/AinView.exe","name":"AinView","notes":"AinView v1.5.12.45: Laptop Approval pairing code (8-digit, token never shown on screen), fingerprint approval.","setup_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.45/AinView-Setup.exe","version":"1.5.12.45","versionCode":307,"version_code":307}

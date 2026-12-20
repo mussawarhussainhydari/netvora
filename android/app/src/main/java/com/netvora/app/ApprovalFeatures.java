@@ -36,7 +36,10 @@ import javax.crypto.spec.GCMParameterSpec;
  * AinV Agent mobile approval (pairing phase, NOT released).
  *
  * Security model:
- * - The approver token is pasted once during pairing, encrypted with an
+ * - Pairing uses a short one-time code shown on the laptop (5 min,
+ *   max 5 wrong tries); NO token is ever shown or pasted. The agent
+ *   returns the approver token once, native-code only, and it is
+ *   encrypted with an
  *   Android Keystore AES-GCM key that REQUIRES user authentication
  *   (biometric or device credential) for every decrypt. Only ciphertext
  *   is stored in SharedPreferences. The plain token never reaches JS,
@@ -66,9 +69,9 @@ public final class ApprovalFeatures {
     public final class Bridge {
         @JavascriptInterface public boolean agentPaired() { return isPaired(); }
         @JavascriptInterface public String agentHost() { return prefs().getString("host", ""); }
-        /** Pair: host = laptop tailnet IP, token pasted by Mussawar. */
-        @JavascriptInterface public void agentPair(String host, String token) {
-            pair(host, token);
+        /** Pair: host = laptop tailnet IP, code = 8-digit laptop code. */
+        @JavascriptInterface public void agentPair(String host, String code) {
+            pair(host, code);
         }
         @JavascriptInterface public void agentUnpair() { unpair(); }
         @JavascriptInterface public void agentRefresh() { withToken(t -> {
@@ -92,29 +95,34 @@ public final class ApprovalFeatures {
     }
     private boolean isPaired() { return prefs().contains("cipher"); }
 
-    private void pair(String host, String token) {
-        try {
-            if (!isTailnetHost(host)) { emitErr("Laptop address must be a Tailscale 100.x address"); return; }
-            if (token == null || token.trim().length() < 32) { emitErr("Token looks too short"); return; }
-            // Verify against the agent BEFORE storing anything.
-            JSONObject st = httpRaw(host.trim(), "GET", "/v1/status", token.trim(), null);
-            if (st.has("error")) { emitErr("Agent rejected this token"); return; }
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
-            // Encryption with an auth-required key also needs auth on some
-            // devices; run it through the prompt so pairing itself is gated.
-            authenticate(cipher, authed -> {
-                try {
-                    byte[] ct = authed.doFinal(token.trim().getBytes(StandardCharsets.UTF_8));
-                    prefs().edit()
-                        .putString("host", host.trim())
-                        .putString("iv", Base64.encodeToString(authed.getIV(), Base64.NO_WRAP))
-                        .putString("cipher", Base64.encodeToString(ct, Base64.NO_WRAP))
-                        .apply();
-                    emit("window.AinVAgentPaired&&AinVAgentPaired(true)");
-                } catch (Exception e) { emitErr("Pairing failed"); }
-            });
-        } catch (Exception e) { emitErr("Pairing failed: " + safe(e)); }
+    private void pair(String host, String code) {
+        // Network + biometric: run off the JS thread, prompt on UI thread.
+        new Thread(() -> {
+            try {
+                if (!isTailnetHost(host)) { emitErr("Laptop address must be a Tailscale 100.x address"); return; }
+                String digits = code == null ? "" : code.replaceAll("\\D", "");
+                if (digits.length() != 8) { emitErr("Enter the 8-digit pairing code"); return; }
+                JSONObject body = new JSONObject().put("code", digits);
+                JSONObject res = httpRaw(host.trim(), "POST", "/v1/pair", null, body.toString());
+                String token = res.optString("approver_token", "");
+                if (res.has("error") || token.length() < 32) {
+                    emitErr(res.optString("error", "Pairing failed")); return;
+                }
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+                authenticate(cipher, authed -> {
+                    try {
+                        byte[] ct = authed.doFinal(token.getBytes(StandardCharsets.UTF_8));
+                        prefs().edit()
+                            .putString("host", host.trim())
+                            .putString("iv", Base64.encodeToString(authed.getIV(), Base64.NO_WRAP))
+                            .putString("cipher", Base64.encodeToString(ct, Base64.NO_WRAP))
+                            .apply();
+                        emit("window.AinVAgentPaired&&AinVAgentPaired(true)");
+                    } catch (Exception e) { emitErr("Pairing failed"); }
+                });
+            } catch (Exception e) { emitErr("Pairing failed: " + safe(e)); }
+        }).start();
     }
 
     private void unpair() {
@@ -225,7 +233,7 @@ public final class ApprovalFeatures {
             new URL("http://" + host + ":" + AGENT_PORT + path).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(8000); c.setReadTimeout(15000);
-        c.setRequestProperty("Authorization", "Bearer " + token);
+        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
@@ -283,8 +291,8 @@ window.AinVAgentData=function(st,ap){
 };
 window.AinVAgentDecide=function(id,ok){if(B)B.agentDecide(id,ok);};
 window.AinVAgentPair=function(){if(!B)return;
-  B.agentPair($('agentHost').value.trim(),$('agentToken').value.trim());
-  $('agentToken').value='';};
+  B.agentPair($('agentHost').value.trim(),$('agentCode').value.trim());
+  $('agentCode').value='';};
 window.AinVAgentRevoke=function(){
   if(confirm('Revoke all laptop access?'))B.agentRevoke();};
 function render(){
@@ -297,7 +305,7 @@ function render(){
         +'<button class="btn danger" onclick="AinVAgentRevoke()">Revoke Access</button> '
         +'<button class="btn" onclick="Android.agentUnpair()">Unpair</button>'
       : '<div class="card"><input id="agentHost" placeholder="Laptop Tailscale IP (100.x.x.x)">'
-        +'<input id="agentToken" type="password" placeholder="Approver token">'
+        +'<input id="agentCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Pairing code (8 digits)">'
         +'<button class="btn ok" onclick="AinVAgentPair()">Pair</button></div>');
   if(paired)B.agentRefresh();
 }
