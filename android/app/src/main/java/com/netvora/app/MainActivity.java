@@ -1869,8 +1869,10 @@ public class Bridge {
             + "        text = cleanValue(head[3]);\n"
             + "      }\n"
             + "    }\n"
-            + "    var site = cleanSiteCandidate(text);\n"
-            + "    if (site && site.split(/\\s+/).length > 8) {\n"
+            + "    var site = cleanSiteCandidate(text);\n";
+    }
+    private String html3() {
+            return "    if (site && site.split(/\\s+/).length > 8) {\n"
             + "      notes.push(site);\n"
             + "      site = cleanSiteCandidate(site.split(/\\s+/).slice(-6).join(\" \").replace(/^(and|the|at|in|on|for)\\s+/i, \"\"));\n"
             + "    }\n"
@@ -2387,8 +2389,10 @@ public class Bridge {
             + "  if(h.indexOf('section')>=0)return 'section';\n"
             + "  if(h.indexOf('device')>=0||h.indexOf('system')>=0||h.indexOf('equipment')>=0)return 'deviceType';\n"
             + "  if(h.indexOf('gateway')>=0)return 'gateway';\n"
-            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n"
-            + "  if(h.indexOf('ip')>=0)return 'ip';\n"
+            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n";
+    }
+    private String html4() {
+            return "  if(h.indexOf('ip')>=0)return 'ip';\n"
             + "  if(h.indexOf('port')>=0)return 'port';\n"
             + "  return '';\n"
             + "}\n"
@@ -2943,8 +2947,10 @@ public class Bridge {
             + "    var e = normalizeEntry({\n"
             + "      id: state.editingId || uid(),\n"
             + "      site: el('nvMSite').value.trim(), location: el('nvMLocation').value.trim(),\n"
-            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n"
-            + "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
+            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n";
+    }
+    private String html5() {
+            return "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
             + "      password: el('nvMPass').value, notes: el('nvMNotes').value.trim(),\n"
             + "      updatedAt: new Date().toISOString()\n"
             + "    });\n"
