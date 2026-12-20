@@ -1,4 +1,4 @@
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.39 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.40 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -1146,6 +1146,7 @@ function runControlSteps(task){
              return r;
            }).then(function(r){
              if(!r)return null;
+             if(!r.ok&&step.action==='key'){fcLog('Problem: '+(r.message||'key failed')+' - continuing with the next step.');return null;}
              if(!r.ok)throw new Error(r.message||'The action failed.');
              FC.steps++;fcLog('Done: '+(r.log_entry||r.message||''));
            });

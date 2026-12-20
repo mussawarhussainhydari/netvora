@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.39 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.40 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -1165,6 +1165,7 @@ function runControlSteps(task){
              return r;
            }).then(function(r){
              if(!r)return null;
+             if(!r.ok&&step.action==='key'){fcLog('Problem: '+(r.message||'key failed')+' - continuing with the next step.');return null;}
              if(!r.ok)throw new Error(r.message||'The action failed.');
              FC.steps++;fcLog('Done: '+(r.log_entry||r.message||''));
            });
@@ -1606,11 +1607,11 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  }
  if(CTX.pendingAction){
    if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\\b/.test(t)){
-     var pa=CTX.pendingAction;CTX.pendingAction=null;
 """;
     }
     private static String js3() {
         return """
+     var pa=CTX.pendingAction;CTX.pendingAction=null;
      say('Working on it, please wait...');
      laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
        .then(function(d){done(esc(d.message||'Done.'));})

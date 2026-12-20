@@ -115,7 +115,10 @@ def validate_action(raw, width=None, height=None):
         if not out["text"]:
             return None, "The text to type is empty."
     if act == "key":
-        keys = [k.strip().lower() for k in str(raw.get("keys") or raw.get("key") or "").split("+")]
+        _raw_keys = raw.get("keys") or raw.get("key") or ""
+        if isinstance(_raw_keys, (list, tuple)):
+            _raw_keys = "+".join(str(k) for k in _raw_keys)
+        keys = [k.strip().lower() for k in str(_raw_keys).split("+")]
         keys = [k for k in keys if k]
         for k in keys:
             if k not in _KEYS and not (len(k) == 1 and k.isalnum()):
@@ -189,6 +192,17 @@ def _mouse_pos():
         return None
 
 
+def key_vk(k):
+    """Key name -> Windows virtual-key code. NOTE: _KEYS.get(k, ord(k))
+    evaluates ord() eagerly, so 'ctrl' crashed with ord() length error."""
+    k = str(k).strip().lower()
+    if k in _KEYS:
+        return _KEYS[k]
+    if len(k) == 1 and k.isalnum():
+        return ord(k.upper())
+    raise ValueError("This key is not allowed: %s" % k)
+
+
 def _execute_win(a):
     act = a["action"]
     if act in ("click", "double_click", "right_click", "scroll"):
@@ -211,7 +225,7 @@ def _execute_win(a):
                 _win_input("key", unicode_char=ch)
                 _win_input("key", unicode_char=ch, key_up=True)
     elif act == "key":
-        vks = [_KEYS.get(k, ord(k.upper())) for k in a["keys"]]
+        vks = [key_vk(k) for k in a["keys"]]
         for vk in vks:
             _win_input("key", vk=vk)
         for vk in reversed(vks):

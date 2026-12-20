@@ -1,4 +1,4 @@
-"""v1.5.12.39: Settings Back/Esc, compact windows, English-only Settings.
+"""v1.5.12.40: Settings Back/Esc, compact windows, English-only Settings.
 
 Mussawar's laptop screenshots (2026-12-20): standalone AinV Ai Settings
 had no way back, the window was too big, and Settings still showed Roman
@@ -18,14 +18,14 @@ def read(*parts):
 
 def test_version_37_local_version_json_released():
     app = read("app.py")
-    assert 'VERSION = "1.5.12.39"' in app
-    assert "VERSION_CODE = 301" in app
+    assert 'VERSION = "1.5.12.40"' in app
+    assert "VERSION_CODE = 302" in app
     gradle = read("android", "app", "build.gradle")
-    assert "versionCode 301" in gradle and 'versionName "1.5.12.39"' in gradle
+    assert "versionCode 302" in gradle and 'versionName "1.5.12.40"' in gradle
     # Local build only: version.json stays on the released .37/298 until
     # Mussawar approves the release.
     vj = json.loads(read("version.json"))
-    assert vj["version"] == "1.5.12.39" and vj["version_code"] == 301
+    assert vj["version"] == "1.5.12.40" and vj["version_code"] == 302
 
 
 def test_settings_back_button_and_esc():

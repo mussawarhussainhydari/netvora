@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.39",
-  "version_code": 301,
-  "versionCode": 301,
+  "version": "1.5.12.40",
+  "version_code": 302,
+  "versionCode": 302,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.39/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.39/AinView.exe",
-  "notes": "AinView v1.5.12.39: AinV Ai typing and file content fixes.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.39/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.40/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.40/AinView.exe",
+  "notes": "AinView v1.5.12.40: AinV Ai Ctrl+N key combo fix, typing continues after key error.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.40/AinView-Setup.exe"
 }
