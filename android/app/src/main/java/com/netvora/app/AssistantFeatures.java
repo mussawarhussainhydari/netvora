@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.35 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.36 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -821,7 +821,7 @@ function vaultState(){
  try{return (window.NetvoraVaultUI&&window.NetvoraVaultUI._state)||null;}catch(e){return null;}
 }
 function prefillVaultSearch(q){
- var inputs=document.querySelectorAll('#nvSearch');
+ var inputs=document.querySelectorAll('#nvVaultSearch');
  for(var i=0;i<inputs.length;i++){inputs[i].value=q;}
  if(window.NetvoraVaultUI&&typeof window.NetvoraVaultUI.renderEntries==='function'){
    try{window.NetvoraVaultUI.renderEntries(q);}catch(e){}

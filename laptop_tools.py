@@ -91,8 +91,9 @@ def diagnose():
         for line in txt.splitlines()[1:7]:
             p = line.split()
             if len(p) >= 3:
-                out["top"].append({"name": p[0], "cpu_pct": p[1],
-                                    "ram_mb": round(int(p[2]) / 1024)})
+                # process names may contain spaces: rss/cpu are the last two
+                out["top"].append({"name": " ".join(p[:-2]), "cpu_pct": p[-2],
+                                    "ram_mb": round(int(p[-1]) / 1024)})
     if out.get("ram_total_gb") and out.get("ram_free_gb") is not None:
         used = out["ram_total_gb"] - out["ram_free_gb"]
         out["ram_used_pct"] = round(used * 100 / out["ram_total_gb"]) if out["ram_total_gb"] else 0

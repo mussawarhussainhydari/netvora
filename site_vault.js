@@ -1015,7 +1015,7 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
   /* ---------------- UI ---------------- */
 
   var state = {
-    pin: null, entries: [], preview: [], shared: [], sharedSearch: '',
+    pin: null, entries: [], preview: [], shared: [], sharedSearch: '', searchQuery: '',
     shown: {}, lockTimer: null, editingId: null
   };
   function el(id) { return document.getElementById(id); }
@@ -1121,7 +1121,8 @@ var api = {maskPass:maskPass,headerField:headerField,rowsToEntries:rowsToEntries
     return ensureSiteEntry(newName, location);
   }
   function lockVault(msg) {
-    state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null;
+    state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null; state.searchQuery = ''; state.sharedSearch = '';
+    var _sb = el('nvVaultSearch'); if (_sb) _sb.value = '';
     if (state.lockTimer) clearTimeout(state.lockTimer);
     renderVault();
     if (msg) status(msg, true);
@@ -1282,16 +1283,24 @@ function previewSelectedCount() {
   return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;
 }
 function previewListHtml() {
-    var rows = previewVisibleIndexes().map(function(i) { var e = state.preview[i];
+    var q = cleanValue(state.previewSearch).toLowerCase();
+    if (previewLimitQuery !== q) { previewLimitQuery = q; previewLimit = PREVIEW_PAGE; }
+    var visible = previewVisibleIndexes();
+    var rows = visible.slice(0, previewLimit).map(function(i) { var e = state.preview[i];
       return '<tr><td><input type="checkbox" id="nvPrev' + i + '"' + (state.previewSelected[i] ? ' checked' : '') + ' onchange="NetvoraVaultUI.previewToggle(' + i + ',this.checked)"></td>' +
         '<td><input id="nvPrevSite' + i + '" value="' + esc(e.site || '') + '" style="min-width:130px"></td>' +
         '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +
         '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';
     }).join('');
+    var more = visible.length > previewLimit
+      ? '<div class="nv-muted" style="text-align:center;margin:8px 0">Showing ' +
+        Math.min(previewLimit, visible.length) + ' of ' + visible.length + ' entries</div>' +
+        '<div class="nv-actions"><button type="button" onclick="NetvoraVaultUI.showMorePreview()">Show More</button></div>'
+      : '';
     return '<div style="overflow:auto"><table style="border-collapse:collapse;width:100%">' +
       '<thead><tr><th></th><th style="text-align:left">Site</th><th style="text-align:left">Device Type</th>' +
       '<th style="text-align:left">Username</th><th style="text-align:left">IP</th>' +
-      '<th style="text-align:left">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      '<th style="text-align:left">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + more;
   }
   function renderPreview() {
   var box = el("nvPreview");
@@ -1312,10 +1321,12 @@ function renderPreviewList() {
   var count = el("nvPreviewCount");
   if (count) count.textContent = previewSelectedCount() + " selected";
 }
+var previewSearchRender = null;
 function previewSearch(value) {
   syncPreviewInputs();
   state.previewSearch = value || "";
-  renderPreviewList();
+  if (!previewSearchRender) previewSearchRender = debounce(renderPreviewList, 160);
+  previewSearchRender();
 }
 function previewSelectAll(selected) {
   syncPreviewInputs();
@@ -1384,31 +1395,74 @@ async function savePreview() {
     }
     return html + '</div></div>';
   }
+  /* Big lists render in pages: 174 vault cards at once made scrolling
+     and every Show Password re-render heavy on the phone. */
+  var ENTRY_PAGE = 40, entryLimit = ENTRY_PAGE, entryLimitQuery = null;
+  var PREVIEW_PAGE = 60, previewLimit = PREVIEW_PAGE, previewLimitQuery = null;
+  function debounce(fn, ms) {
+    var t = null;
+    return function () {
+      var a = arguments, self = this;
+      if (t) clearTimeout(t);
+      t = setTimeout(function () { t = null; fn.apply(self, a); }, ms || 160);
+    };
+  }
+  var searchEntriesDebounced = debounce(function (value) { renderEntries(value); }, 160);
+  function searchEntries(value) {
+    /* Keep the typed text in state at once; render after a short pause
+       so each keystroke does not rebuild the whole list. */
+    state.searchQuery = value;
+    searchEntriesDebounced(value);
+  }
+  function showMoreEntries() { entryLimit += ENTRY_PAGE; renderEntries(); }
+  function showMorePreview() { syncPreviewInputs(); previewLimit += PREVIEW_PAGE; renderPreviewList(); }
+
   function renderEntries(queryOverride) {
     var box = el('nvEntries');
     if (!box) return;
-    var q = (typeof queryOverride === 'string' ? queryOverride : ((document.querySelectorAll('#nvSearch')[0] || {}).value || '')).trim().toLowerCase();
+    /* The search text lives in state, never re-read from the DOM: the IP
+       scanner panel also had an input with id "nvSearch" earlier in the
+       page, so reading it here returned the scanner's empty box and the
+       filtered vault list reset to everything on Show Password. */
+    var fromSearch = typeof queryOverride === 'string';
+    if (fromSearch) state.searchQuery = queryOverride;
+    var q = String(state.searchQuery || '').trim().toLowerCase();
+    var searchBox = el('nvVaultSearch');
+    if (searchBox && searchBox.value !== state.searchQuery) searchBox.value = state.searchQuery;
+    var keepY = fromSearch ? null : (window.scrollY || window.pageYOffset || 0);
+    if (entryLimitQuery !== q) { entryLimitQuery = q; entryLimit = ENTRY_PAGE; }
     var sites = {};
     var html = '';
+    var matched = 0, shown = 0;
     state.entries.forEach(function (e, i) {
       if (!entryMatches(e, q)) return;
+      matched++;
+      if (shown >= entryLimit) return;
+      shown++;
       if (!sites[e.site]) {
         sites[e.site] = 1;
-        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>' 
+        html += '<div class="nv-sitehead"><b>' + esc(e.site) + '</b>'
       }
       html += entryHtml(e, i, false);
     });
+    if (matched > shown) {
+      html += '<div class="nv-item nv-muted" style="text-align:center">Showing ' + shown +
+        ' of ' + matched + ' entries</div>' +
+        '<div class="nv-actions"><button type="button" onclick="NetvoraVaultUI.showMoreEntries()">Show More</button></div>';
+    }
     box.innerHTML = html || '<div class="nv-item nv-muted">No matching sites found. No entry found. Import a WhatsApp chat above or add one manually.</div>';
     var count = el('nvCount');
     if (count) count.textContent = state.entries.length + ' entries';
+    if (keepY !== null && window.scrollTo) window.scrollTo(window.scrollX || 0, keepY);
   }
   function renderShared() {
     var box = el('nvSharedEntries');
     if (!box) return;
-    var q = (el('nvSharedSearch') ? el('nvSharedSearch').value : '').trim().toLowerCase();
+    var q = String(state.sharedSearch || '').trim().toLowerCase();
     var html = '';
+    var sharedShown = 0;
     state.shared.forEach(function (e, i) {
-      if (entryMatches(e, q)) html += entryHtml(e, i, true);
+      if (sharedShown < ENTRY_PAGE && entryMatches(e, q)) { sharedShown++; html += entryHtml(e, i, true); }
     });
     box.innerHTML = state.shared.length
       ? (html || '<div class="nv-item nv-muted">No entry found for this search.</div>')
@@ -1426,8 +1480,10 @@ async function savePreview() {
   function fallbackCopy(text, done) {
     var ta = document.createElement('textarea');
     ta.value = text;
-    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+    ta.setAttribute('readonly', '');
     document.body.appendChild(ta);
+    if (ta.focus) ta.focus({ preventScroll: true });
     ta.select();
     try { document.execCommand('copy'); done(); }
     catch (e) { status('Copy failed. Tap Show and type it yourself.', false); }
@@ -1594,7 +1650,7 @@ async function savePreview() {
       '<div id="nvUnlocked" style="display:none">' +
       '<div class="nv-card"><div class="nv-top"><h2>Site Vault</h2><span id="nvCount" class="nv-badge"></span></div>' +
       '<button class="nv-btn nv-secondary" onclick="NetvoraVaultUI.lock()">Lock Vault</button>' +
-      '<label>Search site / location / IP / device</label><input id="nvSearch" placeholder="For example: site name or 192.168.1.64" oninput="NetvoraVaultUI.renderEntries(this.value)">' +
+      '<label>Search site / location / IP / device</label><input id="nvVaultSearch" placeholder="For example: site name or 192.168.1.64" oninput="NetvoraVaultUI.searchEntries(this.value)">' +
       '<div id="nvEntries"></div></div>' +
 
       '<div class="nv-card"><h2>WhatsApp Chat / CSV Import</h2>' +
@@ -1697,7 +1753,7 @@ async function savePreview() {
     deleteVault: deleteVault, changePin: changePin,
     importFile: importFile,pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,
     clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = ""; state.previewSource = ""; renderPreview(); },
-    renderEntries: renderEntries, renderShared: renderShared,
+    renderEntries: renderEntries, renderShared: renderShared, searchEntries: searchEntries, showMoreEntries: showMoreEntries, showMorePreview: showMorePreview,
     toggleShow: function (key) { state.shown[key] = !state.shown[key]; renderEntries(); renderShared(); touchLockTimer(); },
     copyValue: function (key, field) {
       var sharedView = key.charAt(0) === 's';

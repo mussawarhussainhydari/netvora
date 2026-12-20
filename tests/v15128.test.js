@@ -26,7 +26,7 @@ assert.match(src,/migrateSavedDevices/);
 assert.match(app,/netvora_devices/);
 });
 test('vault search and share removal',()=>{
-assert.match(vault,/renderEntries\(this\.value\)/);
+assert.match(vault,/searchEntries\(this\.value\)/); // debounced search input (v36 perf)
 assert.match(vault,/function renderEntries\(queryOverride\)/);
 assert.match(vault,/No matching sites found/);
 for(const src of [vault,app,main]){
@@ -41,11 +41,11 @@ assert.equal(entryMatches(e,'Bcg sharjah'),true);
 assert.equal(entryMatches(e,'admin 192.168'),true);
 assert.equal(entryMatches(e,'dubai'),false);
 });
-test('version.json released 1.5.12.35 code 297, app local 1.5.12.35 code 297',()=>{
+test('version.json released 1.5.12.36 code 298, app local 1.5.12.36 code 298',()=>{
 const v=JSON.parse(read('version.json'));
-assert.equal(v.version,'1.5.12.35');
-assert.equal(v.versionCode,297);
-assert.equal(v.version_code,297);
-assert.match(read('android/app/build.gradle'),/versionCode 297/);
-assert.match(read('android/app/build.gradle'),/versionName "1.5.12.35"/);
+assert.equal(v.version,'1.5.12.36');
+assert.equal(v.versionCode,298);
+assert.equal(v.version_code,298);
+assert.match(read('android/app/build.gradle'),/versionCode 298/);
+assert.match(read('android/app/build.gradle'),/versionName "1.5.12.36"/);
 });

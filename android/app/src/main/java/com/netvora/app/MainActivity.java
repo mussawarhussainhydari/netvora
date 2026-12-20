@@ -68,11 +68,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.35";
+    private static final String CURRENT_VERSION = "1.5.12.36";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 297;
+    private static final long CURRENT_VERSION_CODE = 298;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 
@@ -87,9 +87,13 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
         settings.setSupportZoom(false);
-        web.clearCache(true);
-        web.clearHistory();
-        web.clearFormData();
+        settings.setLoadsImagesAutomatically(true);
+        // Hardware-accelerated rendering for smooth scrolling of big lists.
+        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null);
+        // No clearCache()/clearHistory() on every start: the page HTML is
+        // embedded in the APK and LOAD_NO_CACHE is set above, so an old UI
+        // cannot persist, and wiping the cache each launch only slowed
+        // startup down.
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) { pageReady = true; restoreScanState(); } @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (url == null) return false;
@@ -158,7 +162,7 @@ public class MainActivity extends Activity {
     }
 
 
-    @Override protected void onResume() { super.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); stopLiveMicNative(); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); ScanService.setUiForeground(true); ScanService.setListener(script -> callJs(script)); if (pageReady) restoreScanState(); if (pendingInstallApk != null && canInstallPackages()) { java.io.File f = pendingInstallApk; pendingInstallApk = null; launchInstaller(f); } } @Override protected void onPause() { ScanService.setUiForeground(false); stopLiveMicNative(); if (web != null) web.onPause(); super.onPause(); } @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) { super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_RECORD_AUDIO) {
             boolean granted = grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             if (pendingMicRequest != null) {
@@ -826,7 +830,7 @@ public class MainActivity extends Activity {
     }
 
     private String macForIp(String ip){try{BufferedReader br=new BufferedReader(new InputStreamReader(new java.io.FileInputStream("/proc/net/arp")));String line;while((line=br.readLine())!=null){String[] p=line.trim().split(" +");if(p.length>=4&&p[0].equals(ip)&&p[3].contains(":")&&!p[3].equals("00:00:00:00:00:00")){br.close();return p[3].toUpperCase();}}br.close();}catch(Exception e){}return "";}private String md5(String s){try{java.security.MessageDigest md=java.security.MessageDigest.getInstance("MD5");byte[] d=md.digest(s.getBytes("UTF-8"));StringBuilder sb=new StringBuilder();for(byte b:d)sb.append(String.format("%02x",b));return sb.toString();}catch(Exception e){return "";}}private String headerParam(String h,String name){if(h==null)return "";String k=name+"=\"";int i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf('\"',s);if(e>s)return h.substring(s,e);}k=name+"=";i=h.indexOf(k);if(i>=0){int s=i+k.length();int e=h.indexOf(',',s);if(e<0)e=h.length();return h.substring(s,e).trim();}return "";}private String authHeader;private String[] httpGetAuth(String url,String user,String pass){int code=0;String body="";try{for(int attempt=0;attempt<2;attempt++){HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(6000);c.setReadTimeout(6000);if(attempt==1&&authHeader!=null)c.setRequestProperty("Authorization",authHeader);code=c.getResponseCode();java.io.InputStream in=code>=400?c.getErrorStream():c.getInputStream();StringBuilder sb=new StringBuilder();if(in!=null){BufferedReader br=new BufferedReader(new InputStreamReader(in,"UTF-8"));String l;while((l=br.readLine())!=null)sb.append(l).append((char)10);br.close();}body=sb.toString();if(code==401&&attempt==0){String wa=c.getHeaderField("WWW-Authenticate");if(wa==null||wa.toLowerCase().contains("basic")){authHeader="Basic "+android.util.Base64.encodeToString((user+":"+pass).getBytes("UTF-8"),android.util.Base64.NO_WRAP);}else{String realm=headerParam(wa,"realm");String nonce=headerParam(wa,"nonce");String qop=headerParam(wa,"qop");String opaque=headerParam(wa,"opaque");String uri=new URL(url).getPath();String q=new URL(url).getQuery();if(q!=null)uri=uri+"?"+q;String ha1=md5(user+":"+realm+":"+pass);String ha2=md5("GET:"+uri);String nc="00000001";String cnonce=md5(String.valueOf(System.currentTimeMillis())).substring(0,8);String resp;StringBuilder ah=new StringBuilder();ah.append("Digest username=\"").append(user).append("\", realm=\"").append(realm).append("\", nonce=\"").append(nonce).append("\", uri=\"").append(uri).append("\"");if(qop.length()>0){String qv=qop.contains("auth")?"auth":qop;resp=md5(ha1+":"+nonce+":"+nc+":"+cnonce+":"+qv+":"+ha2);ah.append(", qop=").append(qv).append(", nc=").append(nc).append(", cnonce=\"").append(cnonce).append("\"");}else{resp=md5(ha1+":"+nonce+":"+ha2);}ah.append(", response=\"").append(resp).append("\"");if(opaque.length()>0)ah.append(", opaque=\"").append(opaque).append("\"");authHeader=ah.toString();}continue;}break;}}catch(Exception e){body=String.valueOf(e.getMessage());}return new String[]{String.valueOf(code),body};}private String xmlTag(String xml,String tag){String a="<"+tag+">";String b="</"+tag+">";int i=xml.indexOf(a);if(i<0)return "";int s=i+a.length();int e=xml.indexOf(b,s);if(e<0)return "";return xml.substring(s,e).trim().replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"");}private void collectUnv(Object o,org.json.JSONArray cams){try{if(o instanceof org.json.JSONObject){org.json.JSONObject j=(org.json.JSONObject)o;String ip=j.optString("IPAddress",j.optString("ipAddress",j.optString("IP","")));if(ip.length()>0){org.json.JSONObject c=new org.json.JSONObject();c.put("channel",cams.length()+1);c.put("ip",ip);c.put("port",80);c.put("username",j.optString("UserName",j.optString("username",j.optString("User","admin"))));c.put("password","");c.put("exposed",false);cams.put(c);}java.util.Iterator<String> it=j.keys();while(it.hasNext())collectUnv(j.get(it.next()),cams);}else if(o instanceof org.json.JSONArray){org.json.JSONArray a=(org.json.JSONArray)o;for(int i=0;i<a.length();i++)collectUnv(a.get(i),cams);}}catch(Exception e){}}private void fetchNvrCamerasNative(final String brand,final String ip,final String port,final String user,final String pass){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray cams=new org.json.JSONArray();String msg="";try{String base="http://"+ip+":"+port;authHeader=null;if("Hikvision".equals(brand)){String[] r=httpGetAuth(base+"/ISAPI/ContentMgmt/InputProxy/channels",user,pass);if("200".equals(r[0])){String[] blocks=r[1].split("<InputProxyChannel");for(String b:blocks){String cip=xmlTag(b,"ipAddress");if(cip.length()==0)continue;org.json.JSONObject c=new org.json.JSONObject();c.put("channel",xmlTag(b,"id"));c.put("ip",cip);String mp=xmlTag(b,"managePortNo");try{c.put("port",mp.length()>0?Integer.parseInt(mp):80);}catch(Exception e){c.put("port",80);}c.put("username",xmlTag(b,"userName"));String pw=xmlTag(b,"password");c.put("password",pw);c.put("exposed",pw.length()>0);cams.put(c);}msg=cams.length()>0?"Cameras returned by Hikvision ISAPI. Password shown only where the NVR returned it in plaintext.":"Logged in, but no IP camera channels were returned by ISAPI.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Hikvision ISAPI request failed (HTTP "+r[0]+"). Check IP, HTTP port and that ISAPI is enabled.";}else if("Dahua".equals(brand)){String[] r=httpGetAuth(base+"/cgi-bin/configManager.cgi?action=getConfig&name=RemoteDevice",user,pass);if("200".equals(r[0])){java.util.TreeMap<Integer,org.json.JSONObject> map=new java.util.TreeMap<Integer,org.json.JSONObject>();for(String line:r[1].split(String.valueOf((char)10))){int lb=line.indexOf('[');int rb=line.indexOf(']');int eq=line.indexOf('=');if(lb<0||rb<0||eq<0||!line.contains("RemoteDevice"))continue;try{int idx=Integer.parseInt(line.substring(lb+1,rb));String field=line.substring(rb+2,eq);String val=line.substring(eq+1).trim();org.json.JSONObject c=map.get(idx);if(c==null){c=new org.json.JSONObject();c.put("channel",idx+1);c.put("ip","");c.put("port",80);c.put("username","");c.put("password","");c.put("exposed",false);map.put(idx,c);}if(field.equals("Address"))c.put("ip",val);else if(field.equals("UserName"))c.put("username",val);else if(field.equals("Port")){try{c.put("port",Integer.parseInt(val));}catch(Exception e){}}}catch(Exception e){}}for(org.json.JSONObject c:map.values())if(c.optString("ip").length()>0)cams.put(c);msg=cams.length()>0?"Cameras listed from Dahua config. Password not exposed by this NVR.":"Logged in, but no remote cameras were returned. Password not exposed by this NVR.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="Dahua API request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else if("UNV".equals(brand)){String[] r=httpGetAuth(base+"/LAPI/V1.0/Channel/IPCameraInfo",user,pass);if("200".equals(r[0])){try{collectUnv(new org.json.JSONObject(r[1]),cams);}catch(Exception e){}msg=cams.length()>0?"Cameras listed from UNV LAPI. Password not exposed by this NVR.":"UNV did not return a camera list here. Password not exposed by this NVR. Use EZTools/official export for channel details.";}else if("401".equals(r[0]))msg="Login failed. Check NVR username/password and HTTP port.";else msg="UNV LAPI request failed (HTTP "+r[0]+"). Password not exposed by this NVR.";}else{msg="Other brand: no official API is implemented in this build. Use the manufacturer tool/export. Password not exposed by this NVR.";}result.put("message",msg);result.put("cameras",cams);}catch(Exception e){try{result.put("message","Could not connect to the NVR. Check IP, port, network and admin login.");result.put("cameras",cams);}catch(Exception e2){}}callJs("onNvrCameras("+result.toString().replace("</","<"+(char)92+"/")+")");}}).start();}private void testCameraLoginNative(final String brand,final String ip,final String port,final String user,final String pass,final int index){new Thread(new Runnable(){public void run(){String path="/";if("Hikvision".equals(brand))path="/ISAPI/System/deviceInfo";else if("Dahua".equals(brand))path="/cgi-bin/magicBox.cgi?action=getSystemInfo";else if("UNV".equals(brand))path="/LAPI/V1.0/System/DeviceInfo";authHeader=null;String[] r=httpGetAuth("http://"+ip+":"+port+path,user,pass);boolean ok="200".equals(r[0]);String msg=ok?"camera accepted the login (HTTP 200).":"HTTP "+r[0]+" from camera.";callJs("onCameraTest("+index+","+ok+",'"+jsEscape(msg)+"')");}}).start();}private void discoverDevicesNative(){new Thread(new Runnable(){public void run(){org.json.JSONObject result=new org.json.JSONObject();org.json.JSONArray devices=new org.json.JSONArray();java.util.HashSet<String> seen=new java.util.HashSet<String>();android.net.wifi.WifiManager.MulticastLock lock=null;try{try{android.net.wifi.WifiManager wm=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);lock=wm.createMulticastLock("netvora-discovery");lock.setReferenceCounted(false);lock.acquire();}catch(Exception e){}String uuid=java.util.UUID.randomUUID().toString();String sadp="<?xml version=\"1.0\" encoding=\"utf-8\"?><Probe><Uuid>"+uuid+"</Uuid><Types>inquiry</Types></Probe>";probeUdp(37020,sadp,"SADP",devices,seen);String onvif="<s:Envelope xmlns:s=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:a=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" xmlns:dn=\"http://www.onvif.org/ver10/network/wsdl\"><s:Header><a:Action>http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</a:Action><a:MessageID>urn:uuid:"+uuid+"</a:MessageID><a:To>urn:schemas-xmlsoap-org:ws:2005:04:discovery</a:To></s:Header><s:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></s:Body></s:Envelope>";probeUdp(3702,onvif,"ONVIF",devices,seen);result.put("devices",devices);result.put("message",devices.length()>0?"Found "+devices.length()+" device(s) by SADP/ONVIF discovery.":"No SADP/ONVIF devices responded. Check same Wi-Fi/LAN, multicast and that devices are powered.");}catch(Exception e){try{result.put("devices",devices);result.put("message","Discovery failed on this network. Try the IP Scanner range scan.");}catch(Exception e2){}}try{if(lock!=null&&lock.isHeld())lock.release();}catch(Exception e){}callJs("onDiscovery("+result.toString()+")");}}).start();}private void probeUdp(int port,String payload,String source,org.json.JSONArray devices,java.util.HashSet<String> seen){java.net.MulticastSocket socket=null;try{socket=new java.net.MulticastSocket();socket.setSoTimeout(400);byte[] data=payload.getBytes("UTF-8");java.net.InetAddress group=java.net.InetAddress.getByName("239.255.255.250");socket.send(new java.net.DatagramPacket(data,data.length,group,port));long end=System.currentTimeMillis()+3000;byte[] buf=new byte[8192];while(System.currentTimeMillis()<end){try{java.net.DatagramPacket p=new java.net.DatagramPacket(buf,buf.length);socket.receive(p);String body=new String(p.getData(),0,p.getLength(),"UTF-8");String from=p.getAddress().getHostAddress();org.json.JSONObject d=new org.json.JSONObject();d.put("source",source);if("SADP".equals(source)){String ip=xmlTag(body,"IPv4Address");if(ip.length()==0)ip=xmlTag(body,"IPAddress");if(ip.length()==0)ip=from;d.put("ip",ip);String model=xmlTag(body,"DeviceType");if(model.length()==0)model=xmlTag(body,"Model");d.put("model",model);String sn=xmlTag(body,"DeviceSN");if(sn.length()==0)sn=xmlTag(body,"SerialNumber");d.put("serial",sn);d.put("mac",xmlTag(body,"MAC"));String fw=xmlTag(body,"SoftwareVersion");if(fw.length()==0)fw=xmlTag(body,"FirmwareVersion");d.put("firmware",fw);String act=xmlTag(body,"Activated");if(act.length()==0)act=xmlTag(body,"Activation");d.put("activation",act);}else{String x=xmlTag(body,"XAddrs");String ip=from;int hi=x.indexOf("http://");if(hi>=0){String rest=x.substring(hi+7);int slash=rest.indexOf('/');int space=rest.indexOf(' ');int cut=slash<0?space:(space<0?slash:Math.min(slash,space));String host=cut>0?rest.substring(0,cut):rest;int colon=host.indexOf(':');ip=colon>0?host.substring(0,colon):host;}d.put("ip",ip);String scopes=xmlTag(body,"Scopes");String model="";for(String sc:scopes.split(" ")){if(sc.contains("/hardware/"))model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");if(sc.contains("/name/")&&model.length()==0)model=sc.substring(sc.lastIndexOf('/')+1).replace("%20"," ");}d.put("model",model);d.put("serial","");d.put("mac","");d.put("firmware","");d.put("activation","");}String key=source+"|"+d.optString("ip")+"|"+d.optString("serial")+"|"+d.optString("mac");if(!seen.contains(key)){seen.add(key);devices.put(d);}}catch(java.net.SocketTimeoutException e){}}}catch(Exception e){}try{if(socket!=null)socket.close();}catch(Exception e){}}
-    /* Collect Data from NVR (v1.5.12.35). Password used only for these
+    /* Collect Data from NVR (v1.5.12.36). Password used only for these
        requests: never saved, never logged, never returned to JS.
        Camera passwords an NVR might return are not copied out. */
     private String[] httpAuth(String method,String url,String user,String pass,String body){
@@ -1416,9 +1420,9 @@ public class Bridge {
             + "<header>"
             + "<img class='brandLogo' src='" + LogoData.uri() + "' alt='AinView logo' role='button' aria-label='Open menu' title='Menu' style='cursor:pointer' onclick='openSidebar()'>"
             + "<div class='brand'>AinView<small id='pageTitle'>Home Dashboard</small></div>"
-            + "<div class='pill'>v<span class='appVersion'>1.5.12.35</span></div></header>"
+            + "<div class='pill'>v<span class='appVersion'>1.5.12.36</span></div></header>"
             + "<div id='overlay' onclick='closeSidebar()'></div>"
-            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.35</span></div>"
+            + "<aside id='sidebar'><img class='sideLogo' src='" + LogoData.uri() + "' alt='AinView Solutions logo'><div class='sideTitle'>AinView</div><div class='sideSub'>CCTV, network and ZK assistant<br>Version <span class='appVersion'>1.5.12.36</span></div>"
             + "<button class='nav active' data-page='home' onclick=\"go('home')\">&#127968; Home Dashboard</button>"
             + "<button class='nav' data-page='devices' onclick=\"go('devices')\">&#128247; Device Management</button>"
             + "<button class='nav' data-page='scanner' onclick=\"go('scanner')\">&#128269; IP Scanner</button>" + "<button class='nav' data-page='saved' onclick=\"go('saved')\">&#128278; Saved Devices</button>" + "<button class='nav' data-page='nvrpass' onclick=\"go('nvrpass')\">&#128272; NVR Camera Passwords</button>"
@@ -1431,7 +1435,7 @@ public class Bridge {
             + "<p class='muted' style='color:#e0f2fe'>Manage cameras, NVRs, network devices and ZK attendance/access devices from one place.</p>"
             + "<div class='statRow'><div class='stat'><b id='statDevices'>0</b><span>Devices</span></div>"
             + "<div class='stat'><b id='statMemory'>0</b><span>Site notes</span></div>"
-            + "<div class='stat'><b class='appVersion'>1.5.12.35</b><span>Version</span></div></div></div>"
+            + "<div class='stat'><b class='appVersion'>1.5.12.36</b><span>Version</span></div></div></div>"
             + "</section><section id='page-devices' class='page'><h1>Device Management</h1><p class='muted'>Saved devices stay on this phone.</p>"
             + "<div class='card'><h2>Add device</h2><label>Device name</label><input id='devName' placeholder='Main Gate Camera'>"
             + "<div class='row'><div><label>IP address</label><input id='devIp' inputmode='decimal' placeholder='192.168.1.64'></div>"
@@ -1470,7 +1474,7 @@ public class Bridge {
             + "<label>Notes</label><textarea id='memNotes' placeholder='NVR location, network details, pending work'></textarea>"
             + "<button class='btn' onclick='addMemory()'>Save Site Note</button></div><div id='memoryList'></div></section>"
             + "<section id='page-reset' class='page'><h1>Device Reset</h1><div class='card'><p class='muted'>Official reset assistant only. This page does not generate or bypass manufacturer reset keys and does not crack passwords. It prepares a reset request summary to send to your supplier or manufacturer.</p><label>Use saved / scanned device (auto-fill)</label><select id='resetDevicePick' onchange='applyResetDevicePick()'><option value=''>Select saved / scanned device (optional)</option></select><label>Brand *</label><select id='resetBrand'><option value=''>Select brand</option><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>Device IP *</label><input id='resetIp' placeholder='192.168.1.100'><label>Model *</label><input id='resetModel' placeholder='Model'><label>Serial number *</label><input id='resetSerial' placeholder='Serial number'><label>MAC</label><input id='resetMac' placeholder='AA:BB:CC:DD:EE:FF'><label>Site / customer</label><input id='resetSite' placeholder='Site or customer'><label>Contact email</label><input id='resetEmail' type='email' placeholder='you@example.com'><div id='resetStatus' class='muted' style='margin:8px 0'></div><button class='btn' onclick='generateResetRequest()'>Generate Reset Request</button><label>XML request (copy as .xml)</label><textarea id='resetXml' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(0)'>Copy XML</button><label>Text request (copy as .txt / email)</label><textarea id='resetTxt' rows='8' readonly></textarea><button class='btn secondary' onclick='copyResetText(1)'>Copy Text</button></div><div class='card'><h3>Official reset flow</h3><p class='muted'><b>Hikvision:</b> 1) Open SADP or HiTools on a PC on the same network. 2) Select the device and export the reset XML file. 3) Email that XML with this summary to your supplier or Hikvision support. 4) Receive the reset key/code. 5) Apply the key in SADP/HiTools and set a new admin password.</p><p class='muted'><b>Dahua:</b> 1) Open ConfigTool and find the device. 2) Use the official password reset option (QR code / email flow shown by the tool or device). 3) Send the request to the shown email/supplier. 4) Enter the received code in ConfigTool and set a new password.</p><p class='muted'><b>UNV:</b> 1) Open EZTools and find the device. 2) Use the official reset/export option and email the request to your supplier/UNV support, or use the physical reset button on the device as instructed in its manual. 3) Apply the received code in EZTools if provided and set a new password.</p><p class='muted'><b>Wisenet / Hanwha:</b> Wisenet is the Hanwha Vision brand (formerly Samsung Techwin). 1) Confirm model, serial and IP in Wisenet Device Manager, SSM or Wisenet Viewer on the same network. 2) If the admin password is lost, follow the model manual for the physical reset button (often inside the dome or on the rear panel): with power on, hold reset until the device restarts (many models about 5 seconds; some require holding reset while reconnecting power), then activate again and set a new admin password. Exact timing and button location vary by model. 3) If there is no accessible reset button or reset fails, send the reset summary to Hanwha Vision support or the supplier with proof of ownership. Do not use unofficial reset tools.</p><p class='muted'><b>CP Plus:</b> 1) Confirm model and serial, and try the official CP Plus app or tools (for example gCMOB) on the same network. 2) Many CP Plus cameras and recorders support the on-screen Forgot Password flow (QR code, security question or email) when shown, or a physical reset button held for about 10 seconds with power on; always check the model manual first. 3) If the device stays locked, send the reset summary to CP Plus support or the Aditya Infotech supplier with proof of purchase for the official unlock process. After reset, activate again, set a strong password and re-add the camera to the recorder.</p><p class='muted'><b>Other:</b> Contact the supplier/manufacturer with the summary above and follow their official reset process.</p><p class='muted'>If the admin password is known, factory reset should only be done after official device login or official API, with confirmation, because settings and recordings configuration may be lost.</p><label>Received reset key/code (reference only, not saved)</label><input id='resetKey' autocomplete='off' placeholder='Paste received key/code here while applying it in the official tool'><button class='btn secondary' onclick='clearReset()'>Clear Key and Request</button></div></section>" + "<section id='page-nvrpass' class='page'><h1>NVR Camera Passwords</h1><div class='card'><p class='muted'>Enter your NVR admin login. Credentials are used only inside this app to call the NVR official API, are never saved, logged or uploaded, and the password field is cleared after connecting. A camera password is shown only if the NVR API itself returns it in plaintext.</p><label>NVR IP</label><input id='nvrIp' placeholder='192.168.1.100'><label>Brand</label><select id='nvrBrand'><option>Hikvision</option><option>Dahua</option><option>UNV</option><option>Wisenet / Hanwha</option><option>CP Plus</option><option>Other</option></select><label>HTTP Port</label><input id='nvrPort' value='80' inputmode='numeric'><label>Username</label><input id='nvrUser' value='admin' autocomplete='off'><label>Admin Password</label><input id='nvrPass' type='password' autocomplete='off'><button class='btn' onclick='loadNvrCameras()'>Get Camera Passwords</button><button class='btn secondary' onclick='clearNvr()'>Clear</button><div id='nvrStatus' class='muted'></div><div id='nvrResults'></div></div><div class='card'><h3>Guidance</h3><p class='muted'>Hikvision ISAPI may return camera passwords in plaintext after admin login. Dahua, UNV, Wisenet / Hanwha and CP Plus usually encrypt or do not expose camera passwords, so those cameras show: Password not exposed by this NVR. This app does not brute-force, decrypt, exploit or bypass password reset/security.</p><p class='muted'>IP change / re-add: 1) Open the camera web page and log in with the known camera password. 2) Change the camera IP to a free address on the same subnet as the NVR. 3) In the NVR, delete the old channel entry and re-add the camera with the new IP, username and known password. 4) Use Test Camera Login here when a password was exposed, or test in the NVR channel settings.</p></div></section>" + "<section id='page-update' class='page'><h1>Check Update</h1>"
-            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.35</span></h2>"
+            + "<div class='card'><p class='muted'>Installed version</p><h2>v<span class='appVersion'>1.5.12.36</span></h2>"
             + "<div class='result' id='updateStatus'>Tap Check Update to see if a newer AinView version is available.</div>"
             + "<button class='btn' onclick='checkUpdate()'>Check Update</button>"
             + "<button class='btn secondary' id='downloadBtn' onclick='downloadUpdate()' style='display:none'>Download Update (APK)</button>"
@@ -1869,10 +1873,8 @@ public class Bridge {
             + "        text = cleanValue(head[3]);\n"
             + "      }\n"
             + "    }\n"
-            + "    var site = cleanSiteCandidate(text);\n";
-    }
-    private String html3() {
-            return "    if (site && site.split(/\\s+/).length > 8) {\n"
+            + "    var site = cleanSiteCandidate(text);\n"
+            + "    if (site && site.split(/\\s+/).length > 8) {\n"
             + "      notes.push(site);\n"
             + "      site = cleanSiteCandidate(site.split(/\\s+/).slice(-6).join(\" \").replace(/^(and|the|at|in|on|for)\\s+/i, \"\"));\n"
             + "    }\n"
@@ -2063,8 +2065,10 @@ public class Bridge {
             + "          var prev2 = current;\n"
             + "          target = newEntry(siteCandidate, info);\n"
             + "          if (prev2 && info.earlierNotes.length) attachEarlier(info, prev2); else attachEarlier(info, target);\n"
-            + "        } else {\n"
-            + "          target = current;\n"
+            + "        } else {\n";
+    }
+    private String html3() {
+            return "          target = current;\n"
             + "          attachEarlier(info, target);\n"
             + "          setDevice(target, info.deviceType, info.deviceName);\n"
             + "          (info.notes || []).forEach(function (n) { addNote(target, n); });\n"
@@ -2389,10 +2393,8 @@ public class Bridge {
             + "  if(h.indexOf('section')>=0)return 'section';\n"
             + "  if(h.indexOf('device')>=0||h.indexOf('system')>=0||h.indexOf('equipment')>=0)return 'deviceType';\n"
             + "  if(h.indexOf('gateway')>=0)return 'gateway';\n"
-            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n";
-    }
-    private String html4() {
-            return "  if(h.indexOf('ip')>=0)return 'ip';\n"
+            + "  if(h.indexOf('subnet')>=0)return 'subnet';\n"
+            + "  if(h.indexOf('ip')>=0)return 'ip';\n"
             + "  if(h.indexOf('port')>=0)return 'port';\n"
             + "  return '';\n"
             + "}\n"
@@ -2567,9 +2569,10 @@ public class Bridge {
             + "    });\n"
             + "    return out;\n"
             + "  }\n"
-            + "\n"
-        + siteVaultSeparator()
-            + "  function maskPass(p){p=cleanValue(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}\n"
+            + "\n";
+    }
+    private String html4() {
+            return "  function maskPass(p){p=cleanValue(p);if(!p)return '—';var n=Math.min(Math.max(p.length,4),12);var out='';for(var i=0;i<n;i++)out+='•';return out;}\n"
             + "function parseCsv(text){var lines=String(text||'').split(String.fromCharCode(10));for(var i=0;i<Math.min(lines.length,10);i++){var cells=lines[i].split(',');var known=cells.map(headerField).filter(Boolean);if(known.length>=2&&(known.indexOf('username')>=0||known.indexOf('password')>=0))return rowsToEntries(lines.map(function(l){return l.split(',');}),'');}return parseCsvOriginal(text);}\n"
             + "\n"
             + "function csvRowsV2(text){var rows=[],row=[],cell=\"\",q=false,s=String(text||\"\"),DQ=String.fromCharCode(34),NL=String.fromCharCode(10),CR=String.fromCharCode(13);if(s.charCodeAt(0)===0xfeff)s=s.slice(1);for(var i=0;i<s.length;i++){var c=s[i];if(q){if(c===DQ){if(s[i+1]===DQ){cell+=DQ;i++;}else q=false;}else cell+=c;}else if(c===DQ)q=true;else if(c===\",\"){row.push(cell);cell=\"\";}else if(c===NL){row.push(cell);rows.push(row);row=[];cell=\"\";}else if(c!==CR)cell+=c;}if(cell!==\"\"||row.length){row.push(cell);rows.push(row);}return rows.filter(function(r){return r.join(\"\").trim();});}function parseCsv(text){var rows=csvRowsV2(text),hi=-1;for(var i=0;i<Math.min(rows.length,10);i++){var f=rows[i].map(headerField),k=f.filter(Boolean).length;if(k>=2&&(f.indexOf(\"username\")>=0||f.indexOf(\"password\")>=0)){hi=i;break;}}var low=String(text||\"\").toLowerCase(),user=low.indexOf(\"password(s)\")>=0||low.indexOf(\"site / location\")>=0||low.indexOf(\"system / device\")>=0||low.indexOf(\"extra notes\")>=0;if(hi>0||user)return rowsToEntries(rows);return parseCsvOriginal(text);}\n"
@@ -2586,7 +2589,7 @@ public class Bridge {
             + "  /* ---------------- UI ---------------- */\n"
             + "\n"
             + "  var state = {\n"
-            + "    pin: null, entries: [], preview: [], shared: [], sharedSearch: '',\n"
+            + "    pin: null, entries: [], preview: [], shared: [], sharedSearch: '', searchQuery: '',\n"
             + "    shown: {}, lockTimer: null, editingId: null\n"
             + "  };\n"
             + "  function el(id) { return document.getElementById(id); }\n"
@@ -2692,7 +2695,8 @@ public class Bridge {
             + "    return ensureSiteEntry(newName, location);\n"
             + "  }\n"
             + "  function lockVault(msg) {\n"
-            + "    state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null;\n"
+            + "    state.pin = null; state.entries = []; state.preview = []; state.shown = {}; state.editingId = null; state.searchQuery = ''; state.sharedSearch = '';\n"
+            + "    var _sb = el('nvVaultSearch'); if (_sb) _sb.value = '';\n"
             + "    if (state.lockTimer) clearTimeout(state.lockTimer);\n"
             + "    renderVault();\n"
             + "    if (msg) status(msg, true);\n"
@@ -2768,8 +2772,8 @@ public class Bridge {
             + "function showChosenFile(name){var n=el('nvImportName');if(n)n.textContent=name?('Selected file: '+name):'No file chosen';}\n"
             + "function pickFile(){\n"
             + "  if(window.Android&&typeof Android.pickVaultFile==='function'){\n"
-            + "    status('Opening file picker…',true);\n"
         + siteVaultSeparator()
+            + "    status('Opening file picker…',true);\n"
             + "    try{Android.pickVaultFile('import');return;}catch(e){status('File picker failed: '+e.message,false);return;}\n"
             + "  }\n"
             + "  var inp=el('nvImportFile');if(inp)inp.click();\n"
@@ -2854,16 +2858,24 @@ public class Bridge {
             + "  return state.preview.filter(function (e, i) { return state.previewSelected[i]; }).length;\n"
             + "}\n"
             + "function previewListHtml() {\n"
-            + "    var rows = previewVisibleIndexes().map(function(i) { var e = state.preview[i];\n"
+            + "    var q = cleanValue(state.previewSearch).toLowerCase();\n"
+            + "    if (previewLimitQuery !== q) { previewLimitQuery = q; previewLimit = PREVIEW_PAGE; }\n"
+            + "    var visible = previewVisibleIndexes();\n"
+            + "    var rows = visible.slice(0, previewLimit).map(function(i) { var e = state.preview[i];\n"
             + "      return '<tr><td><input type=\"checkbox\" id=\"nvPrev' + i + '\"' + (state.previewSelected[i] ? ' checked' : '') + ' onchange=\"NetvoraVaultUI.previewToggle(' + i + ',this.checked)\"></td>' +\n"
             + "        '<td><input id=\"nvPrevSite' + i + '\" value=\"' + esc(e.site || '') + '\" style=\"min-width:130px\"></td>' +\n"
             + "        '<td>' + esc(e.deviceType || 'Device') + '</td><td>' + esc(e.username || '') + '</td>' +\n"
             + "        '<td>' + esc(e.ip || '') + '</td><td>' + esc(maskPass(e.password)) + '</td></tr>';\n"
             + "    }).join('');\n"
+            + "    var more = visible.length > previewLimit\n"
+            + "      ? '<div class=\"nv-muted\" style=\"text-align:center;margin:8px 0\">Showing ' +\n"
+            + "        Math.min(previewLimit, visible.length) + ' of ' + visible.length + ' entries</div>' +\n"
+            + "        '<div class=\"nv-actions\"><button type=\"button\" onclick=\"NetvoraVaultUI.showMorePreview()\">Show More</button></div>'\n"
+            + "      : '';\n"
             + "    return '<div style=\"overflow:auto\"><table style=\"border-collapse:collapse;width:100%\">' +\n"
             + "      '<thead><tr><th></th><th style=\"text-align:left\">Site</th><th style=\"text-align:left\">Device Type</th>' +\n"
             + "      '<th style=\"text-align:left\">Username</th><th style=\"text-align:left\">IP</th>' +\n"
-            + "      '<th style=\"text-align:left\">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>';\n"
+            + "      '<th style=\"text-align:left\">Password</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + more;\n"
             + "  }\n"
             + "  function renderPreview() {\n"
             + "  var box = el(\"nvPreview\");\n"
@@ -2884,10 +2896,12 @@ public class Bridge {
             + "  var count = el(\"nvPreviewCount\");\n"
             + "  if (count) count.textContent = previewSelectedCount() + \" selected\";\n"
             + "}\n"
+            + "var previewSearchRender = null;\n"
             + "function previewSearch(value) {\n"
             + "  syncPreviewInputs();\n"
             + "  state.previewSearch = value || \"\";\n"
-            + "  renderPreviewList();\n"
+            + "  if (!previewSearchRender) previewSearchRender = debounce(renderPreviewList, 160);\n"
+            + "  previewSearchRender();\n"
             + "}\n"
             + "function previewSelectAll(selected) {\n"
             + "  syncPreviewInputs();\n"
@@ -2956,32 +2970,75 @@ public class Bridge {
             + "    }\n"
             + "    return html + '</div></div>';\n"
             + "  }\n"
+            + "  /* Big lists render in pages: 174 vault cards at once made scrolling\n"
+            + "     and every Show Password re-render heavy on the phone. */\n"
+            + "  var ENTRY_PAGE = 40, entryLimit = ENTRY_PAGE, entryLimitQuery = null;\n"
+        + siteVaultSeparator()
+            + "  var PREVIEW_PAGE = 60, previewLimit = PREVIEW_PAGE, previewLimitQuery = null;\n"
+            + "  function debounce(fn, ms) {\n"
+            + "    var t = null;\n"
+            + "    return function () {\n"
+            + "      var a = arguments, self = this;\n"
+            + "      if (t) clearTimeout(t);\n"
+            + "      t = setTimeout(function () { t = null; fn.apply(self, a); }, ms || 160);\n"
+            + "    };\n"
+            + "  }\n"
+            + "  var searchEntriesDebounced = debounce(function (value) { renderEntries(value); }, 160);\n"
+            + "  function searchEntries(value) {\n"
+            + "    /* Keep the typed text in state at once; render after a short pause\n"
+            + "       so each keystroke does not rebuild the whole list. */\n"
+            + "    state.searchQuery = value;\n"
+            + "    searchEntriesDebounced(value);\n"
+            + "  }\n"
+            + "  function showMoreEntries() { entryLimit += ENTRY_PAGE; renderEntries(); }\n"
+            + "  function showMorePreview() { syncPreviewInputs(); previewLimit += PREVIEW_PAGE; renderPreviewList(); }\n"
+            + "\n"
             + "  function renderEntries(queryOverride) {\n"
             + "    var box = el('nvEntries');\n"
             + "    if (!box) return;\n"
-            + "    var q = (typeof queryOverride === 'string' ? queryOverride : ((document.querySelectorAll('#nvSearch')[0] || {}).value || '')).trim().toLowerCase();\n"
+            + "    /* The search text lives in state, never re-read from the DOM: the IP\n"
+            + "       scanner panel also had an input with id \"nvSearch\" earlier in the\n"
+            + "       page, so reading it here returned the scanner's empty box and the\n"
+            + "       filtered vault list reset to everything on Show Password. */\n"
+            + "    var fromSearch = typeof queryOverride === 'string';\n"
+            + "    if (fromSearch) state.searchQuery = queryOverride;\n"
+            + "    var q = String(state.searchQuery || '').trim().toLowerCase();\n"
+            + "    var searchBox = el('nvVaultSearch');\n"
+            + "    if (searchBox && searchBox.value !== state.searchQuery) searchBox.value = state.searchQuery;\n"
+            + "    var keepY = fromSearch ? null : (window.scrollY || window.pageYOffset || 0);\n"
+            + "    if (entryLimitQuery !== q) { entryLimitQuery = q; entryLimit = ENTRY_PAGE; }\n"
             + "    var sites = {};\n"
             + "    var html = '';\n"
+            + "    var matched = 0, shown = 0;\n"
             + "    state.entries.forEach(function (e, i) {\n"
             + "      if (!entryMatches(e, q)) return;\n"
+            + "      matched++;\n"
+            + "      if (shown >= entryLimit) return;\n"
+            + "      shown++;\n"
             + "      if (!sites[e.site]) {\n"
             + "        sites[e.site] = 1;\n"
-            + "        html += '<div class=\"nv-sitehead\"><b>' + esc(e.site) + '</b>' \n"
+            + "        html += '<div class=\"nv-sitehead\"><b>' + esc(e.site) + '</b>'\n"
             + "      }\n"
             + "      html += entryHtml(e, i, false);\n"
             + "    });\n"
-        + siteVaultSeparator()
+            + "    if (matched > shown) {\n"
+            + "      html += '<div class=\"nv-item nv-muted\" style=\"text-align:center\">Showing ' + shown +\n"
+            + "        ' of ' + matched + ' entries</div>' +\n"
+            + "        '<div class=\"nv-actions\"><button type=\"button\" onclick=\"NetvoraVaultUI.showMoreEntries()\">Show More</button></div>';\n"
+            + "    }\n"
             + "    box.innerHTML = html || '<div class=\"nv-item nv-muted\">No matching sites found. No entry found. Import a WhatsApp chat above or add one manually.</div>';\n"
             + "    var count = el('nvCount');\n"
             + "    if (count) count.textContent = state.entries.length + ' entries';\n"
+            + "    if (keepY !== null && window.scrollTo) window.scrollTo(window.scrollX || 0, keepY);\n"
             + "  }\n"
             + "  function renderShared() {\n"
             + "    var box = el('nvSharedEntries');\n"
             + "    if (!box) return;\n"
-            + "    var q = (el('nvSharedSearch') ? el('nvSharedSearch').value : '').trim().toLowerCase();\n"
+            + "    var q = String(state.sharedSearch || '').trim().toLowerCase();\n"
             + "    var html = '';\n"
+            + "    var sharedShown = 0;\n"
             + "    state.shared.forEach(function (e, i) {\n"
-            + "      if (entryMatches(e, q)) html += entryHtml(e, i, true);\n"
+            + "      if (sharedShown < ENTRY_PAGE && entryMatches(e, q)) { sharedShown++; html += entryHtml(e, i, true); }\n"
             + "    });\n"
             + "    box.innerHTML = state.shared.length\n"
             + "      ? (html || '<div class=\"nv-item nv-muted\">No entry found for this search.</div>')\n"
@@ -2999,8 +3056,10 @@ public class Bridge {
             + "  function fallbackCopy(text, done) {\n"
             + "    var ta = document.createElement('textarea');\n"
             + "    ta.value = text;\n"
-            + "    ta.style.position = 'fixed'; ta.style.opacity = '0';\n"
+            + "    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';\n"
+            + "    ta.setAttribute('readonly', '');\n"
             + "    document.body.appendChild(ta);\n"
+            + "    if (ta.focus) ta.focus({ preventScroll: true });\n"
             + "    ta.select();\n"
             + "    try { document.execCommand('copy'); done(); }\n"
             + "    catch (e) { status('Copy failed. Tap Show and type it yourself.', false); }\n"
@@ -3014,18 +3073,18 @@ public class Bridge {
             + "    el('nvMDevice').value = e ? e.deviceName : '';\n"
             + "    el('nvMIp').value = e ? e.ip : '';\n"
             + "    el('nvMUser').value = e ? e.username : '';\n"
-            + "    el('nvMPass').value = e ? e.password : '';\n"
-            + "    el('nvMNotes').value = e ? e.notes : '';\n"
+            + "    el('nvMPass').value = e ? e.password : '';\n";
+    }
+    private String html5() {
+            return "    el('nvMNotes').value = e ? e.notes : '';\n"
             + "    el('nvManualTitle').textContent = e ? 'Edit Entry' : 'Add Manual Entry';\n"
             + "  }\n"
             + "  async function saveManual() {\n"
             + "    var e = normalizeEntry({\n"
             + "      id: state.editingId || uid(),\n"
             + "      site: el('nvMSite').value.trim(), location: el('nvMLocation').value.trim(),\n"
-            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n";
-    }
-    private String html5() {
-            return "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
+            + "      deviceType: el('nvMType').value.trim(), deviceName: el('nvMDevice').value.trim(),\n"
+            + "      ip: el('nvMIp').value.trim(), username: el('nvMUser').value.trim(),\n"
             + "      password: el('nvMPass').value, notes: el('nvMNotes').value.trim(),\n"
             + "      updatedAt: new Date().toISOString()\n"
             + "    });\n"
@@ -3117,6 +3176,7 @@ public class Bridge {
             + "    status('Share file selected. Now enter its PIN and press Open.', true);\n"
             + "    input.value = '';\n"
             + "  }\n"
+        + siteVaultSeparator()
             + "  async function openShare() {\n"
             + "    if (!state.pendingShareFile) { status('First select a .netvora share file.', false); return; }\n"
             + "    var pin = el('nvOpenSharePin').value;\n"
@@ -3169,11 +3229,10 @@ public class Bridge {
             + "      '<div id=\"nvUnlocked\" style=\"display:none\">' +\n"
             + "      '<div class=\"nv-card\"><div class=\"nv-top\"><h2>Site Vault</h2><span id=\"nvCount\" class=\"nv-badge\"></span></div>' +\n"
             + "      '<button class=\"nv-btn nv-secondary\" onclick=\"NetvoraVaultUI.lock()\">Lock Vault</button>' +\n"
-            + "      '<label>Search site / location / IP / device</label><input id=\"nvSearch\" placeholder=\"For example: site name or 192.168.1.64\" oninput=\"NetvoraVaultUI.renderEntries(this.value)\">' +\n"
+            + "      '<label>Search site / location / IP / device</label><input id=\"nvVaultSearch\" placeholder=\"For example: site name or 192.168.1.64\" oninput=\"NetvoraVaultUI.searchEntries(this.value)\">' +\n"
             + "      '<div id=\"nvEntries\"></div></div>' +\n"
             + "\n"
             + "      '<div class=\"nv-card\"><h2>WhatsApp Chat / CSV Import</h2>' +\n"
-        + siteVaultSeparator()
             + "      '<p class=\"nv-muted\">In WhatsApp, use <b>Export chat → Without media</b> for that chat, then select the .txt file here, ' +\n"
             + "      'or copy the messages and paste them below. A CSV template file also works.</p>' +\n"
             + "      '<label>WhatsApp ZIP / chat .txt / CSV / Excel .xlsx file</label><div class=\"nv-row\"><button class=\"nv-btn\" onclick=\"NetvoraVaultUI.pickFile()\">Choose file</button><span class=\"nv-muted\" id=\"nvImportName\">No file chosen</span></div><input id=\"nvImportFile\" type=\"file\" accept=\".zip,.txt,.csv,.xlsx,.xlsm\" style=\"display:none\" onchange=\"NetvoraVaultUI.importFile(this)\">' +\n"
@@ -3273,7 +3332,7 @@ public class Bridge {
             + "    deleteVault: deleteVault, changePin: changePin,\n"
             + "    importFile: importFile,pickFile:pickFile,importBytes:importBytes,nativeFileStart:nativeFileStart,nativeFileChunk:nativeFileChunk,nativeFileDone:nativeFileDone,nativeFileError:nativeFileError,vaultHtml:vaultHtml,showPreview:showPreview,renderVault:renderVault,_state:state, importPaste: importPaste, savePreview: savePreview, previewSearch: previewSearch, previewSelectAll: previewSelectAll, previewToggle: previewToggle, previewSite: previewSite,\n"
             + "    clearPreview: function () { state.preview = []; state.previewSelected = {}; state.previewSearch = \"\"; state.previewSource = \"\"; renderPreview(); },\n"
-            + "    renderEntries: renderEntries, renderShared: renderShared,\n"
+            + "    renderEntries: renderEntries, renderShared: renderShared, searchEntries: searchEntries, showMoreEntries: showMoreEntries, showMorePreview: showMorePreview,\n"
             + "    toggleShow: function (key) { state.shown[key] = !state.shown[key]; renderEntries(); renderShared(); touchLockTimer(); },\n"
             + "    copyValue: function (key, field) {\n"
             + "      var sharedView = key.charAt(0) === 's';\n"

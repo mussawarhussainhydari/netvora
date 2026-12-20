@@ -36,11 +36,25 @@ replace_between(
 
 # Android: one Java string literal per JS line. A non-constant separator call every 200 lines keeps the concatenated HTML string under the Java 64KB constant limit.
 java_lines = []
+# The vault JS spans html2()..html5() in MainActivity. Insert the method
+# boundaries here, inside the synced region, or every sync deletes them
+# and the Android build fails (html3/html4/html5 missing) — the .32/.35 bug.
+boundary = 3
 for index, line in enumerate(VAULT.split("\n")):
+    if index and index % 500 == 0 and boundary <= 5:
+        java_lines[-1] = java_lines[-1] + ";"
+        java_lines.append("    }")
+        java_lines.append(f"    private String html{boundary}() {{")
+        boundary += 1
+        escaped = line.replace("\\", "\\\\").replace('"', '\\"')
+        java_lines.append(f'            return "{escaped}\\n"')
+        continue
     if index and index % 200 == 0:
         java_lines.append("        + siteVaultSeparator()")
     escaped = line.replace("\\", "\\\\").replace('"', '\\"')
     java_lines.append(f'            + "{escaped}\\n"')
+if boundary != 6:
+    sys.exit(f"expected html3/html4/html5 boundaries, inserted up to html{boundary - 1}")
 java_body = "\n" + "\n".join(java_lines) + "\n            "
 replace_between(
     ROOT / "android/app/src/main/java/com/netvora/app/MainActivity.java",

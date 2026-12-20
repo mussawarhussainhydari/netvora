@@ -40,14 +40,16 @@ for token in ["Device Management", "Site Memory", "NVR Camera Passwords", "Devic
               "Calculator", "Check Update", "Site Vault", "Start IP", "End IP", "SADP / ONVIF"]:
     check(f"Laptop UI still has {token}", token in app)
 
-check("Android cache clearing preserved", "LOAD_NO_CACHE" in java and "clearCache(true)" in java)
+# v36 perf: LOAD_NO_CACHE + embedded HTML keep old UI from persisting;
+# wiping cache/history on every start only slowed startup, so it is gone.
+check("Android no-cache preserved", "LOAD_NO_CACHE" in java and "clearCache(true)" not in java)
 check("Android back button preserved", "handleBack" in java and "onBackPressed" in java)
 check("Android direct APK update preserved", "downloadApk" in java and "canRequestPackageInstalls" in java)
-check("version 1.5.12.35 in app.py", 'VERSION = "1.5.12.35"' in app)
-check("version 1.5.12.35 in MainActivity", 'CURRENT_VERSION = "1.5.12.35"' in java)
-check("versionCode 297 / versionName 1.5.12.35", "versionCode 297" in gradle and 'versionName "1.5.12.35"' in gradle)
-check("version.json 1.5.12.35 + v1.5.12.35 urls", '"version": "1.5.12.35"' in version and "releases/download/v1.5.12.35/AinView.apk" in version
-      and "releases/download/v1.5.12.35/AinView.exe" in version)
+check("version 1.5.12.36 in app.py", 'VERSION = "1.5.12.36"' in app)
+check("version 1.5.12.36 in MainActivity", 'CURRENT_VERSION = "1.5.12.36"' in java)
+check("versionCode 298 / versionName 1.5.12.36", "versionCode 298" in gradle and 'versionName "1.5.12.36"' in gradle)
+check("version.json 1.5.12.36 + v1.5.12.36 urls", '"version": "1.5.12.36"' in version and "releases/download/v1.5.12.36/AinView.apk" in version
+      and "releases/download/v1.5.12.36/AinView.exe" in version)
 check("no plaintext export offered", "plain password file is never exported" in vault)
 
 sys.exit(1 if failures else 0)
