@@ -28,7 +28,7 @@ jm = re.search(r"/\*SITE_VAULT_START\*/(.*?)/\*SITE_VAULT_END\*/", java, re.S)
 lines = []
 if jm:
     for raw in jm.group(1).splitlines():
-        lm = re.match(r'\s*\+ "(.*)\\n"$', raw)
+        lm = re.match(r'\s*(?:\+|return) "(.*)\\n";?$', raw)
         if lm:
             lines.append(lm.group(1).replace('\\"', '"').replace("\\\\", "\\"))
 check("MainActivity.java embeds site_vault.js verbatim", "\n".join(lines).strip() == vault.strip())
