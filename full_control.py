@@ -176,7 +176,159 @@ def _win_input(kind, x=0, y=0, data=0, vk=0, unicode_char=None, key_up=False):
         else:
             inp.u.ki.wVk = vk
             inp.u.ki.dwFlags = 0x0002 if key_up else 0
-    ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
+    return ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
+
+
+KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
+
+
+def unicode_input_specs(text):
+    """Har character ke liye (wScan, dwFlags) down+up jora.
+
+    .40 laptop test: alag alag SendInput calls se "AinV Ai test OK"
+    "AinV KKKKKKKKKK" ban gaya (space ke baad har char aakhri char).
+    Is liye saare events EK batch array mein bheje jate hain, har char
+    KEYEVENTF_UNICODE ke saath taake layout/lowercase/space ka masla na ho.
+    Surrogate pairs (emoji wagera) UTF-16 units mein jate hain.
+    """
+    specs = []
+    for ch in str(text):
+        if ch == "\n":
+            specs.append((0, _KEYS["enter"], 0))       # wVk enter down
+            specs.append((0, _KEYS["enter"], KEYEVENTF_KEYUP))
+            continue
+        units = ch.encode("utf-16-le", "surrogatepass")
+        for i in range(0, len(units), 2):
+            scan = units[i] | (units[i + 1] << 8)
+            specs.append((scan, 0, KEYEVENTF_UNICODE))
+            specs.append((scan, 0, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP))
+    return specs
+
+
+def _send_unicode_text(text):
+    """Saara text ek hi SendInput batch mein. Return: bheje gaye events."""
+    import ctypes
+    from ctypes import wintypes
+    specs = unicode_input_specs(text)
+    if not specs:
+        return 0
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.c_void_p)]
+
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG),
+                    ("mouseData", wintypes.DWORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_void_p)]
+
+    class INPUT(ctypes.Structure):
+        class _U(ctypes.Union):
+            _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT)]
+        _fields_ = [("type", wintypes.DWORD), ("u", _U)]
+
+    arr = (INPUT * len(specs))()
+    for inp, (scan, vk, flags) in zip(arr, specs):
+        inp.type = 1  # INPUT_KEYBOARD
+        inp.u.ki.wVk = vk
+        inp.u.ki.wScan = scan
+        inp.u.ki.dwFlags = flags
+        inp.u.ki.time = 0
+        inp.u.ki.dwExtraInfo = None
+    sent = ctypes.windll.user32.SendInput(
+        len(specs), arr, ctypes.sizeof(INPUT))
+    return int(sent)
+
+
+def _paste_text(text):
+    """Clipboard fallback: text clipboard par rakh kar Ctrl+V.
+
+    Purana clipboard text save karke baad mein wapas rakha jata hai.
+    """
+    import ctypes, time
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    k = ctypes.windll.kernel32
+    CF_UNICODETEXT = 13
+    GMEM_MOVEABLE = 0x0002
+    old = None
+    if u.OpenClipboard(None):
+        try:
+            h = u.GetClipboardData(CF_UNICODETEXT)
+            if h:
+                p = k.GlobalLock(h)
+                if p:
+                    old = ctypes.wstring_at(p)
+                    k.GlobalUnlock(h)
+        finally:
+            u.CloseClipboard()
+    data = (str(text) + "\0").encode("utf-16-le")
+    h = k.GlobalAlloc(GMEM_MOVEABLE, len(data))
+    if not h:
+        return False
+    p = k.GlobalLock(h)
+    ctypes.memmove(p, data, len(data))
+    k.GlobalUnlock(h)
+    if not u.OpenClipboard(None):
+        return False
+    try:
+        u.EmptyClipboard()
+        if not u.SetClipboardData(CF_UNICODETEXT, h):
+            return False
+    finally:
+        u.CloseClipboard()
+    _win_input("key", vk=_KEYS["ctrl"])
+    _win_input("key", vk=ord("V"))
+    _win_input("key", vk=ord("V"), key_up=True)
+    _win_input("key", vk=_KEYS["ctrl"], key_up=True)
+    time.sleep(0.25)
+    if old is not None:  # purana clipboard wapas
+        try:
+            _paste_restore(old)
+        except Exception:
+            pass
+    return True
+
+
+def _paste_restore(text):
+    import ctypes
+    u = ctypes.windll.user32
+    k = ctypes.windll.kernel32
+    data = (str(text) + "\0").encode("utf-16-le")
+    h = k.GlobalAlloc(0x0002, len(data))
+    if not h:
+        return
+    p = k.GlobalLock(h)
+    ctypes.memmove(p, data, len(data))
+    k.GlobalUnlock(h)
+    if u.OpenClipboard(None):
+        try:
+            u.EmptyClipboard()
+            u.SetClipboardData(13, h)
+        finally:
+            u.CloseClipboard()
+
+
+def type_text_win(text, sender=None, paster=None):
+    """Unicode batch typing; events poore na jayein to clipboard paste."""
+    sender = sender or _send_unicode_text
+    paster = paster or _paste_text
+    expected = len(unicode_input_specs(text))
+    try:
+        sent = sender(text)
+    except Exception:
+        sent = 0
+    if sent >= expected and expected:
+        return {"ok": True, "method": "unicode", "events": sent}
+    try:
+        if paster(text):
+            return {"ok": True, "method": "clipboard", "events": sent}
+    except Exception:
+        pass
+    return {"ok": False, "method": "none", "events": sent,
+            "message": "Typing could not be sent to the laptop."}
 
 
 def _mouse_pos():
@@ -218,12 +370,10 @@ def _execute_win(a):
     elif act == "scroll":
         _win_input("wheel", data=a["amount"] * 120)
     elif act == "type":
-        for ch in a["text"]:
-            if ch == "\n":
-                _win_input("key", vk=_KEYS["enter"]); _win_input("key", vk=_KEYS["enter"], key_up=True)
-            else:
-                _win_input("key", unicode_char=ch)
-                _win_input("key", unicode_char=ch, key_up=True)
+        r = type_text_win(a["text"])
+        if not r.get("ok"):
+            return r
+        a["type_method"] = r.get("method", "")
     elif act == "key":
         vks = [key_vk(k) for k in a["keys"]]
         for vk in vks:

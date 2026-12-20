@@ -6,8 +6,8 @@ def read(p): return (ROOT / p).read_text(errors="ignore")
 def test_version_23():
     import json
     d = json.loads(read("version.json"))
-    assert d["version"] == "1.5.12.40" and d["version_code"] == 302
-    assert "1.5.12.40" in read("app.py")
+    assert d["version"] == "1.5.12.41" and d["version_code"] == 303
+    assert "1.5.12.41" in read("app.py")
 
 def test_no_big_home_logo_no_burger():
     app = read("app.py")
