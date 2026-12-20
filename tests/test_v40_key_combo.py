@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.48: ctrl+n key combo must not crash (ord() eager default bug)."""
+"""v1.5.12.49: ctrl+n key combo must not crash (ord() eager default bug)."""
 import pathlib, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))

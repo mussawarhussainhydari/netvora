@@ -41,11 +41,11 @@ assert.equal(entryMatches(e,'Bcg sharjah'),true);
 assert.equal(entryMatches(e,'admin 192.168'),true);
 assert.equal(entryMatches(e,'dubai'),false);
 });
-test('version.json released 1.5.12.48 code 310, app local 1.5.12.48 code 310',()=>{
+test('version.json released 1.5.12.49 code 311, app local 1.5.12.49 code 311',()=>{
 const v=JSON.parse(read('version.json'));
-assert.equal(v.version,'1.5.12.48');
-assert.equal(v.versionCode,310);
-assert.equal(v.version_code,310);
-assert.match(read('android/app/build.gradle'),/versionCode 310/);
-assert.match(read('android/app/build.gradle'),/versionName "1.5.12.48"/);
+assert.equal(v.version,'1.5.12.49');
+assert.equal(v.versionCode,311);
+assert.equal(v.version_code,311);
+assert.match(read('android/app/build.gradle'),/versionCode 311/);
+assert.match(read('android/app/build.gradle'),/versionName "1.5.12.49"/);
 });

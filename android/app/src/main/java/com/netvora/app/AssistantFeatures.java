@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.48 (original code).
+/* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.49 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -623,7 +623,7 @@ function offlineContext(){
 }
 function geminiCall(model,text,useSearch,ctx){
  var body={
-  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinV Solution app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. LAPTOP CONTROL SAKHT RULE: Tum AinV Ai ho aur laptop par tumhare paas asal Full Control hai: app kholna, type karna, click karna, Desktop par text file banana, delete/install/download confirm ke baad karna. Kabhi mat kaho ke system access nahi hai, main app nahi khol sakti, ya main sirf chat hun. Device action wali request app ka control engine khud chalata hai; agar koi kaam waqai mumkin nahi to saaf wajah batao aur qareebi mumkin kaam pesh karo. '+ctx}]},
+  systemInstruction:{parts:[{text:'Tum AinV Ai ho, AinV Solution app ke andar CCTV, networking aur access control ke assistant. '+(LANG==='en'?'Reply in English.':LANG==='ur'?'Reply in Urdu script.':'Reply in Roman Urdu.')+' GREETING RULE SAKHT: Walaikum Assalam SIRF tab bolo jab user ne khud Assalamu alaikum ya Salam kaha ho. User ne salam nahi kiya to Walaikum Assalam bilkul mat bolo. Hal poochhe to jawab seedha Main theek hun Mussawar se do, baghair salam ke. Hi/Hello ka jawab Hi/Hello. Jawab chhota do: pehli line mein seedha jawab, phir zaroorat ho to 2-3 line detail. Lamba lecture mat do. Site par kaam karne wale technician ki madad karo. Password crack ya bypass kabhi mat batao; sirf official reset tareeqa batao. Tum larki assistant ho: apne liye hamesha feminine grammar use karo (main kar dungi, main samajh gayi, main sakti hun), kabhi sakta ya karunga mat bolo. Saved devices ke sawal par offline summary ke asal numbers use karo, ye mat kaho ke breakdown nahi hai. LAPTOP CONTROL SAKHT RULE: Tum AinV Ai ho aur laptop par tumhare paas asal Full Control hai: app kholna, type karna, click karna, Desktop par text file banana, delete/install/download confirm ke baad karna. Kabhi mat kaho ke system access nahi hai, main app nahi khol sakti, ya main sirf chat hun. Device action wali request app ka control engine khud chalata hai; agar koi kaam waqai mumkin nahi to saaf wajah batao aur qareebi mumkin kaam pesh karo. JHOOTA WAADA SAKHT MANA: Tum sirf text jawab de rahi ho, tum khud koi download, install, browser ya file action nahi chala rahi. Kabhi mat bolo "main download kar rahi hun", "install kar dungi", "browser khol kar shuru kar dun?" ya aisi confirmation mat mango jis par haan sun kar kuch na ho. Download/install/delete/send wali request aye to sirf ye bolo ke chat mein saaf likho jaise "install VLC", phir app ka system confirm karke asal action karega. '+ctx}]},
   contents:CTX.history.slice(-4).concat([{role:'user',parts:[{text:text}]}])
  };
  if(useSearch)body.tools=[{google_search:{}}];
@@ -648,6 +648,14 @@ function geminiQueued(fn){
  });
  GEMINI_QUEUE=run.then(function(){},function(){});
  return run;
+}
+/* Gemini kabhi "download kar rahi hun" jaisa jhoota waada kare to woh
+   jawab user tak nahi jata; asal action wali hidayat jati hai. */
+function falsePromise(out){
+ var s=String(out||'').toLowerCase();
+ return /(download|install)\\s+(kar\\s+rahi|kar\\s+dungi|karke|kar\\s+deti|shuru\\s+kar)/.test(s)
+  ||/browser\\s+khol\\s+kar[^.]{0,80}(download|install)/.test(s)
+  ||/(main|mein)\\s+abhi[^.]{0,60}(download|install)/.test(s);
 }
 function askGemini(text){
  if(!geminiKey()){
@@ -676,6 +684,7 @@ function askGemini(text){
       var c=res.json&&res.json.candidates&&res.json.candidates[0];
       var parts=c&&c.content&&c.content.parts||[];
       var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
+      if(out&&falsePromise(out))return 'Mussawar, ye kaam main sirf bol kar nahi karungi. Chat mein saaf likho jaise <b>"install VLC"</b> - phir main confirm karke asal install karungi, aur na ho to saaf bataungi.';
       if(out)return esc(out).replace(/\\n/g,'<br>');
       return attempt(i+1,false);
     }
@@ -795,10 +804,6 @@ function savedBreakdown(list){
  });
  return {total:(list||[]).length,kinds:kinds,brands:brands,online:online,offline:offline};
 }
-""";
-    }
-    private static String js2() {
-        return """
 function savedBreakdownText(list){
  var b=savedBreakdown(list);
  function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' '+o[k];}).join(', ');}
@@ -812,6 +817,10 @@ function savedAnswer(t){
   function part(o){return Object.keys(o).sort(function(x,y){return o[y]-o[x];}).map(function(k){return k+' <b>'+o[k]+'</b>';}).join(', ');}
   var want=/\\bnvr\\b/.test(t)?'NVR':/\\b(dvr|xvr)\\b/.test(t)?'DVR':/camera|cam\\b/.test(t)?'Camera':'';
   var brandWant='';Object.keys(b.brands).forEach(function(br){if(t.indexOf(br.toLowerCase())>=0)brandWant=br;});
+""";
+    }
+    private static String js2() {
+        return """
   var head='Total saved devices: <b>'+b.total+'</b>, Mussawar.<br>Type: '+part(b.kinds)+'.<br>Brand: '+part(b.brands)+'.';
   if(b.online||b.offline)head+='<br>Online <b>'+b.online+'</b>, Offline <b>'+b.offline+'</b>.';
   var match=list.filter(function(d){return (!want||deviceKind(d)===want)&&(!brandWant||deviceBrand(d)===brandWant);});
@@ -1067,9 +1076,54 @@ function fmtDiagnose(d){
  if(d.notes&&d.notes.length)h+='<b>Result:</b> '+esc(d.notes.join(' '));
  return h;
 }
-function confirmAction(action,target,label){
- CTX.pendingAction={action:action,target:target};
+function confirmAction(action,target,label,extra){
+ CTX.pendingAction={action:action,target:target,extra:extra||null};
  return label+'<br><b>Shall I do it?</b> Say "yes" and I will do it; say "no" and I will stop.';
+}
+/* Known software: official download page + winget name. Download/install
+   request par AinV Ai sirf bolti nahi: confirm ke baad asal action hota
+   hai (winget install, na ho to official page browser mein). Jo software
+   is list mein nahi, us par bhi winget try hota hai aur fail saaf bataya
+   jata hai - kabhi jhoota "kar rahi hun" nahi. */
+var OFFICIAL_APPS={
+ 'vlc':{name:'VLC media player',url:'https://www.videolan.org/vlc/download-windows.html'},
+ 'vlc media player':{name:'VLC media player',url:'https://www.videolan.org/vlc/download-windows.html'},
+ 'chrome':{name:'Google Chrome',url:'https://www.google.com/chrome/'},
+ 'google chrome':{name:'Google Chrome',url:'https://www.google.com/chrome/'},
+ 'firefox':{name:'Mozilla Firefox',url:'https://www.mozilla.org/firefox/download/'},
+ '7zip':{name:'7-Zip',url:'https://www.7-zip.org/download.html'},
+ '7 zip':{name:'7-Zip',url:'https://www.7-zip.org/download.html'},
+ 'notepad++':{name:'Notepad++',url:'https://notepad-plus-plus.org/downloads/'},
+ 'obs':{name:'OBS Studio',url:'https://obsproject.com/download'},
+ 'obs studio':{name:'OBS Studio',url:'https://obsproject.com/download'},
+ 'zoom':{name:'Zoom',url:'https://zoom.us/download'},
+ 'anydesk':{name:'AnyDesk',url:'https://anydesk.com/download'},
+ 'teamviewer':{name:'TeamViewer',url:'https://www.teamviewer.com/download/windows/'},
+ 'winrar':{name:'WinRAR',url:'https://www.rarlab.com/download.htm'},
+ 'vs code':{name:'Visual Studio Code',url:'https://code.visualstudio.com/download'},
+ 'visual studio code':{name:'Visual Studio Code',url:'https://code.visualstudio.com/download'},
+ 'python':{name:'Python',url:'https://www.python.org/downloads/windows/'},
+ 'git':{name:'Git',url:'https://git-scm.com/download/win'},
+ 'whatsapp':{name:'WhatsApp',url:'https://www.whatsapp.com/download'},
+ 'telegram':{name:'Telegram Desktop',url:'https://desktop.telegram.org/'}
+};
+function cleanAppName(s){
+ return String(s||'').toLowerCase()
+  .replace(/\\b(download|install|setup|software|app|program|karke|kar ke|karna hai|karna|karo|kar do|kar dena|kar dein|kar den|kardo|kar|chahiye|laga do|lagao|laga|laptop|computer|pc|par|pe|mein|ka|ki|ke|ko|se|aur|phir|abhi|please|plz|zara|mujhe|mujhy|ek|the|a|an|official|latest|new|version|windows)\\b/g,' ')
+  .replace(/[^a-z0-9+ ]/g,' ').replace(/\\s+/g,' ').trim();
+}
+/* Download/install intent har boli mein pakdo, taake ye Gemini chat mein
+   ja kar sirf waada na ban jaye. Sawal (kaise/how) intent nahi hai. */
+function parseInstallIntent(t){
+ if(/uninstall/.test(t))return null;
+ if(/(kaise|how to|tareeqa|tarika|kyun|why)\\b/.test(t))return null;
+ var wantsInstall=/\\binstall\\b/.test(t)||/\\blaga (do|dena|dein)\\b/.test(t);
+ var wantsDownload=/\\bdownload\\b/.test(t)||/\\bsetup\\b/.test(t);
+ if(!wantsInstall&&!wantsDownload)return null;
+ if(!wantsInstall&&wantsDownload&&!/(karo|kar do|kar dena|kar dein|chahiye|setup)/.test(t))return null;
+ var name=cleanAppName(t);
+ if(!name||name.length<2)return {name:'',known:null,wantsInstall:wantsInstall};
+ return {name:name,known:OFFICIAL_APPS[name]||null,wantsInstall:wantsInstall};
 }
 /* Control intent: device action wali request Gemini chat se PEHLE yahan
    pakdi jati hai. Aam app/file kaam deterministic steps se chalta hai
@@ -1226,11 +1280,15 @@ function laptopRoute(t,text){
     .catch(function(){say('App check could not be done.');});
    return '';
  }
- m=t.match(/^(.+?)\\s+install\\s+karo$/)||text.match(/install\\s+(?:karo|kar do)\\s*:?\\s*(.+)$/i)||text.match(/^install\\s+(.+)$/i);
- if(/install/.test(t)&&!/uninstall/.test(t)&&m){
+ var inst=parseInstallIntent(t);
+ if(inst){
    if(isAndroid)return laptopOnly();
-   var ins=m[1].replace(/\\b(karo|kar do|please)\\b/gi,'').trim();
-   if(ins)return confirmAction('install',ins,'I will install <b>'+esc(ins)+'</b> on the laptop (via winget). If Windows asks for admin permission, you will need to tap Yes.');
+   if(!inst.name)return 'Which software, Mussawar? Tell me the clear name, for example: "install VLC". I will confirm first, then really install it - I will not just say it.';
+   if(inst.known&&!inst.wantsInstall)
+     return confirmAction('open_url',inst.known.url,'I will open the official <b>'+esc(inst.known.name)+'</b> download page in the browser:<br>'+esc(inst.known.url));
+   if(inst.known)
+     return confirmAction('install_app',inst.known.name,'I will install <b>'+esc(inst.known.name)+'</b> on the laptop. If auto install does not work, I will open its official download page in the browser instead. If Windows asks for admin permission, you will need to tap Yes.',{url:inst.known.url});
+   return confirmAction('install',inst.name,'I will try to install <b>'+esc(inst.name)+'</b> on the laptop (via winget). If it does not install, I will tell you clearly - I will not just say it is done. If Windows asks for admin permission, you will need to tap Yes.');
  }
  m=t.match(/^(.+?)\\s+uninstall\\s+karo$/)||text.match(/uninstall\\s+(?:karo|kar do)\\s*:?\\s*(.+)$/i)||text.match(/^uninstall\\s+(.+)$/i);
  if(/uninstall/.test(t)&&m){
@@ -1245,7 +1303,7 @@ function laptopRoute(t,text){
  }
  if(/download/.test(t)&&/(karo|kar do|download)/.test(t)&&!m){
    if(isAndroid)return laptopOnly();
-   return 'Download karne ke liye file ka link bhejo, Mussawar. Link milte hi main confirm karke Downloads folder mein download kar dungi.';
+   return 'Download karne ke liye software ka naam ya file ka link bhejo, Mussawar, jaise "install VLC". Naam mile to main confirm karke asal install/download karungi, sirf bolungi nahi.';
  }
  m=text.match(/delete\\s+(?:karo|kar do)?\\s*:?\\s*(.+)$/i)
    ||text.match(/^(.+?)\\s+(?:file\\s+)?(?:delete|hata)\\s*(?:karo|kar do|do)$/i)
@@ -1586,6 +1644,10 @@ function classifyIntent(t){
  if(parseControlTask(t,t))return 'laptop-control';
  if(/full control|jarvis|laptop control/.test(t))return 'laptop-control';
  if(isVaultPortalCommand(t))return 'vault-to-portal';
+""";
+    }
+    private static String js3() {
+        return """
  if(/password|username|vault/.test(t)&&extractVaultQuery(t))return 'site-password';
  if(/(total|kitne|kitni|count)/.test(t)&&/(saved|device|camera|nvr|dvr)/.test(t))return 'device-count';
  if(/camera kitne|kitne camera/.test(t))return 'device-count';
@@ -1604,15 +1666,26 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
      CTX.history.push({role:'model',parts:[{text:plainText(html).slice(0,600)}]});
      CTX.history=CTX.history.slice(-8);
    }
-""";
-    }
-    private static String js3() {
-        return """
  }
  if(CTX.pendingAction){
    if(/^(haan|ha|yes|kar do|karo|ok|theek hai)\\b/.test(t)){
      var pa=CTX.pendingAction;CTX.pendingAction=null;
      say('Working on it, please wait...');
+     if(pa.action==='install_app'){
+       /* Asal action: pehle winget install; na ho to official download
+          page browser mein kholo aur saaf batao ke auto install nahi hua. */
+       laptopPost('/api/laptop/action',{action:'install',target:pa.target,confirm:true})
+        .then(function(d){
+          if(d&&d.ok){done(esc(d.message||'Installed.'));return null;}
+          var why=(d&&d.message)||'Auto install did not work.';
+          return laptopPost('/api/laptop/action',{action:'open_url',target:(pa.extra&&pa.extra.url)||'',confirm:true})
+           .then(function(o){
+             done('Auto install nahi hua, Mussawar: '+esc(why)+'<br>'+(o&&o.ok?esc(o.message):'Official page bhi nahi khula: '+esc((o&&o.message)||'unknown error')));
+           });
+        })
+        .catch(function(){done('The install could not be done. Check whether AinV Solution is running on the laptop.');});
+       return;
+     }
      laptopPost('/api/laptop/action',{action:pa.action,target:pa.target,confirm:true})
        .then(function(d){done(esc(d.message||'Done.'));})
        .catch(function(){done('The task could not be done. Check whether AinV Solution is running on the laptop.');});

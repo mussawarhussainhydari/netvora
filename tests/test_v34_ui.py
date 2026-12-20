@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""v1.5.12.48: R1 C1 camera titles, per-NVR tabs, select/delete, compact site list."""
+"""v1.5.12.49: R1 C1 camera titles, per-NVR tabs, select/delete, compact site list."""
 import os, subprocess, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def read(rel): return open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
 
 import sys; sys.path.insert(0, ROOT)
 import app
-assert app.VERSION == "1.5.12.48" and app.VERSION_CODE == 310
-assert 'versionCode 310' in read("android/app/build.gradle")
+assert app.VERSION == "1.5.12.49" and app.VERSION_CODE == 311
+assert 'versionCode 311' in read("android/app/build.gradle")
 import json
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.48", "version.json released .37"
+assert vj["version"] == "1.5.12.49", "version.json released .37"
 
 js = read("nvr_compare.js")
 for needle in ("cameraTitle", "recorderCode", "nvc-site-row", "data-nvc-select-site",

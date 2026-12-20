@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.48"
+VERSION = "1.5.12.49"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 310
+VERSION_CODE = 311
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinV-Solution.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -757,7 +757,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.48</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.49</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinV Solution</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -770,7 +770,7 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinV Solution through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.48</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.49</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
@@ -2918,7 +2918,47 @@ AI_ONLY_JS = """<script>
     b.onclick=function(){var s=document.getElementById('settingsTab');if(s)s.classList.toggle('ainvShow');};
     document.addEventListener('keydown',function(e){if(e.key==='Escape'){var s=document.getElementById('settingsTab');if(s&&s.classList.contains('ainvShow')){s.classList.remove('ainvShow');var i=document.getElementById('ainvInput');if(i)i.focus();}}});
     head.appendChild(b);
-
+    /* Version saaf dikhe + Check Update asal check kare (backend
+       /api/update/check, update mile to wahi download/install flow). */
+    var pill=document.createElement('span');pill.id='ainvAiVersion';
+    pill.textContent='Version ...';
+    pill.style.cssText='padding:8px 12px;border-radius:999px;border:1px solid rgba(212,175,55,.55);color:#facc15;font-weight:700';
+    head.appendChild(pill);
+    fetch('/api/version').then(function(r){return r.json();}).then(function(d){
+      pill.textContent='Version '+(d.version||'?');
+    }).catch(function(){pill.textContent='Version ?';});
+    var ub=document.createElement('button');ub.id='ainvAiCheckUpdate';ub.type='button';
+    ub.textContent='\\u2b07 Check Update';
+    ub.style.cssText='padding:8px 14px;border-radius:999px;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer';
+    head.appendChild(ub);
+    var bar=document.createElement('div');bar.id='ainvAiUpdateBar';
+    bar.style.cssText='display:none;padding:8px 14px;color:#e6f4f1;background:rgba(4,120,87,.25);border-bottom:1px solid rgba(45,212,191,.4);font-size:14px';
+    head.parentNode.insertBefore(bar,head.nextSibling);
+    var installUrl='';
+    ub.onclick=function(){
+      bar.style.display='block';bar.textContent='Checking for update...';ub.disabled=true;
+      fetch('/api/update/check').then(function(r){return r.json();}).then(function(d){
+        ub.disabled=false;
+        if(d.error){bar.textContent='Update check failed: '+d.error;return;}
+        if(!d.update_available){bar.textContent='You are on the latest version v'+d.current+' \\u2713';return;}
+        installUrl=d.setup_url||d.exe_url||'';
+        bar.innerHTML='';
+        var msg=document.createElement('span');
+        msg.textContent='Update available: v'+d.latest+' (current v'+d.current+') ';
+        var ib=document.createElement('button');ib.type='button';ib.id='ainvAiInstallUpdate';
+        ib.textContent='Download & Install v'+d.latest;
+        ib.style.cssText='padding:6px 14px;border-radius:999px;border:0;background:#18a058;color:#fff;font-weight:700;cursor:pointer';
+        ib.onclick=function(){
+          ib.disabled=true;msg.textContent='Downloading the update; AinV Solution will install it and reopen... ';
+          fetch('/api/update/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:installUrl})})
+           .then(function(r){return r.json();}).then(function(x){
+             msg.textContent=x.ok?(x.installing?'Download complete, the installer is running - the app will close and reopen as the new version. Your data is safe.':('Download complete: '+x.path)):('Download failed: '+(x.error||'unknown'));
+             ib.disabled=false;
+           }).catch(function(e){msg.textContent='Download failed: '+e.message;ib.disabled=false;});
+        };
+        bar.appendChild(msg);bar.appendChild(ib);
+      }).catch(function(e){ub.disabled=false;bar.textContent='Update check failed: '+e.message;});
+    };
   }
   var inp=document.getElementById('ainvInput');if(inp)inp.focus();
  }

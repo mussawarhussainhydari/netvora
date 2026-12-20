@@ -12,6 +12,14 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if IS_WIN else 0
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._\-]{0,60}$")
 _SYSTEM_DIRS = ("c:\\windows", "c:\\program files", "c:\\program files (x86)",
                 "c:\\programdata", "/etc", "/usr", "/bin", "/sbin", "/boot", "/system")
+# Official download pages only: AinV Ai may open these in the browser after
+# the user's in-chat confirmation. Arbitrary URLs are refused here even if
+# the chat layer asks, so a model reply can never send the user anywhere.
+_OFFICIAL_DOMAINS = ("videolan.org", "google.com", "mozilla.org", "7-zip.org",
+                     "notepad-plus-plus.org", "obsproject.com", "zoom.us",
+                     "anydesk.com", "teamviewer.com", "rarlab.com",
+                     "code.visualstudio.com", "python.org", "git-scm.com",
+                     "whatsapp.com", "telegram.org", "microsoft.com")
 
 
 def _run(cmd, timeout=20):
@@ -222,9 +230,9 @@ def do_action(action, target, confirm=False, content=""):
     action = str(action or "").strip().lower()
     target = str(target or "").strip()
     if action not in ("install", "uninstall", "download", "delete", "open", "kill",
-                      "write_file", "mkdir"):
+                      "write_file", "mkdir", "open_url"):
         return {"ok": False, "message": "This task is not in my allowed list."}
-    if action in ("install", "uninstall", "delete", "kill") and confirm is not True:
+    if action in ("install", "uninstall", "delete", "kill", "open_url") and confirm is not True:
         return {"ok": False, "need_confirm": True,
                 "message": "Please say yes in chat first, then I will do it."}
     if action in ("install", "uninstall"):
@@ -240,6 +248,22 @@ def do_action(action, target, confirm=False, content=""):
                 "message": (target + (" installed." if action == "install" else " uninstalled.")
                             if code == 0 else "The task did not complete. " + tail +
                             "\nIf Windows asked for admin (UAC) permission, you will need to press Yes.")}
+    if action == "open_url":
+        u = urllib.parse.urlparse(target)
+        host = (u.hostname or "").lower()
+        if u.scheme != "https" or not any(host == d or host.endswith("." + d)
+                                           for d in _OFFICIAL_DOMAINS):
+            return {"ok": False, "message": "I can only open official download pages of known software, so I did not open this link: " + target}
+        try:
+            if IS_WIN:
+                os.startfile(target)  # noqa - opens default browser
+            else:
+                subprocess.Popen(["xdg-open", target],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": True, "message": "Official download page opened in the browser: " + target +
+                    " Download the setup from there and run it; if Windows asks for admin (UAC) permission, you will need to press Yes."}
+        except Exception as e:
+            return {"ok": False, "message": "The browser could not be opened: " + str(e)}
     if action == "download":
         u = urllib.parse.urlparse(target)
         if u.scheme not in ("http", "https") or not u.netloc:
