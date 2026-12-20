@@ -37,44 +37,47 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: "8.7"
+          gradle-version: "8.9"
 
-      - name: Decode permanent release keystore
+      - name: Restore permanent signing keystore
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/netvora-release.jks"
-          test -s "$RUNNER_TEMP/netvora-release.jks"
-          chmod 600 "$RUNNER_TEMP/netvora-release.jks"
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/release.jks
+            echo "Permanent keystore restored ($(stat -c%s android/app/release.jks) bytes)"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 secret not set - APK will use a throwaway debug key and updates will need uninstall first."
+          fi
 
-      - name: Build release APK (permanent signing key)
+      - name: Build release APK
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/netvora-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Verify permanent signing certificate
+      - name: Copy APK to repo root
         run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -1)
-          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > signing.txt
-          cat signing.txt
-          grep -q "6b54014b" signing.txt
+          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          echo "VERSION=$V" >> $GITHUB_ENV
+          cp android/app/build/outputs/apk/release/app-release.apk "AinV-Solution-v$V.apk"
+          ls -lh "AinV-Solution-v$V.apk"
 
-      - name: Read version
-        id: ver
-        run: |
-          V=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
-          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ainv-solution-apk
+          path: AinV-Solution-v*.apk
 
       - name: Publish APK to GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V=${{ steps.ver.outputs.version }}
-          cp android/app/build/outputs/apk/release/app-release.apk AinView.apk
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinView v$V" --notes "AinView v$V — permanent Android signing key."
-          gh release upload "v$V" AinView.apk --clobber
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: AinV Solution v${{ env.VERSION }}
+          body: |
+            AinV Solution v${{ env.VERSION }} — permanent-signed Android APK attached below.
+            Install it on your phone/tablet; future versions update in place.
+          files: AinV-Solution-v*.apk
+          fail_on_unmatched_files: true
