@@ -13,7 +13,7 @@ public final class AssistantFeatures {
     public static String js() { return js1() + js2() + js3(); }
     private static String js1() {
         return """
-/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.36 (original code).
+/* AinV Ai - inbuilt offline assistant for AinView v1.5.12.37 (original code).
    Online brain: Google Gemini API with the user's own free API key,
    stored only on this device and sent only to Google's Gemini endpoint.
    Offline: real app actions (open pages, scan, search saved devices /
@@ -42,8 +42,24 @@ var PAGES={
  settings:{a:'settings',d:'settingsTab',label:'Settings'},
  aisettings:{a:'settings',d:'settingsTab',label:'Settings'}
 };
+var CUR_PAGE='home',PREV_PAGE='home';
+function settingsBack(){
+ var st=$('settingsTab');
+ if(st&&st.classList.contains('ainvShow')){st.classList.remove('ainvShow');var inp=$('ainvInput');if(inp)inp.focus();return true;}
+ var back=(PREV_PAGE&&PREV_PAGE!=='settings'&&PREV_PAGE!=='aisettings')?PREV_PAGE:'home';
+ return openPage(back);
+}
+if(typeof window!=='undefined'){window.AinVSettingsBack=settingsBack;
+ document.addEventListener('keydown',function(e){
+  if(e.key!=='Escape')return;
+  var st=$('settingsTab'),sp=$('page-settings');
+  var shown=(st&&(st.classList.contains('ainvShow')||st.style.display==='block'))||(sp&&sp.classList.contains('on'));
+  if(shown)settingsBack();
+ });}
 function openPage(key){
  var p=PAGES[key];if(!p)return false;
+ var normKey=(key==='aisettings')?'settings':key;
+ if(normKey!==CUR_PAGE){PREV_PAGE=CUR_PAGE;CUR_PAGE=normKey;}
  if(isAndroid){
    if(key==='bandwidth'&&!$('page-bandwidth')&&typeof window.tab==='function'){window.tab('bandwidthTab',document.querySelector('[data-tab=bandwidthTab]'));return true;}
    if(key==='nvrcompare'&&!$('page-nvrcompare')&&typeof window.tab==='function'){window.tab('nvrCompareTab',document.querySelector('[data-tab=nvrCompareTab]'));return true;}
@@ -583,7 +599,7 @@ function learnedAnswer(t){
 function renderLearned(){
  var box=$('ainvLearned');if(!box)return;
  var list=learnedList();
- if(!list.length){box.innerHTML='<span style="opacity:.75">Nothing taught yet. For example, write: seekho: gate camera ka IP = 192.168.1.64</span>';return;}
+ if(!list.length){box.innerHTML='<span style="opacity:.75">Nothing taught yet.</span>';return;}
  box.innerHTML=list.map(function(it,i){
    return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1"><b>'+esc(it.q)+'</b> = '+esc(it.a)+'</span><button type="button" class="ainvChip" data-ainv-del="'+i+'">Delete</button></div>';
  }).join('');
@@ -595,7 +611,7 @@ function renderLearned(){
 function geminiKey(){try{return localStorage.getItem('ainv_gemini_key')||'';}catch(e){return '';}}
 function geminiModel(){try{return localStorage.getItem('ainv_gemini_model')||'gemini-3.5-flash-lite';}catch(e){return 'gemini-3.5-flash-lite';}}
 function keyStatus(){
- var msg=geminiKey()?(translateText('Online AI is on')+' (model: '+geminiModel()+'). '+translateText('Key is saved on this device.')):(translateText('Online AI is off')+': '+translateText('Add your free Gemini API key on the Settings page.'));
+ var msg=geminiKey()?'Online AI: On ('+geminiModel()+')':'Online AI: Off';
  var el=$('ainvKeyStatus');if(el)el.textContent=msg;
  var st=$('ainvOnlineStatus');if(st){st.textContent=geminiKey()?'● Online':'○ Offline';st.style.color=geminiKey()?'#5eead4':'#facc15';}
  updateLiveBtn();
@@ -743,13 +759,13 @@ var KB=[
  [/recording nahi|record nahi|not recording|playback/, 'If the NVR is not recording, check: HDD status/health and format, whether the recording schedule is on, channel recording enabled, correct date/time, and the overwrite setting when the disk is full. Confirm live view first, then playback.'],
  [/reset|bhool gaya|bhool gaye|forgot|lost password|password yaad nahi/, 'Password reset is done only through the official process:<br><b>Hikvision:</b> Forgot Password in SADP/HiTools, export the XML/QR, send it to the supplier, and apply the key you receive.<br><b>Dahua:</b> ConfigTool/DMSS QR or the NVR local Forgot Password flow.<br><b>UNV:</b> EZTools QR/email code.<br>The AinView Device Reset page prepares the request. I do not crack or bypass passwords.'],
  [/subnet|usable ip|kitne ip|24/, 'A /24 subnet has 256 addresses: .0 network, .255 broadcast, and the gateway is usually .1. About <b>253 IPs</b> are left for cameras. 300 cameras will not fit in one /24; you need another subnet or a /23.'],
- [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
-];
-function savedDevices(){
 """;
     }
     private static String js2() {
         return """
+ [/bitrate|mbps.*camera|camera.*mbps/, 'Ways to see a camera Mbps: the NVR channel bitrate/throughput screen, Max Bitrate in the camera web page Video settings (CBR stays fixed, VBR changes with the scene), or managed switch port statistics. Estimate: 2MP 2-4 Mbps, 4MP 4-6 Mbps, 4K 8-16 Mbps.']
+];
+function savedDevices(){
  try{var d=JSON.parse(localStorage.getItem('netvora_devices')||'[]');if(Array.isArray(d)&&d.length)return Promise.resolve(d);}catch(e){}
  try{var s=JSON.parse(localStorage.getItem('netvora_saved')||'[]');if(Array.isArray(s)&&s.length)return Promise.resolve(s);}catch(e){}
  if(!isAndroid&&window.fetch)return fetch('/api/all').then(function(r){return r.json();}).then(function(j){return j.devices||[];}).catch(function(){return [];});
@@ -1491,12 +1507,12 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  }
  if(/dusra password|doosra password|aur password|baqi entries/.test(t)&&CTX.lastMatches.length>1){
    var others=CTX.lastMatches.filter(function(e){return e!==CTX.lastEntry;});
-   if(others.length===1){done(entryAnswer(others[0]));return;}
-   if(others.length>1){CTX.lastMatches=others;done('Remaining entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Say the number.');return;}
 """;
     }
     private static String js3() {
         return """
+   if(others.length===1){done(entryAnswer(others[0]));return;}
+   if(others.length>1){CTX.lastMatches=others;done('Remaining entries:<br>'+others.map(function(e,i){return (i+1)+') <b>'+esc(e.site)+'</b>'+(e.username?' — '+esc(e.username):'');}).join('<br>')+'<br>Say the number.');return;}
  }
  var isReset=/reset|bhool gaya|bhool gaye|forgot|lost|yaad nahi/.test(t);
  if(isReset&&/password|camera|nvr|dvr|device/.test(t)&&!/page|kholo|open/.test(t)){
@@ -1582,10 +1598,10 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
 /* i18n: poora system English default. Language setting se Roman Urdu ya
    Urdu (script, RTL) chuna ja sakta hai; choice device par save hoti hai.
    Device/site data kabhi translate nahi hota - sirf UI labels/phrases. */
+/* App words are always English (Mussawar's rule). Old saved Roman Urdu /
+   Urdu choices and synced prefs must never bring Urdu UI text back. */
 var LANG='en';
-try{LANG=localStorage.getItem('ainv_lang')||'en';}catch(e){}
-if(['en','roman','ur'].indexOf(LANG)<0)LANG='en';
-try{if(!localStorage.getItem('ainv_lang_en_v32')){LANG='en';localStorage.setItem('ainv_lang','en');localStorage.setItem('ainv_lang_en_v32','1');}}catch(e){}
+try{localStorage.setItem('ainv_lang','en');}catch(e){}
 var I18N=[
  ['Home','Home','ہوم'],['IP Scanner','IP Scanner','آئی پی اسکینر'],['Saved Devices','Saved Devices','محفوظ ڈیوائسز'],
  ['Site Vault','Site Vault','سائٹ والٹ'],['Bandwidth / Load','Bandwidth / Load','بینڈوڈتھ / لوڈ'],['NVR Compare','NVR Compare','این وی آر موازنہ'],
@@ -1683,8 +1699,7 @@ function applyLang(root){
  });
 }
 function setLang(l){
- if(['en','roman','ur'].indexOf(l)<0)return;
- LANG=l;try{localStorage.setItem('ainv_lang',l);}catch(e){}
+ LANG='en';try{localStorage.setItem('ainv_lang','en');}catch(e){}
  applyLang(document.body);keyStatus();
 }
 /* App Settings: language, color/theme, display, voice, AinV Ai, update.
@@ -1771,11 +1786,10 @@ function buildUI(){
  settings.id=isAndroid?'page-settings':'settingsTab';
  settings.className=isAndroid?'page':'tab';
  if(!isAndroid)settings.style.display='none';
- settings.innerHTML='<div class="card" style="padding:16px"><h2 style="margin:4px 0">Settings</h2>'
+ settings.innerHTML='<div class="card" style="padding:16px;max-width:640px;margin:0 auto;border-radius:18px">'
+  +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px"><button type="button" id="ainvSettingsBack" class="ainvChip" style="font-weight:700">&#8592; Back</button><h2 style="margin:4px 0">Settings</h2></div>'
   +'<h3>Language</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
-  +'<button type="button" class="ainvChip" data-ainv-lang="en">English</button>'
-  +'<button type="button" class="ainvChip" data-ainv-lang="roman">Roman Urdu</button>'
-  +'<button type="button" class="ainvChip" data-ainv-lang="ur">اردو</button></div>'
+  +'<button type="button" class="ainvChip" data-ainv-lang="en">English</button></div>'
   +'<h3>Appearance</h3><h4 style="margin:10px 0 2px">Color / Theme</h4><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
   +'<button type="button" class="ainvChip" data-ainv-theme="emerald"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#0e7a55;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Emerald</button>'
   +'<button type="button" class="ainvChip" data-ainv-theme="navy"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#1677ff;border:1px solid rgba(128,128,128,.6);vertical-align:-2px"></span> Navy</button>'
@@ -1814,25 +1828,24 @@ function buildUI(){
   +'<div id="ainvPreview" style="border-radius:14px;padding:14px;margin:10px 0"><b>Preview</b><div>AinView — IP Scanner, Saved Devices, Site Vault</div><button type="button" id="ainvPreviewBtn" class="btn" style="margin-top:8px">Scan</button></div>'
   +'<p id="ainvContrastWarn" style="display:none;color:#b45309;font-weight:700;margin:6px 0"></p>'
   +'<div style="margin:8px 0"><button type="button" id="ainvAppearanceReset" class="ainvChip">Reset appearance</button></div>'
-  +'<h3>AinV Ai</h3>'
-  +'<h3>Online AI (Gemini API key)</h3>'
-  +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
-  +'<p style="opacity:.75;margin:4px 0">Free key: create an API key with your Google account at aistudio.google.com/apikey. The key is saved only on this device; it never goes to chat or GitHub.</p>'
-  +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-  +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Paste Gemini API key here" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
-  +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
-  +'<button type="button" id="ainvKeySave" class="btn">Save Key</button>'
-  +'<button type="button" id="ainvKeyDel" class="btn">Delete Key</button></div>'
   +'<h3 style="margin-top:18px">Voice</h3><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0">'
   +'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ainvVoiceOn" checked> Voice replies</label>'
   +'<label style="font-weight:700">Select voice</label>'
   +'<select id="ainvVoiceName" style="padding:12px;border-radius:12px"><option value="Aoede">Aoede (smooth Urdu, default)</option><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Leda">Leda</option><option value="Zephyr">Zephyr</option><option value="phone-ur">Phone Urdu voice (offline)</option></select>'
   +'<button type="button" id="ainvVoicePreview" class="ainvChip">Test voice</button></div>'
-  +'<p style="opacity:.75;margin:4px 0">Only the selected voice will play, the same one every time. If that voice cannot play, a message will appear; no other voice will play silently instead. Tap the speaker button again to stop the voice.</p>'
+  +'<h3 style="margin-top:18px">Online AI</h3>'
+  +'<p id="ainvKeyStatus" style="opacity:.85;margin:8px 0"></p>'
+  +'<p style="opacity:.75;margin:4px 0;font-size:13px">Free key: aistudio.google.com/apikey</p>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+  +'<input id="ainvKey" type="password" autocomplete="off" placeholder="Paste Gemini API key here" style="flex:1;min-width:200px;padding:12px;border-radius:12px">'
+  +'<select id="ainvModel" style="padding:12px;border-radius:12px"><option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (free)</option><option value="gemini-3.8-flash">gemini-3.8-flash</option></select>'
+  +'<button type="button" id="ainvKeySave" class="btn">Save Key</button>'
+  +'<button type="button" id="ainvKeyDel" class="btn">Delete Key</button></div>'
   +'<h3 style="margin-top:18px">Update</h3><div style="margin:8px 0"><button type="button" id="ainvCheckUpdate" class="btn">Check Update</button></div>'
   +'<h3 style="margin-top:18px">Learned answers</h3><div id="ainvLearned" style="margin:8px 0"></div></div>';
  var main=document.querySelector('main')||document.body;
  main.appendChild(section);main.appendChild(settings);
+ var backBtn=$('ainvSettingsBack');if(backBtn)backBtn.onclick=function(){settingsBack();};
  /* nav entry */
  if(isAndroid){
    var side=$('sidebar');

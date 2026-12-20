@@ -68,11 +68,11 @@ public class MainActivity extends Activity {
     private static final int VAULT_FILE_REQUEST = 1002;
     private String vaultFileMode = "import";
     private static final int REQUEST_SAVE_FILE = 7102;
-    private static final String CURRENT_VERSION = "1.5.12.36";
+    private static final String CURRENT_VERSION = "1.5.12.37";
     // Display version stays on the 1.5.12.x line; Android install-over and
     // update detection use this ever-increasing code (v2.6.1 was 261, v2.6.2
     // was 262, v1.5.12.1 was 263, v1.5.12.3 was 265, v1.5.12.4 was 266, this v1.5.12.9 is 270).
-    private static final long CURRENT_VERSION_CODE = 298;
+    private static final long CURRENT_VERSION_CODE = 299;
     private static final String UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json";
     private static final String APK_URL = "https://github.com/mussawarhussainhydari/netvora/releases/latest/download/AinView.apk";
 

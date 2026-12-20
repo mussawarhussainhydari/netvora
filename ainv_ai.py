@@ -1,13 +1,11 @@
-#!/usr/bin/env python3
 """AinV Ai - standalone laptop app (individual).
 
-AinView band ho tab bhi sirf AinV Ai khol kar kaam karwayen: apni window
-(chat + Live Voice + Full Control), apna Desktop/Start shortcut, system
-tray icon (Open / Quit), Ctrl+Alt+A global hotkey. Ye alag process hai:
-AinView band karne se AinV Ai band nahi hoti, AinV Ai band karne se
-AinView band nahi hota. Data/key/Site Vault wohi shared hai
-(%APPDATA%\\AinView, dekhen app.shared_prefs_*). Safety rules wohi:
-delete/send/payment/install par pehle haan, STOP hamesha.
+Standalone AinV Ai: own window (chat + Live Voice + Full Control),
+own Desktop/Start shortcut, system tray icon (Open / Quit),
+Ctrl+Alt+A global hotkey. Separate process: closing AinView does not
+close AinV Ai and vice versa. Data/key/Site Vault are shared.
+Same safety rules: confirm before delete/send/payment/install,
+STOP always works.
 """
 import os, platform, socket, sys, threading
 
@@ -136,9 +134,12 @@ def run():
         server.shutdown(); return
     tray = start_tray()
     start_hotkey()
+    _ws = ainview.load_window_state("ainv-ai", 420, 640)
     _window = webview.create_window(
         "AinV Ai", "http://127.0.0.1:%d/ai" % port,
-        width=520, height=760, min_size=(380, 520))
+        width=_ws["width"], height=_ws["height"],
+        x=_ws.get("x"), y=_ws.get("y"), min_size=(360, 480))
+    ainview.watch_window_state("ainv-ai", _window)
     def on_closing():
         # Tray hai to band karna = tray mein chhupna (Ai chalti rehti hai);
         # asal band tray ke Quit se. Tray nahi to window band = app band.

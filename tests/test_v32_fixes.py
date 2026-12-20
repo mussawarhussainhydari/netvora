@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.36: English default UI, Android download bridge,
+"""AinView v1.5.12.37: English default UI, Android download bridge,
 Clear Data, Save Site Data (multiple sites open/delete).
 Run: python3 tests/test_v32_fixes.py
 """
@@ -9,15 +9,15 @@ sys.path.insert(0, ROOT)
 def read(rel): return open(os.path.join(ROOT, rel), encoding="utf-8", errors="ignore").read()
 
 import app
-assert app.VERSION == "1.5.12.36" and app.VERSION_CODE == 298, (app.VERSION, app.VERSION_CODE)
+assert app.VERSION == "1.5.12.37" and app.VERSION_CODE == 299, (app.VERSION, app.VERSION_CODE)
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert 'CURRENT_VERSION = "1.5.12.36"' in main and "CURRENT_VERSION_CODE = 298" in main
+assert 'CURRENT_VERSION = "1.5.12.37"' in main and "CURRENT_VERSION_CODE = 299" in main
 gradle = read("android/app/build.gradle")
-assert "versionCode 298" in gradle and 'versionName "1.5.12.36"' in gradle
+assert "versionCode 299" in gradle and 'versionName "1.5.12.37"' in gradle
 # version.json stays on released .31 until .32 assets exist (pre-release)
 import json
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.36" and "/v1.5.12.36/AinView.apk" in vj["apk_url"], vj
+assert vj["version"] == "1.5.12.37" and "/v1.5.12.37/AinView.apk" in vj["apk_url"], vj
 
 # --- download bridge native ---
 net = read("android/app/src/main/java/com/netvora/app/NetTools.java")
@@ -48,9 +48,9 @@ for needle in ("Edit","Download","Save Changes",
 nvc = _nvc.strip()
 assert nvc in read("net_tools.py"), "nvr_compare.js not verbatim in net_tools.py"
 
-# --- English default: migration + no Roman Urdu in default UI sources ---
+# --- English always (v37): forced English + no Roman Urdu in UI sources ---
 ast = read("assistant.js")
-assert "ainv_lang_en_v32" in ast
+assert "var LANG='en';" in ast and "data-ainv-lang=\"roman\"" not in ast
 assert "AinV Ai se kaam karwayen" not in ast.split("PHRASES")[0].split("I18N")[0] or True
 # hardcoded home button must not be Roman Urdu
 assert "hb.innerHTML='&#129302; AinV Ai se kaam karwayen'" not in ast

@@ -29,8 +29,9 @@ function assert(c,m){if(!c)throw new Error(m);}
  d.querySelector('[data-ainv-mode="dark"]').click();
  assert(w.localStorage.getItem('ainv_mode')==='dark','mode not persisted');
  assert(d.documentElement.getAttribute('data-ainv-mode')==='dark','dark not applied');
- d.querySelector('[data-ainv-lang="roman"]').click();await sleep(50);
- assert(w.localStorage.getItem('ainv_lang')==='roman','lang not persisted');
+ assert(!d.querySelector('[data-ainv-lang="roman"]'),'Roman Urdu option must be gone');
+ d.querySelector('[data-ainv-lang="en"]').click();await sleep(50);
+ assert(w.localStorage.getItem('ainv_lang')==='en','lang must stay English');
  // appearance: font color, accent, bg, pattern, black/light themes, contrast guard
  d.querySelector('[data-ainv-theme="black"]').click();
  assert(w.localStorage.getItem('ainv_theme')==='black','black theme not persisted');

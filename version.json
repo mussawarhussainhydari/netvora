@@ -1,11 +1,11 @@
 {
   "name": "AinView",
-  "version": "1.5.12.36",
-  "version_code": 298,
-  "versionCode": 298,
+  "version": "1.5.12.37",
+  "version_code": 299,
+  "versionCode": 299,
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
-  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.36/AinView.apk",
-  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.36/AinView.exe",
-  "notes": "AinView v1.5.12.36: Site Vault search and Show Password stay in place, smoother lists and scrolling, permission cleanup.",
-  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.36/AinView-Setup.exe"
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView.apk",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView.exe",
+  "notes": "AinView v1.5.12.37: Settings Back button and Esc, compact AinV Ai window, English-only settings.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.37/AinView-Setup.exe"
 }

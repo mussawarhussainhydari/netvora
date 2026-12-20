@@ -22,6 +22,6 @@ for needle in ("Open AinV Ai", "Quit AinV Ai", "RegisterHotKey", "/ai", "webview
     assert needle in src, needle
 iss = open(os.path.join(os.path.dirname(__file__), "..", "installer", "AinView.iss")).read()
 assert "AinV-Ai.exe" in iss and "{userdesktop}\\AinV Ai" in iss and "{group}\\AinV Ai" in iss
-assert "ainvStartupToggle" in app.STANDALONE_JS and "default: off" in app.STANDALONE_JS
+assert "ainvStartupToggle" in app.STANDALONE_JS and "Start with Windows" in app.STANDALONE_JS
 assert "assistantTab" in app.AI_ONLY_JS
 print("test_standalone_ai PASS")

@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.36"
+VERSION = "1.5.12.37"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 298
+VERSION_CODE = 299
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinView.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -757,7 +757,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.36</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinView logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinView</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.37</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button><button data-tab=updateTab onclick="tab('updateTab',this)">Check Update</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinView</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -770,7 +770,7 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinView through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.36</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.37</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
@@ -2845,7 +2845,7 @@ STANDALONE_JS = """<script>
    Shared prefs: Gemini key/learned/language/voice + encrypted vault
    envelope sync between AinView and AinV Ai windows via local backend. */
 (function(){
- var KEYS=['ainv_gemini_key','ainv_gemini_model','ainv_lang','ainv_learned','ainv_voice_name','ainv_voice_on','netvora_site_vault_v1'];
+ var KEYS=['ainv_gemini_key','ainv_gemini_model','ainv_learned','ainv_voice_name','ainv_voice_on','netvora_site_vault_v1'];
  var snap={};
  function localPrefs(){var o={};KEYS.forEach(function(k){try{var v=localStorage.getItem(k);if(v!=null)o[k]=v;}catch(e){}});return o;}
  function sync(){
@@ -2868,9 +2868,8 @@ STANDALONE_JS = """<script>
   if(!st||document.getElementById('ainvStartupToggle'))return;
   var card=st.querySelector('.card')||st;
   var div=document.createElement('div');
-  div.innerHTML='<h3 style="margin-top:18px">AinV Ai (separate app)</h3>'
-   +'<p style="opacity:.75;margin:4px 0">AinV Ai has its own Desktop/Start shortcut. Even when AinView is closed, you can open just AinV Ai and get work done. Shortcut: Ctrl+Alt+A. Closing it sends it to the tray; use Quit in the tray to exit.</p>'
-   +'<label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="ainvStartupToggle"> Start AinV Ai automatically with Windows (default: off)</label>'
+  div.innerHTML='<h3 style="margin-top:18px">Startup</h3>'
+   +'<label style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="ainvStartupToggle"> Start with Windows</label>'
    +'<p id="ainvStartupMsg" style="opacity:.75;margin:4px 0"></p>';
   card.appendChild(div);
   var cb=document.getElementById('ainvStartupToggle'), msg=document.getElementById('ainvStartupMsg');
@@ -2881,8 +2880,8 @@ STANDALONE_JS = """<script>
     fetch('/api/ai/startup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:cb.checked})})
      .then(function(r){return r.json();}).then(function(d){
        cb.checked=!!d.enabled;
-       msg.textContent=d.ok?(d.enabled?'Turned on: AinV Ai will appear in the tray when Windows starts.':'Turned off: AinV Ai will not open by itself.'):(d.message||'It did not work.');
-     }).catch(function(){msg.textContent='It did not work, please try again.';});
+       msg.textContent=d.ok?(d.enabled?'On':'Off'):(d.message||'Failed.');
+     }).catch(function(){msg.textContent='Failed. Try again.';});
   };
  }
  var tries=0, iv=setInterval(function(){addToggle();if(document.getElementById('ainvStartupToggle')||++tries>20)clearInterval(iv);},500);
@@ -2897,8 +2896,13 @@ AI_ONLY_JS = """<script>
  st.textContent='header,nav,#mainNav{display:none!important}'
   +'body{margin:0;background:#0b1f2a!important}'
   +'section.tab{display:none!important}'
-  +'#assistantTab{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;right:auto!important;bottom:auto!important;border-radius:0!important;border:none!important}'
-  +'#settingsTab.ainvShow{display:block!important;position:fixed!important;inset:0!important;z-index:10001;overflow-y:auto;background:#0b1f2a}'
+  +'#assistantTab{display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;right:auto!important;bottom:auto!important;border-radius:0!important;border:none!important;margin:0!important;max-width:none!important;padding:0!important;box-sizing:border-box}'
+  +'#settingsTab{margin:0!important;max-width:none!important}'
+  +'#settingsTab.ainvShow{display:block!important;position:fixed!important;inset:0!important;z-index:10001;overflow-y:auto;background:#0b1f2a;padding:18px 12px;box-sizing:border-box}'
+  +'#settingsTab.ainvShow .card{max-width:560px;margin:0 auto;border-radius:18px;background:#12242f!important;color:#e6f4f1!important}'
+  +'#settingsTab.ainvShow h2,#settingsTab.ainvShow h3,#settingsTab.ainvShow h4,#settingsTab.ainvShow label,#settingsTab.ainvShow p{color:#e6f4f1!important}'
+  +'#settingsTab.ainvShow .ainvChip{color:#e6f4f1!important}'
+  +'#settingsTab.ainvShow input,#settingsTab.ainvShow select{background:#0b1f2a!important;color:#e6f4f1!important;border:1px solid rgba(255,255,255,.25)!important}'
   +'#ainvMin,#ainvClose{display:none!important}'
   +'#ainvHead{flex-wrap:wrap}#ainvAssistant{height:100vh!important;box-sizing:border-box}';
  document.head.appendChild(st);
@@ -2912,9 +2916,9 @@ AI_ONLY_JS = """<script>
     b.textContent='\u2699 Settings';
     b.style.cssText='padding:8px 14px;border-radius:999px;border:1px solid rgba(45,212,191,.5);background:transparent;color:#e6f4f1;cursor:pointer';
     b.onclick=function(){var s=document.getElementById('settingsTab');if(s)s.classList.toggle('ainvShow');};
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'){var s=document.getElementById('settingsTab');if(s&&s.classList.contains('ainvShow')){s.classList.remove('ainvShow');var i=document.getElementById('ainvInput');if(i)i.focus();}}});
     head.appendChild(b);
-    var note=document.createElement('span');note.textContent='I keep running even when AinView is closed \u00b7 Ctrl+Alt+A';
-    note.style.cssText='font-size:12px;opacity:.7';head.appendChild(note);
+
   }
   var inp=document.getElementById('ainvInput');if(inp)inp.focus();
  }
@@ -3334,6 +3338,44 @@ def _single_instance():
     _instance_lock = s
     return True
 
+def load_window_state(name, width, height):
+    """Saved window size/position (per window name), else the default.
+    Compact popup-like defaults; the user can resize/maximize freely."""
+    state = {"width": width, "height": height}
+    try:
+        import json
+        with open(os.path.join(DATA_DIR, "window-state.json")) as f:
+            saved = (json.load(f) or {}).get(name) or {}
+        for k in ("width", "height", "x", "y"):
+            if isinstance(saved.get(k), int) and saved[k] > 0:
+                state[k] = saved[k]
+    except Exception:
+        pass
+    return state
+
+def save_window_state(name, window):
+    try:
+        import json
+        path = os.path.join(DATA_DIR, "window-state.json")
+        data = {}
+        try:
+            with open(path) as f: data = json.load(f) or {}
+        except Exception:
+            pass
+        data[name] = {"width": int(window.width), "height": int(window.height),
+                      "x": int(window.x), "y": int(window.y)}
+        with open(path, "w") as f: json.dump(data, f)
+    except Exception:
+        pass
+
+def watch_window_state(name, window):
+    def _save(*_args): save_window_state(name, window)
+    try:
+        window.events.resized += _save
+        window.events.moved += _save
+    except Exception:
+        pass
+
 def run_desktop():
     """Proper desktop app: own window, own taskbar icon, no browser."""
     import threading
@@ -3361,9 +3403,12 @@ def run_desktop():
             print(msg)
         server.shutdown()
         return
-    webview.create_window(
+    _ws = load_window_state("ainview", 1100, 760)
+    _win = webview.create_window(
         "AinView", "http://127.0.0.1:%d/" % port,
-        width=1280, height=840, min_size=(900, 600))
+        width=_ws["width"], height=_ws["height"],
+        x=_ws.get("x"), y=_ws.get("y"), min_size=(800, 540))
+    watch_window_state("ainview", _win)
     try:
         webview.start(private_mode=TEMPORARY,
                       storage_path=os.path.join(DATA_DIR, "webview"))
