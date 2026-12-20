@@ -44,37 +44,37 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/release.keystore
-          test -s android/release.keystore
-          chmod 600 android/release.keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \n\r' | base64 -d > "$RUNNER_TEMP/netvora-release.jks"
+          test -s "$RUNNER_TEMP/netvora-release.jks"
+          chmod 600 "$RUNNER_TEMP/netvora-release.jks"
 
-      - name: Build release APK
+      - name: Build release APK (permanent signing key)
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PATH: release.keystore
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/netvora-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
-      - name: Verify APK signing certificate
+      - name: Verify permanent signing certificate
         run: |
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose --print-certs android/app/build/outputs/apk/release/app-release.apk > /tmp/apk-certs.txt
-          cat /tmp/apk-certs.txt
-          grep -E 'Signer #1 certificate SHA-256 digest:' /tmp/apk-certs.txt
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > signing.txt
+          cat signing.txt
+          grep -q "6b54014b" signing.txt
 
       - name: Read version
-        id: version
+        id: ver
         run: |
-          V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
+          V=$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="${{ steps.version.outputs.version }}"
-          cp android/app/build/outputs/apk/release/app-release.apk "AinV-Solution-v$V.apk"
-          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinV Solution v$V" --notes "AinV Solution v$V Android APK."
-          gh release upload "v$V" "AinV-Solution-v$V.apk" --clobber
+          V=${{ steps.ver.outputs.version }}
+          cp android/app/build/outputs/apk/release/app-release.apk AinV-Solution.apk
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "AinV Solution v$V" --notes "AinV Solution v$V — permanent-signed Android APK."
+          gh release upload "v$V" AinV-Solution.apk --clobber
