@@ -69,7 +69,10 @@ def check_html(name,html,tmp):
         r=subprocess.run(["node","--check",p],capture_output=True,text=True)
         assert r.returncode==0, name+" script "+str(idx)+" syntax error: "+r.stderr
     pages=set(re.findall(r"go\(chr(39)([a-z]+)chr(39)\)".replace("chr(39)",chr(39)),html))
+    # page-nvrcompare is created at runtime by nvr_compare.js (sec.id=...)
+    dynamic={"nvrcompare"}
     for page in sorted(pages):
+        if page in dynamic: continue
         assert (chr(34)+"page-"+page+chr(34) in html) or (chr(39)+"page-"+page+chr(39) in html), name+": missing page-"+page
     print(name+": "+str(len(blocks))+" script blocks parse, go targets "+str(sorted(pages)))
 def main():
