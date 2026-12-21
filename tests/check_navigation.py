@@ -24,10 +24,10 @@ def java_unescape(s):
         elif n=="\n": i+=2
         else: raise ValueError("illegal Java escape "+n)
     return "".join(out)
-def extra_js():
-    # ExtraFeatures.js() = js1()+js2()+js3() text blocks (split for the
+def extra_js(path=EXTRA):
+    # Feature js() = js1()+js2()+js3() text blocks (split for the
     # Java 64KB string limit); concatenate every block in order.
-    src=open(EXTRA,encoding="utf-8").read()
+    src=open(path,encoding="utf-8").read()
     parts=[]
     for m in re.finditer(r"return \"\"\"\n",src):
         rest=src[m.end():]
@@ -55,6 +55,9 @@ def android_html():
                 else: buf.append(body[j]);j+=1
             out.append(java_unescape("".join(buf)));i=j+1
         elif body.startswith("ExtraFeatures.js()",i): out.append(extra_js());i+=18
+        elif body.startswith("BandwidthFeatures.js()",i): out.append(extra_js(os.path.join(ROOT,"android/app/src/main/java/com/netvora/app/BandwidthFeatures.java")));i+=22
+        elif body.startswith("NvrCompareFeatures.js()",i): out.append(extra_js(os.path.join(ROOT,"android/app/src/main/java/com/netvora/app/NvrCompareFeatures.java")));i+=23
+        elif body.startswith("AssistantFeatures.js()",i): out.append(extra_js(os.path.join(ROOT,"android/app/src/main/java/com/netvora/app/AssistantFeatures.java")));i+=22
         elif body.startswith("LogoData.uri()",i): out.append("data:image/webp;base64,LOGO");i+=14
         elif body.startswith("CURRENT_VERSION_CODE",i): out.append(code);i+=20
         elif body.startswith("CURRENT_VERSION",i): out.append(version);i+=15

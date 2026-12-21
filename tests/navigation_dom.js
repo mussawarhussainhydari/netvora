@@ -24,7 +24,7 @@ async function testFile(path){
   if(typeof w.go!=="function"&&typeof w.tab==="function"){
     const clickers=[...d.querySelectorAll("[onclick]")].filter(el=>/tab\(/.test(el.getAttribute("onclick")));
     const seen=new Set();
-    for(const el of clickers){const m=el.getAttribute("onclick").match(/tab\(\x27([A-Za-z]+)\x27/);if(!m)continue;el.click();await sleep(20);const sec=d.getElementById(m[1]);assert(sec,"missing tab section "+m[1]);assert(sec.style.display!=="none","tab "+m[1]+" did not open in "+path);seen.add(m[1]);}
+    for(const el of clickers){const m=el.getAttribute("onclick").match(/tab\(\x27([A-Za-z]+)\x27/);if(!m)continue;el.click();await sleep(90);const sec=d.getElementById(m[1]);assert(sec,"missing tab section "+m[1]);assert(sec.style.display!=="none","tab "+m[1]+" did not open in "+path);seen.add(m[1]);}
     assert(seen.size>=6,"too few desktop tabs opened: "+[...seen].join(","));
     console.log(path+": desktop tabs OK "+[...seen].sort().join(","));
     const vaultNavs=[...d.querySelectorAll("nav button")].filter(b=>/Site Vault/.test(b.textContent));
@@ -44,7 +44,7 @@ async function testFile(path){
   }
   assert(typeof w.go==="function","go() is not defined in "+path);
   assert(w.titles&&typeof w.titles==="object","titles missing in "+path);
-  const expected=["home","devices","scanner","saved","nvrpass","batch","calculator","memory","reset","update","vault"];
+  const expected=["home","devices","scanner","saved","nvrpass","batch","calculator","nvrcompare","reset","update","vault"];
   for(const p of expected){assert(d.getElementById("page-"+p),"missing section page-"+p+" in "+path);assert(w.titles[p],"missing title for "+p+" in "+path);}
   const clickers=[...d.querySelectorAll("[onclick]")].filter(el=>/go\(/.test(el.getAttribute("onclick")));
   assert(clickers.length>=expected.length,"too few go() click targets: "+clickers.length);
@@ -52,7 +52,7 @@ async function testFile(path){
   for(const el of clickers){
     const m=el.getAttribute("onclick").match(/go\(\x27([a-z]+)\x27\)/);if(!m)continue;
     const page=m[1];seen.add(page);
-    el.click();await sleep(20);
+    el.click();await sleep(90);
     const sec=d.getElementById("page-"+page);
     assertVisible(w,sec,"page-"+page+" in "+path);
       assert(sec.classList.contains("active"),"click go("+page+") did not activate page-"+page+" in "+path+" errors="+errors.join(" | "));

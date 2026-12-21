@@ -3,7 +3,7 @@
   "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
   "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution.exe",
   "name": "AinV Solution",
-  "notes": "AinV Solution v1.5.12.52: Site Portal recorder/IDF circle overview with View details, switch port mapping, no native JavaScript prompt, Excel import no double-count, Import IDF Excel in Site Portal, Site Memory merged into Site Portal.",
+  "notes": "AinV Solution v1.5.12.52: Site Portal recorder/IDF circle overview with View details, switch port mapping, no native JavaScript prompt, Excel import no double-count, Import IDF Excel in Site Portal, Site Memory merged into Site Portal. Install over the previous version; data is kept.",
   "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution-Setup.exe",
   "version": "1.5.12.52",
   "versionCode": 314,
