@@ -1,1 +1,11 @@
-{"apk_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution.apk","download_url":"https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py","exe_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution.exe","name":"AinV Solution","notes":"AinV Solution v1.5.12.52: no native JavaScript prompt (in-app dialog), Excel import no double-count, Import IDF Excel button in Site Portal, Site Memory merged into Site Portal.","setup_url":"https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution-Setup.exe","version":"1.5.12.52","versionCode":314,"version_code":314}
+{
+  "apk_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution.apk",
+  "download_url": "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/app.py",
+  "exe_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution.exe",
+  "name": "AinV Solution",
+  "notes": "AinV Solution v1.5.12.52: Site Portal recorder/IDF circle overview with View details, switch port mapping, no native JavaScript prompt, Excel import no double-count, Import IDF Excel in Site Portal, Site Memory merged into Site Portal.",
+  "setup_url": "https://github.com/mussawarhussainhydari/netvora/releases/download/v1.5.12.52/AinV-Solution-Setup.exe",
+  "version": "1.5.12.52",
+  "versionCode": 314,
+  "version_code": 314
+}
