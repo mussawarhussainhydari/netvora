@@ -1,4 +1,4 @@
-"""v1.5.12.49: proper styled Excel table + PDF table grid reports."""
+"""v1.5.12.50: proper styled Excel table + PDF table grid reports."""
 import io, json, pathlib, subprocess, zipfile
 import openpyxl
 R = pathlib.Path(__file__).resolve().parent.parent
@@ -41,7 +41,7 @@ assert info['sum']['total'] == 297 and info['sum']['live'] == 219 and info['sum'
 
 # --- Excel: sheets, styles, widths, freeze, filter, totals, Live counted ---
 wb = openpyxl.load_workbook('/tmp/v33.xlsx')
-assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'NVR 3', 'NVR 4', 'NVR 5',
+assert wb.sheetnames == ['Summary', 'IDF Locations', 'NVR 1', 'NVR 2', 'NVR 3', 'NVR 4', 'NVR 5',
                          'Offline', 'Empty Channels', 'Duplicate-IP Changed'], wb.sheetnames
 z = zipfile.ZipFile('/tmp/v33.xlsx')
 assert 'xl/styles.xml' in z.namelist()
@@ -58,8 +58,8 @@ total_row = [c.value for c in ws[ws.max_row]]
 assert total_row[0] == 'Total' and total_row[6] == 320 and total_row[7] == 297 and total_row[8] == 219 and total_row[9] == 78 and total_row[10] == 23, total_row
 n1 = wb['NVR 1']
 assert n1['A1'].value == 'NVR 1 — Cameras'
-assert n1.freeze_panes == 'A4' and n1.auto_filter.ref == f'A3:F{n1.max_row}'
-assert {str(r) for r in n1.merged_cells.ranges} >= {'A1:F1', 'A2:F2'}
+assert n1.freeze_panes == 'A4' and n1.auto_filter.ref == f'A3:G{n1.max_row}'
+assert {str(r) for r in n1.merged_cells.ranges} >= {'A1:G1', 'A2:G2'}
 assert n1.column_dimensions['F'].width >= 46, n1.column_dimensions['F'].width  # serial fits inside shading
 assert n1.column_dimensions['D'].width <= 16, n1.column_dimensions['D'].width  # auto-adjust: short names, narrow column
 # empty/N/A summary columns auto-shrink; missing data is plain N/A
@@ -110,6 +110,6 @@ assert nvc in (R / 'net_tools.py').read_text()
 java = (R / 'android/app/src/main/java/com/netvora/app/NvrCompareFeatures.java').read_text()
 for needle in ('buildSitePdfData', 'XLSX_STYLES', 'Summary by NVR'):
     assert needle in java and needle in nvc, needle
-assert 'VERSION = "1.5.12.49"' in (R / 'app.py').read_text()
-assert 'versionCode 311' in (R / 'android/app/build.gradle').read_text()
+assert 'VERSION = "1.5.12.50"' in (R / 'app.py').read_text()
+assert 'versionCode 312' in (R / 'android/app/build.gradle').read_text()
 print('PASS test_v33_report_format: styled xlsx + pdf grid, 297/219/78,', n_pages, 'pdf pages')

@@ -1,4 +1,4 @@
-"""v1.5.12.49 scan interface fix: local LAN first, virtual/CGNAT last,
+"""v1.5.12.50 scan interface fix: local LAN first, virtual/CGNAT last,
 dropdown selection respected on Scan (not nets[0])."""
 import pathlib
 R = pathlib.Path(__file__).resolve().parent.parent

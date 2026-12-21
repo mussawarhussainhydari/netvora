@@ -49,5 +49,5 @@ assert not r["ok"], r
 
 import json
 v = json.load(open(os.path.join(os.path.dirname(__file__), "..", "version.json")))
-assert v["version"] == "1.5.12.49" and v["version_code"] == 311, v
+assert v["version"] == "1.5.12.50" and v["version_code"] == 312, v
 print("test_v41_unicode_typing PASS")

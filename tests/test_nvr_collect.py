@@ -60,7 +60,11 @@ SEARCH = (200, """<?xml version="1.0"?><CMSearchResult><numOfMatches>2</numOfMat
 </timeSpan></searchMatchItem></matchList></CMSearchResult>""")
 
 
-def hik_get(url, user, password):
+def hik_get(url, user, password, timeout=6):
+    if "192.168.1.200" not in url:  # camera deviceInfo enrichment
+        return 200, ("<DeviceInfo><model>DS-2CD2043G2-I</model>"
+                     "<serialNumber>DS2CD2043G2I20240101AA001</serialNumber>"
+                     "<macAddress>08:A1:89:00:00:02</macAddress></DeviceInfo>")
     assert password == SECRET
     for path, resp in HIK.items():
         if url.endswith(path):
@@ -77,7 +81,7 @@ def hik_post(url, user, password, body):
 
 snap = nvr_tools.collect_nvr("Hikvision", "192.168.1.200", 80, "admin", SECRET,
                              site="Mock Site", label="NVR 1",
-                             http_get=hik_get, http_post=hik_post, now=NOW)
+                             http_get=hik_get, http_post=hik_post, now=NOW, discovery=lambda: {"devices": []})
 assert snap["ok"], snap
 assert snap["device"]["model"] == "DS-7732NI-K4"
 assert snap["device"]["serial"] == "DS7732NI20240101MOCK01"
@@ -98,7 +102,7 @@ bad = nvr_tools.collect_nvr("Hikvision", "192.168.1.200", 80, "admin", SECRET,
 assert not bad["ok"] and "Login fail" in bad["message"]
 nosearch = nvr_tools.collect_nvr(
     "Hikvision", "192.168.1.200", 80, "admin", SECRET,
-    http_get=hik_get, http_post=lambda u, a, p, b: (403, ""), now=NOW)
+    http_get=hik_get, http_post=lambda u, a, p, b: (403, ""), now=NOW, discovery=lambda: {"devices": []})
 assert nosearch["ok"] and nosearch["backupDays"] is None
 assert "not available" in nosearch["backupNote"]
 
@@ -136,7 +140,7 @@ assert SECRET not in json.dumps(dsnap)
 
 # other brand: plain message, no fake data
 other = nvr_tools.collect_nvr("UNV", "192.168.1.202", 80, "admin", SECRET,
-                              http_get=hik_get, http_post=hik_post, now=NOW)
+                              http_get=hik_get, http_post=hik_post, now=NOW, discovery=lambda: {"devices": []})
 assert not other["ok"] and "direct Collect is not available yet" in other["message"]
 assert other["channels"] == [] and other["storage"] == []
 
@@ -216,15 +220,15 @@ const simData=a.simulatedData();
 const entries=a.channelsToEntries(sim.current).concat(simData.entries.filter(e=>e.nvr==='NVR 2'));
 const cmp=a.compare(entries,simData.scan);
 const sheets=a.totalReportSheets([sim.current],entries,cmp,{site:'SIMULATED Site',simulated:true});
-assert.deepEqual(sheets.map(x=>x.name),['Summary','NVR 1','NVR 2','Offline','Empty Channels','Duplicate-IP Changed']);
+assert.deepEqual(sheets.map(x=>x.name),['Summary','IDF Locations','NVR 1','NVR 2','Offline','Empty Channels','Duplicate-IP Changed']);
 const summary=sheets[0].rows;
 assert.ok(JSON.stringify(summary).includes('DS-7732NI-K4'));
 assert.ok(JSON.stringify(summary).includes('V4.74.210'));
 assert.ok(JSON.stringify(summary).includes('HDD 1: Healthy'));
-assert.deepEqual(sheets[1].rows[2],['No','Status','IP','Name','Model','Serial Number']);
-assert.ok(sheets[3].rows.some(r=>String(r[4]).includes('192.168.1.103')),'offline sheet missing store cam');
-assert.ok(sheets[5].rows.some(r=>r[0]==='Duplicate'),'duplicate row missing');
-assert.ok(sheets[5].rows.some(r=>r[0]==='IP Changed'),'ip-changed row missing');
+assert.deepEqual(sheets[2].rows[2],['No','Status','IP','Name','Model','Serial Number','MAC']);
+assert.ok(sheets[4].rows.some(r=>String(r[4]).includes('192.168.1.103')),'offline sheet missing store cam');
+assert.ok(sheets[6].rows.some(r=>r[0]==='Duplicate'),'duplicate row missing');
+assert.ok(sheets[6].rows.some(r=>r[0]==='IP Changed'),'ip-changed row missing');
 const bytes=a.buildTotalReportXlsx([sim.current],entries,cmp,{site:'SIMULATED Site',simulated:true});
 assert.equal(Buffer.from(bytes.slice(0,2)).toString(),'PK');
 fs.writeFileSync(process.argv[1],Buffer.from(bytes));
@@ -243,12 +247,12 @@ print(node2.stdout.strip())
 try:
     import openpyxl
     wb = openpyxl.load_workbook(xlsx_out)
-    assert wb.sheetnames == ['Summary', 'NVR 1', 'NVR 2', 'Offline', 'Empty Channels', 'Duplicate-IP Changed'], wb.sheetnames
+    assert wb.sheetnames == ['Summary', 'IDF Locations', 'NVR 1', 'NVR 2', 'Offline', 'Empty Channels', 'Duplicate-IP Changed'], wb.sheetnames
     summary_text = " ".join(str(c.value) for row in wb['Summary'].iter_rows() for c in row if c.value)
     for needle in ("SIMULATED Site", "DS-7732NI-K4", "DS7732NI20240101SIM001",
                    "V4.74.210", "Healthy", "21.5"):
         assert needle in summary_text, needle
-    assert [c.value for c in wb['NVR 1'][3]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number']
+    assert [c.value for c in wb['NVR 1'][3]] == ['No', 'Status', 'IP', 'Name', 'Model', 'Serial Number', 'MAC']
     dup_text = " ".join(str(c.value) for row in wb['Duplicate-IP Changed'].iter_rows() for c in row if c.value)
     assert "Duplicate" in dup_text and "IP Changed" in dup_text
     print("openpyxl parse-back ok:", wb.sheetnames)

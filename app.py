@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.49"
+VERSION = "1.5.12.50"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 311
+VERSION_CODE = 312
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinV-Solution.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -757,7 +757,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.49</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.50</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinV Solution</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -770,7 +770,7 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinV Solution through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.49</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.50</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
@@ -855,7 +855,7 @@ for(let i=0;i<Number(bcount.value);i++){let ip=parts.slice(0,3).join('.')+'.'+(p
 PLAN.push({name:bname.value+(i+1),ip})} 
 batchout.innerHTML='<table>'+PLAN.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.ip}</td></tr>`).join('')+'</table>'}
 function batchCsv(){if(!PLAN.length)batch();let csv='Name,IP\n'+PLAN.map(p=>p.name+','+p.ip).join('\n');
-let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-ip-plan.csv';a.click()}
+if(window.ainvSaveDownload){ainvSaveDownload('netvora-ip-plan.csv',csv,'text/csv').then(r=>{batchout.innerHTML+='<p>'+(r.ok?'Saved to Downloads/'+r.name:r.message)+'</p>'});return}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-ip-plan.csv';a.click()}
 async function addSite(){let d=await j('/api/sites',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({name:sname.value,location:sloc.value})});smsg.textContent=d.ok?'Site saved ✓':'Error';loadAll()}
 async function addFault(){let d=await j('/api/faults',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -2747,7 +2747,9 @@ function savedCsv(rows){let q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"'
  let head=['IP','Name','Type','Brand','Model','Serial','MAC','Ports','Status'];
  return head.join(',')+'\n'+rows.map(d=>[d.ip,deviceLabel(d),d.type||'',d.brand||d.vendor||'',modelFromSerial(d.serial,d.model),d.serial||'',d.mac||'',(d.ports||d.open_ports||[]).join(' ')||d.port||'',d.status||'Saved'].map(q).join(',')).join('\n')}
 function exportSelectedCsv(){let rows=selectedSaved();if(!rows.length){alert('First select a device.');return}
- let blob=new Blob(['\ufeff'+savedCsv(rows)],{type:'text/csv'});let a=document.createElement('a');
+ let csv='\ufeff'+savedCsv(rows);
+ if(window.ainvSaveDownload){ainvSaveDownload('ainview-selected-devices.csv',csv,'text/csv').then(r=>alert(r.ok?('Saved to Downloads/'+r.name+' ('+rows.length+' devices)'):r.message));return}
+ let blob=new Blob([csv],{type:'text/csv'});let a=document.createElement('a');
  a.href=URL.createObjectURL(blob);a.download='ainview-selected-devices.csv';document.body.appendChild(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function openSelectedIps(){let rows=selectedSaved();if(!rows.length){alert('First select a device.');return}
@@ -3227,6 +3229,46 @@ class H(BaseHTTPRequestHandler):
                 except Exception: self.send_json({"error":"not a valid IP"},400); return
                 import webbrowser; webbrowser.open("http://" + ip)
                 self.send_json({"ok":True,"url":"http://" + ip}); return
+            if u.path == "/api/download/save":
+                # Desktop window (pywebview/WebView2) silently drops blob
+                # a[download] clicks, so reports said "Download started"
+                # but no file existed (MQB 4, 2026-12-21). Save server-side
+                # into the real Downloads folder and verify size.
+                import base64 as _b64, re as _re
+                name = _re.sub(r"[^A-Za-z0-9._-]", "_",
+                               os.path.basename(str(data.get("filename") or "ainview-report.xlsx")))
+                if not name or name in (".", ".."): name = "ainview-report.xlsx"
+                try:
+                    raw = _b64.b64decode(str(data.get("base64") or ""), validate=True)
+                except Exception:
+                    self.send_json({"ok":False,"error":"File data was not readable."},400); return
+                if not raw:
+                    self.send_json({"ok":False,"error":"File was empty, nothing saved."},400); return
+                if len(raw) > 64*1024*1024:
+                    self.send_json({"ok":False,"error":"File too large to save."},400); return
+                dest_dir = os.environ.get("AINV_DOWNLOADS_DIR") or os.path.join(os.path.expanduser("~"), "Downloads")
+                os.makedirs(dest_dir, exist_ok=True)
+                stem, ext = os.path.splitext(name); dest = os.path.join(dest_dir, name); n = 1
+                while os.path.exists(dest):
+                    dest = os.path.join(dest_dir, "%s (%d)%s" % (stem, n, ext)); n += 1
+                with open(dest + ".part", "wb") as f: f.write(raw)
+                if os.path.getsize(dest + ".part") != len(raw):
+                    os.remove(dest + ".part")
+                    self.send_json({"ok":False,"error":"Save could not be verified."},500); return
+                os.replace(dest + ".part", dest)
+                self.send_json({"ok":True,"verified":True,"name":os.path.basename(dest),
+                                "path":dest,"bytes":os.path.getsize(dest)}); return
+            if u.path == "/api/download/open-folder":
+                dest_dir = os.environ.get("AINV_DOWNLOADS_DIR") or os.path.join(os.path.expanduser("~"), "Downloads")
+                os.makedirs(dest_dir, exist_ok=True)
+                try:
+                    if platform.system() == "Windows": os.startfile(dest_dir)
+                    elif platform.system() == "Darwin": subprocess.Popen(["open", dest_dir])
+                    else: subprocess.Popen(["xdg-open", dest_dir])
+                    self.send_json({"ok":True,"path":dest_dir})
+                except Exception as e:
+                    self.send_json({"ok":False,"error":str(e)},500)
+                return
             if u.path == "/api/update/download":
                 info = check_update(); url = str(data.get("url") or info.get("exe_url") or "")
                 if not url.startswith("https://github.com/mussawarhussainhydari/netvora/releases/download/"):
@@ -3422,7 +3464,13 @@ def run_desktop():
     if not _single_instance():
         return
     db().close()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), H)  # random free port
+    # Fixed port: localStorage (scan results, collected sites, vault) is
+    # per-origin, so a random port every launch lost everything on reopen
+    # (2026-12-21). Fall back to a free port only if 8765 is busy.
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", 8765), H)
+    except OSError:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), H)
     port = server.server_address[1]
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -3449,6 +3497,8 @@ def run_desktop():
         width=_ws["width"], height=_ws["height"],
         x=_ws.get("x"), y=_ws.get("y"), min_size=(800, 540))
     watch_window_state("ainview", _win)
+    try: webview.settings["ALLOW_DOWNLOADS"] = True
+    except Exception: pass
     try:
         webview.start(private_mode=TEMPORARY,
                       storage_path=os.path.join(DATA_DIR, "webview"))

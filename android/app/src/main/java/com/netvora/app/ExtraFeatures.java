@@ -16,7 +16,7 @@ public final class ExtraFeatures {
     private ExtraFeatures() {
     }
 
-    public static String js() {
+    private static String js1() {
         return """
 window.lastDiscoveryDevices = [];
 var netvoraPingTimer = null;
@@ -465,6 +465,10 @@ function initExtraFeatures() {
     '<button class="btn secondary" onclick="saveSiteSnapshot()">Save snapshot</button>' +
     '<button class="btn secondary" onclick="compareSiteSnapshot()">Compare with snapshot</button></div>' +
     '<div id="snapshotResult" class="small" style="margin-top:8px"></div>' +
+""";
+    }
+    private static String js2() {
+        return """
     '<label>Wake-on-LAN</label>' +
     '<div class="row" style="flex-wrap:wrap;gap:8px">' +
     '<input id="wolMac" placeholder="MAC e.g. AA:BB:CC:DD:EE:FF" style="flex:1;min-width:180px">' +
@@ -600,6 +604,31 @@ function debounce(fn,ms){var t=null;return function(){var a=arguments,self=this;
 window.__netvoraScanner=state;window.__netvoraScannerApi=api;
 function $(id){return document.getElementById(id);}
 function syncGlobals(){window.DEV=state.devices;window.SCAN=state.devices;window.FREE=state.free;try{DEV=state.devices;}catch(e){}try{FREE=state.free;}catch(e){}}
+/* Scan persistence (2026-12-21): results must survive app close/reopen
+   on laptop and phone. Verified write, restored on start. */
+var SCAN_KEY='ainview_last_scan_v1';
+function persistScan(){
+  if(!state.devices.length)return false;
+  try{
+    var raw=JSON.stringify({at:new Date().toISOString(),devices:state.devices,free:state.free});
+    localStorage.setItem(SCAN_KEY,raw);
+    return localStorage.getItem(SCAN_KEY)===raw;
+  }catch(e){return false;}
+}
+function restoreScan(){
+  try{
+    var o=JSON.parse(localStorage.getItem(SCAN_KEY)||'null');
+    if(o&&Array.isArray(o.devices)&&o.devices.length){
+      state.devices=mergeDevices([o.devices]);
+      state.free=Array.isArray(o.free)?o.free:[];
+      window.lastDiscoveryDevices=state.devices;
+      syncGlobals();
+      return o.at||'';
+    }
+  }catch(e){}
+  return '';
+}
+window.__nvPersistScan=persistScan;window.__nvRestoreScan=restoreScan;
 var SAVED_KEY='netvora_devices';
 function savedListRaw(key){try{var a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
 function savedDeviceKey(d){return String((d&&(d.ip||d.host))||'').trim().toLowerCase();}
@@ -645,9 +674,13 @@ var moreHtml=totalRows>rows.length?('<div style="text-align:center;margin:10px 0
  '<br><button type="button" id="nvRowsMore" style="margin-top:8px;padding:10px 22px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700">Show More</button></div>'):'';
 var saved=savedSet();
 var narrow=(window.innerWidth||1024)<760;
-function saveBtn(d,idx){return '<button type="button" data-save="'+idx+'" '+(saved[d.ip]?'disabled':'')+' style="padding:8px 16px;border-radius:7px;border:0;cursor:pointer;background:'+(saved[d.ip]?'#14532d':'#2563eb')+';color:#fff;font-weight:700">'+(saved[d.ip]?'Saved':'Save')+'</button>';}
+function saveBtn(d,idx){return '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:6px"><input type="checkbox" data-select="'+idx+'" style="width:18px;height:18px"></label><button type="button" data-save="'+idx+'" '+(saved[d.ip]?'disabled':'')+' style="padding:8px 16px;border-radius:7px;border:0;cursor:pointer;background:'+(saved[d.ip]?'#14532d':'#2563eb')+';color:#fff;font-weight:700">'+(saved[d.ip]?'Saved':'Save')+'</button>';}
 function ipLink(d){return '<a href="http://'+esc(d.ip)+'" data-open-ip="'+esc(d.ip)+'" title="Open in browser: http://'+esc(d.ip)+'" style="color:#0b5ed7;font-weight:700;text-decoration:underline;word-break:break-all">'+esc(d.ip)+'</a>';}
-var head='<div style="margin:10px 0"><b>Online devices ('+totalRows+' / '+state.devices.length+')</b>'+(state.free.length?' &nbsp; '+state.free.length+' IPs free':'')+'</div>';
+var head='<div style="margin:10px 0"><b>Online devices ('+totalRows+' / '+state.devices.length+')</b>'+(state.free.length?' &nbsp; '+state.free.length+' IPs free':'')+'</div>'
+ +(state.devices.length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
+  +'<button type="button" id="nvSaveSelected" style="padding:10px 16px;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700">Save Selected</button>'
+  +'<button type="button" id="nvSaveAllShown" style="padding:10px 16px;border-radius:8px;border:0;background:#0e7490;color:#fff;cursor:pointer;font-weight:700">Save All Shown</button>'
+  +'<button type="button" id="nvSaveSiteData" style="padding:10px 16px;border-radius:8px;border:0;background:#15803d;color:#fff;cursor:pointer;font-weight:700">Save Site Data</button></div>':'');
 if(narrow){
  var cards=rows.map(function(d){
   var idx=state.devices.indexOf(d);
@@ -668,10 +701,23 @@ if(narrow){
 }else{
  var thead=['ip:IP','brand:Brand','model:Model','serial:Serial Number','mac:MAC Address','type:Type','hostname:Hostname','ports:Ports','status:Status'].map(function(h){var p=h.split(':');return '<th data-sort="'+p[0]+'" style="text-align:left;padding:9px 8px;cursor:pointer;white-space:nowrap;color:#ffffff;font-weight:700;font-size:13px;letter-spacing:.02em">'+p[1]+(state.sortKey===p[0]?(state.sortDir>0?' ^':' v'):'')+'</th>';}).join('')+'<th style="padding:9px 8px;color:#ffffff;font-weight:700">Save</th>';
  var body=rows.map(function(d,rowIdx){var idx=state.devices.indexOf(d);return '<tr style="border-top:1px solid #d7e3ef;background:'+(rowIdx%2?'#f2f7fc':'#ffffff')+'"><td style="padding:8px;white-space:nowrap">'+ipLink(d)+'</td><td style="padding:7px 8px">'+esc(d.brand)+'</td><td style="padding:7px 8px">'+(d.model?esc(d.model):'<span style="color:#b45309">— Model not found (try SADP/ONVIF)</span>')+'</td><td style="padding:7px 8px">'+(d.serial?esc(d.serial):'<span style="color:#b45309">— Serial not found</span>')+'</td><td style="padding:7px 8px;white-space:nowrap">'+esc(d.mac)+'</td><td style="padding:7px 8px">'+esc(d.type)+'</td><td style="padding:7px 8px">'+esc(d.hostname)+'</td><td style="padding:7px 8px">'+esc(d.ports.join(', '))+'</td><td style="padding:7px 8px;color:#4ade80">'+esc(d.status)+'</td><td style="padding:7px 8px">'+saveBtn(d,idx)+'</td></tr>';}).join('');
+""";
+    }
+    private static String js3() {
+        return """
  host.innerHTML=head+'<div style="overflow:auto;max-height:65vh;border:1px solid #22385c;border-radius:10px"><table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#12233f">'+thead+'</tr></thead><tbody>'+(body||'<tr><td colspan="10" style="padding:14px">No devices'+(state.query?' match this search in '+esc(state.brand):' yet - press Scan')+'</td></tr>')+'</tbody></table></div>'+moreHtml;
 }
 var rowsMore=$('nvRowsMore');if(rowsMore)rowsMore.onclick=function(){rowLimit+=ROW_PAGE;renderTable();};
 host.querySelectorAll('[data-save]').forEach(function(btn){btn.onclick=function(){saveRow(parseInt(btn.getAttribute('data-save'),10),btn);};});
+var ssBtn=$('nvSaveSelected');if(ssBtn)ssBtn.onclick=function(){
+  var picked=[];host.querySelectorAll('[data-select]').forEach(function(cb){if(cb.checked)picked.push(state.devices[parseInt(cb.getAttribute('data-select'),10)]);});
+  if(!picked.length){msg('Tick the devices first, then tap Save Selected.');return;}
+  picked.forEach(function(d){if(d)writeSavedDevice(d);});
+  msg(picked.length+' device(s) saved in Saved Devices.');renderTable();};
+var saBtn=$('nvSaveAllShown');if(saBtn)saBtn.onclick=function(){
+  rows.forEach(function(d){writeSavedDevice(d);});
+  msg(rows.length+' device(s) saved in Saved Devices.');renderTable();};
+var siteBtn=$('nvSaveSiteData');if(siteBtn)siteBtn.onclick=function(){saveScanAsSite();};
 host.querySelectorAll('[data-open-ip]').forEach(function(a){a.onclick=function(ev){ev.preventDefault();openDeviceIp(a.getAttribute('data-open-ip'));};});
 host.querySelectorAll('[data-sort]').forEach(function(th){th.onclick=function(){var k=th.getAttribute('data-sort');if(state.sortKey===k)state.sortDir*=-1;else{state.sortKey=k;state.sortDir=1;}renderTable();};});
 renderFree();
@@ -679,7 +725,75 @@ updateHomeCounts();
 if(tabs)tabs.querySelectorAll('[data-brand]').forEach(function(btn){btn.onclick=function(){state.brand=btn.getAttribute('data-brand');renderTable();};});
 }
 function updateHomeCounts(){var t=$('nvHomeTotal'),sv=$('nvHomeSaved');if(t)t.textContent=state.devices.length;if(sv)sv.textContent=readSavedDevices().length;}
-function exportCsv(){var rows=[['IP','Brand','Model','Serial Number','MAC Address','Type','Hostname','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.brand,d.model,d.serial,d.mac,d.type,d.hostname,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
+var LAST_SITE_KEY='ainview_last_site_name';
+function lastSiteName(){try{return localStorage.getItem(LAST_SITE_KEY)||'';}catch(e){return '';}}
+function rememberSiteName(name){try{if(name)localStorage.setItem(LAST_SITE_KEY,name);}catch(e){}}
+function siteNameInput(){var n=$('nvSiteName');return n?n.value.trim():'';}
+function saveScanAsSite(name,silent){
+  if(!state.devices.length){if(!silent)msg('Scan first, then Save Site Data.');return false;}
+  name=(name||siteNameInput()||'').trim();
+  if(!name&&!silent){
+    name=prompt('Site name (for example MQB 4):',lastSiteName()||'');
+    if(!name||!name.trim())return false;name=name.trim();
+  }
+  if(!name)return false;
+  var entries=state.devices.map(function(d,i){
+    return {nvr:'Scan',channel:String(i+1),status:d.status||'Online',ip:d.ip,
+      name:d.hostname||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brand:d.brand||''};});
+  try{
+    var all={};try{all=JSON.parse(localStorage.getItem('ainview_nvr_sites_v1')||'{}');}catch(e){all={};}
+    if(!all||typeof all!=='object')all={};
+    /* match existing site case-insensitively so "MQB 4" / "mqb 4" merge */
+    var key=Object.keys(all).filter(function(k){return k.toLowerCase()===name.toLowerCase();})[0]||name;
+    var prev=all[key]||{};
+    var byIp={};entries.forEach(function(e){byIp[e.ip]=e;});
+    /* collect entries stay; scan fills their missing serial/model/MAC */
+    var kept=(prev.entries||[]).filter(function(e){return e.nvr!=='Scan';}).map(function(e){
+      var sc=byIp[e.ip];if(!sc)return e;
+      var c=Object.assign({},e);
+      ['serial','model','mac','brand'].forEach(function(k){if(!c[k]&&sc[k])c[k]=sc[k];});
+      if(!c.name&&sc.name)c.name=sc.name;
+      return c;});
+    var idfs=Array.isArray(prev.idfs)?prev.idfs:[];
+    if(!silent&&!idfs.length&&typeof prompt==='function'){
+      var idfLoc=prompt('IDF location (optional, e.g. IDF-1 Ground Floor electrical room). Leave blank to skip:','');
+      if(idfLoc&&idfLoc.trim()){
+        var m=idfLoc.trim().match(/^(IDF[- ]?\\d+|MDF[- ]?\\d*)[\\s,\\-:]*(.*)$/i);
+        idfs=[{name:m?m[1].toUpperCase().replace(' ','-'):'IDF-1',
+          location:m&&m[2]?m[2]:idfLoc.trim(),switchModel:'',switchIp:'',
+          ports:'',uplink:'',notes:''}];
+      }
+    }
+    all[key]={name:key,location:prev.location||'',notes:prev.notes||'',idfs:idfs,
+      source:prev.source||'scan',collectPending:!!prev.collectPending,
+      vaultDevices:prev.vaultDevices||[],savedAt:new Date().toISOString(),
+      entries:kept.concat(entries.filter(function(e){
+        return !kept.some(function(k){return k.ip===e.ip;});})),
+      manualScan:prev.manualScan||null,
+      scanDone:true,simulated:false,importedName:prev.importedName||('Scan: '+key),
+      lastSnapshot:prev.lastSnapshot||null,lastDiff:prev.lastDiff||null,
+      snapshots:prev.snapshots||{}};
+    var raw=JSON.stringify(all);
+    localStorage.setItem('ainview_nvr_sites_v1',raw);
+    if(localStorage.getItem('ainview_nvr_sites_v1')!==raw)throw new Error('storage full');
+    rememberSiteName(key);
+    var inp=$('nvSiteName');if(inp&&!inp.value.trim())inp.value=key;
+    persistScan();
+    msg('Site auto-saved: '+key+' ('+all[key].entries.length+' entries, Site Portal). Search "'+key+'" in Site Portal after refresh.');
+    return true;
+  }catch(e){msg('Site could NOT be saved: device storage is full. Delete old saved sites and try again.');return false;}
+}
+function autoSaveScan(){
+  /* After every scan/discovery: save to the remembered site without
+     asking again; first time, ask once (default = last site). */
+  if(!state.devices.length)return false;
+  var name=siteNameInput()||lastSiteName();
+  if(name)return saveScanAsSite(name,true);
+  return saveScanAsSite('',false);
+}
+window.__nvAutoSaveScan=autoSaveScan;
+window.__nvSaveScanAsSite=saveScanAsSite;
+function exportCsv(){var rows=[['IP','Brand','Model','Serial Number','MAC Address','Type','Hostname','Ports','Status']];filterDevices(state.devices,state.brand,state.query).forEach(function(d){rows.push([d.ip,d.brand,d.model,d.serial,d.mac,d.type,d.hostname,d.ports.join(' '),d.status]);});var csv=rows.map(function(r){return r.map(function(c){return '"'+String(c==null?'':c).replace(/"/g,'""')+'"';}).join(',');}).join(String.fromCharCode(10));if(window.ainvSaveDownload){ainvSaveDownload('netvora-devices.csv',csv,'text/csv').then(function(r){msg(r.ok?('Exported '+(rows.length-1)+' device(s) to Downloads/'+r.name):r.message);});return;}var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-devices.csv';a.click();msg('Exported '+ (rows.length-1) +' device(s) to netvora-devices.csv');}
 function manualAdd(){var ip=prompt('Enter the device IP (for example 192.168.1.64):');if(!ip)return;ip=ip.trim();if(!/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(ip)){msg('Enter a valid IP.');return;}var name=prompt('Device name / hostname (optional):','')||'';setDevices([{ip:ip,hostname:name,type:'Device',source:'manual',status:'Manual'}],null);msg(ip+' added to the list. Use the Save button to save it in Saved Devices.');}
 function saveRow(idx,btn){
 var d=state.devices[idx];if(!d)return;syncGlobals();
@@ -687,7 +801,7 @@ var done=function(){writeSavedDevice(d);renderTable();};
 if(typeof window.saveDevice==='function'){try{var r=window.saveDevice(idx,'scan',btn);if(r&&r.then)r.then(done);else setTimeout(done,300);return;}catch(e){}}
 fetch('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(done).catch(done);
 }
-function setDevices(list,free){state.devices=mergeDevices([state.devices,list||[]]);if(free)state.free=free;syncGlobals();renderTable();}
+function setDevices(list,free){state.devices=mergeDevices([state.devices,list||[]]);if(free)state.free=free;syncGlobals();persistScan();renderTable();}
 function msg(t){var el=$('nvScanMsg');if(el)el.textContent=t;}
 function applyNet(net){
 if(!net||!net.ip)return;
@@ -716,7 +830,7 @@ function runScan(){
   function finish(found,note){
     if(settled)return;settled=true;state.scanning=false;var b2=$('nvScanBtn');if(b2){b2.disabled=false;b2.textContent='Scan';}
     var online=state.devices.filter(function(d){return d.online!==false;}).length;
-    msg(note||('Scan complete: '+online+' device(s) online.'));
+    msg((note||('Scan complete: '+online+' device(s) online.'))+(persistScan()?' Saved for next time.':''));autoSaveScan();
     renderTable();syncGlobals();
   }
   window.__nvScanFinish=finish;window.scanProgress=function(done,total,found){msg('Scanning… '+done+'/'+total+' checked, '+found+' found');};
@@ -824,17 +938,23 @@ try{if(typeof DEV!=='undefined'&&Array.isArray(DEV))existing=existing.concat(DEV
 if(Array.isArray(window.DEV))existing=existing.concat(window.DEV);
 if(Array.isArray(window.SCAN))existing=existing.concat(window.SCAN);
 if(Array.isArray(window.scanResultsData))existing=existing.concat(window.scanResultsData);
+var restoredAt=restoreScan();
 setDevices(existing,null);
+if(state.devices.length)msg('Last scan restored: '+state.devices.length+' device(s)'+(restoredAt?' ('+String(restoredAt).slice(0,16).replace('T',' ')+')':'')+'. Scan again for fresh results.');
 window.render=renderTable;window.doScan=runScan;window.doScanRange=runScan;window.startScan=runScan;
 window.discover=function(){msg('SADP / ONVIF discovery runs with Scan and merges into the table.');};
 window.addScanResult=function(ip,ports,hostname,mac){setDevices([{ip:ip,ports:ports,hostname:hostname,mac:mac,source:'scan'}],null);msg(state.devices.length+' devices online');};
-window.scanDone=function(){state.scanning=false;msg(state.devices.length+' devices online, '+state.free.length+' IPs free');renderTable();};
+window.scanDone=function(){state.scanning=false;persistScan();msg(state.devices.length+' devices online, '+state.free.length+' IPs free. Saved for next time.');renderTable();autoSaveScan();};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){migrateSavedDevices();init();},50);});
 else setTimeout(function(){migrateSavedDevices();init();},50);
 })();
 
 /* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */
+/* AinV Solution v1.5.12.26 Brand/Model/Serial/MAC scan table */
 """;
+    }
+    public static String js() {
+        return js1() + js2() + js3();
     }
 }

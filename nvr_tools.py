@@ -105,7 +105,7 @@ def discover_sadp_onvif():
     return {'ok': True, 'message': msg, 'devices': devices}
 
 
-def http_auth_get(url, user, password):
+def http_auth_get(url, user, password, timeout=6):
     mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
     mgr.add_password(None, url, user, password)
     opener = urllib.request.build_opener(
@@ -113,7 +113,7 @@ def http_auth_get(url, user, password):
         urllib.request.HTTPBasicAuthHandler(mgr),
     )
     try:
-        with opener.open(url, timeout=6) as r:
+        with opener.open(url, timeout=timeout) as r:
             return r.status, r.read().decode('utf-8', 'ignore')
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode('utf-8', 'ignore')
@@ -289,7 +289,11 @@ def parse_hik_channels(channels_xml, status_xml=''):
             'ip': ip,
             'model': _tag(block, 'model') or _tag(block, 'deviceType'),
             'serial': _tag(block, 'serialNumber'),
+            'mac': _tag(block, 'macAddress').upper(),
+            'brand': '', 'firmware': '',
             'status': status.get(cid, 'Unknown'),
+            '_user': _tag(block, 'userName'), '_pass': _tag(block, 'password'),
+            '_port': _tag(block, 'managePortNo'),
         })
     channels.sort(key=lambda c: int(c['channel']) if str(c['channel']).isdigit() else 999)
     return channels
@@ -406,8 +410,94 @@ def parse_dahua_storage(body):
     return disks
 
 
+
+def merge_discovery_into_channels(channels, devices):
+    """Fill serial/model/MAC/brand by IP from SADP/ONVIF scan rows.
+    Hikvision InputProxy channel lists carry no serial/model (MQB 4 site,
+    2026-12-21), but the same laptop scan found them for every camera."""
+    by_ip = {}
+    for d in devices or []:
+        ip = str(d.get('ip') or '').strip()
+        if ip and (d.get('serial') or d.get('model')):
+            by_ip.setdefault(ip, d)
+    filled = 0
+    for c in channels:
+        d = by_ip.get(str(c.get('ip') or '').strip())
+        if not d:
+            continue
+        before = (c.get('serial'), c.get('model'))
+        if not c.get('serial') and d.get('serial'):
+            c['serial'] = str(d['serial']).strip()
+        if not c.get('model') and d.get('model'):
+            c['model'] = str(d['model']).strip()
+        if not c.get('mac') and d.get('mac'):
+            c['mac'] = str(d['mac']).strip().upper()
+        if not c.get('brand'):
+            c['brand'] = str(d.get('brand') or d.get('manufacturer') or '').strip()
+        if not c.get('firmware') and d.get('firmware'):
+            c['firmware'] = str(d['firmware']).strip()
+        if (c.get('serial'), c.get('model')) != before:
+            filled += 1
+    return filled
+
+
+def enrich_channels(channels, brand, user, password, http_get,
+                    discovery=None, max_workers=8):
+    """Discovery merge first, then per-camera deviceInfo for the rest.
+    Camera credentials from the NVR channel entry are used when present,
+    else the NVR admin login; passwords are never returned."""
+    missing = [c for c in channels if c.get('ip') and
+               (not c.get('serial') or not c.get('model'))]
+    filled = 0
+    if missing:
+        try:
+            result = discovery() if discovery else discover_sadp_onvif()
+            devices = result.get('devices', []) if isinstance(result, dict) else result
+        except Exception:
+            devices = []
+        filled += merge_discovery_into_channels(channels, devices)
+    todo = [c for c in channels if c.get('ip') and c.get('status') != 'Offline'
+            and (not c.get('serial') or not c.get('model'))]
+    if todo and brand == 'Hikvision':
+        from concurrent.futures import ThreadPoolExecutor
+
+        def ask(c):
+            cu = c.get('_user') or user
+            cp = c.get('_pass') or password
+            try:
+                code, body = http_get(
+                    'http://%s/ISAPI/System/deviceInfo' % c['ip'], cu, cp, timeout=3)
+            except TypeError:
+                code, body = http_get(
+                    'http://%s/ISAPI/System/deviceInfo' % c['ip'], cu, cp)
+            except Exception:
+                return c, 0, ''
+            return c, code, body
+
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(todo))) as ex:
+            for c, code, body in ex.map(ask, todo):
+                if code != 200:
+                    continue
+                info = parse_hik_device_info(body)
+                if not c.get('serial') and info['serial']:
+                    c['serial'] = info['serial']; filled += 1
+                if not c.get('model') and info['model']:
+                    c['model'] = info['model']
+                if not c.get('mac') and info['mac']:
+                    c['mac'] = info['mac']
+                if not c.get('firmware') and info['firmware']:
+                    c['firmware'] = info['firmware']
+                if not c.get('brand'):
+                    c['brand'] = 'Hikvision'
+    for c in channels:
+        if not c.get('model') and c.get('serial'):
+            c['model'] = model_from_serial(c['serial'])
+        for k in ('_user', '_pass', '_port'):
+            c.pop(k, None)
+    return filled
+
 def collect_nvr(brand, ip, port, user, password, site='', label='',
-                http_get=None, http_post=None, now=None):
+                http_get=None, http_post=None, now=None, discovery=None):
     """Collect a PPM snapshot directly from an NVR. Password is used only
     for the requests below and is never returned, saved or logged."""
     http_get = http_get or http_auth_get
@@ -448,6 +538,7 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
             snap['warnings'].append('Channel status API HTTP %s, online/offline will stay Unknown.' % code_s)
             status_xml = ''
         snap['channels'] = parse_hik_channels(channels_xml, status_xml)
+        enrich_channels(snap['channels'], brand, user, password, http_get, discovery=discovery)
         code_h, hdd_xml = http_get(base + '/ISAPI/ContentMgmt/Storage/hdd', user, password)
         if code_h == 200:
             snap['storage'] = parse_hik_storage(hdd_xml)
@@ -525,6 +616,7 @@ def collect_nvr(brand, ip, port, user, password, site='', label='',
             snap['channels'] = [{'channel': c.get('channel'), 'name': '', 'ip': c.get('ip', ''),
                                  'model': '', 'serial': '', 'status': 'Unknown'}
                                 for c in result.get('cameras', [])]
+        enrich_channels(snap['channels'], brand, user, password, http_get, discovery=discovery)
         code_h, hdd_body = http_get(base + '/cgi-bin/storageDevice.cgi?action=getDeviceAllInfo',
                                     user, password)
         if code_h == 200:
