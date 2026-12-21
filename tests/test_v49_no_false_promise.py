@@ -1,4 +1,4 @@
-"""v1.5.12.50: AinV Ai jhoota download/install waada nahi karegi.
+"""v1.5.12.51: AinV Ai jhoota download/install waada nahi karegi.
 - Download/install intent har boli mein deterministic route pakde (Gemini nahi)
 - Confirm ke baad asal action: winget install, fail par official page
 - Gemini prompt + jawab filter: "kar rahi hun" wala waada user tak nahi
@@ -15,10 +15,10 @@ sys.path.insert(0, str(R))
 import app  # noqa: E402
 import laptop_tools as lt  # noqa: E402
 
-assert app.VERSION == "1.5.12.50" and app.VERSION_CODE == 312
+assert app.VERSION == "1.5.12.51" and app.VERSION_CODE == 313
 vj = json.loads((R / "version.json").read_text())
-assert vj["version"] == "1.5.12.50" and vj["version_code"] == 312
-assert "/v1.5.12.50/AinV-Solution.apk" in vj["apk_url"]
+assert vj["version"] == "1.5.12.51" and vj["version_code"] == 313
+assert "/v1.5.12.51/AinV-Solution.apk" in vj["apk_url"]
 
 # Teeno JS copies mein fix maujood
 for f in ("assistant.js", "net_tools.py",
@@ -27,7 +27,7 @@ for f in ("assistant.js", "net_tools.py",
     for needle in ("parseInstallIntent", "OFFICIAL_APPS", "install_app",
                    "falsePromise", "JHOOTA WAADA SAKHT MANA",
                    "https://www.videolan.org/vlc/download-windows.html",
-                   "1.5.12.50"):
+                   "1.5.12.51"):
         assert needle in a, (f, needle)
 print("PASS fix in all 3 JS copies")
 

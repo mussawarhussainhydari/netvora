@@ -6,7 +6,7 @@ java = (ROOT/"android/app/src/main/java/com/netvora/app/ApprovalFeatures.java").
 main = (ROOT/"android/app/src/main/java/com/netvora/app/MainActivity.java").read_text()
 app = (ROOT/"app.py").read_text()
 checks = [
- ("version .46", 'VERSION = "1.5.12.50"' in app and "VERSION_CODE = 312" in app),
+ ("version .46", 'VERSION = "1.5.12.51"' in app and "VERSION_CODE = 313" in app),
  ("pair posts code to /v1/pair", '"/v1/pair"' in java and 'put("code"' in java),
  ("8-digit code enforced", "digits.length() != 8" in java),
  ("no token paste field", "agentToken" not in java and "Approver token" not in java),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.50 scan auto-save + refresh (Mussawar, 2026-12-21): after a
+"""v1.5.12.51 scan auto-save + refresh (Mussawar, 2026-12-21): after a
 scan, data auto-saves to the remembered site (mqb 4); after page
 refresh, Site Portal search by site name shows scan+collect merged.
 Real headless Chrome against the real app server.

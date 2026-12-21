@@ -1697,6 +1697,46 @@ var SITES_KEY='ainview_nvr_sites_v1';
    keystroke. The raw string is compared, so an outside change is still
    picked up; storeSites refreshes the cache. */
 var sitesCacheRaw=null,sitesCacheObj=null;
+/* IDF seed: imported on-device from a private JSON file (Site Portal
+   menu > Import IDF), applied once per site when it has no IDF saved
+   yet. Never overwrites an IDF edited on a site visit. Locations
+   only - no credentials, and no site data in the public app. */
+var IDF_SEED={}; /* private site data is imported on-device, never baked into the public app */
+function applyIdfSeed(all){
+  var byKey={},changed=false,done={};
+  try{done=JSON.parse(localStorage.getItem('ainv_idf_seed_v1')||'{}');}catch(e){}
+  Object.keys(all).forEach(function(n){byKey[n.trim().toLowerCase()]=n;});
+  var seedData={};try{seedData=JSON.parse(localStorage.getItem('ainv_idf_seed_data_v1')||'{}');}catch(e){}
+  var seedAll={};Object.keys(IDF_SEED).forEach(function(k){seedAll[k]=IDF_SEED[k];});
+  Object.keys(seedData).forEach(function(k){seedAll[k]=seedData[k];});
+  Object.keys(seedAll).forEach(function(site){
+    if(done[site.trim().toLowerCase()])return;
+    done[site.trim().toLowerCase()]=1;changed=true;
+    var name=byKey[site.trim().toLowerCase()];
+    if(!name){name=site;all[name]={name:site,entries:[],idfs:[],
+      collectPending:true,savedAt:new Date().toISOString()};byKey[site.trim().toLowerCase()]=name;}
+    var rec=all[name];
+    if(!(rec.idfs||[]).length){
+      rec.idfs=[{name:'IDF',location:seedAll[site],switchModel:'',
+        switchIp:'',ports:'',uplink:'',notes:'From earlier site data'}];
+      changed=true;
+    }
+  });
+  try{localStorage.setItem('ainv_idf_seed_v1',JSON.stringify(done));}catch(e){}
+  return changed;
+}
+function importIdfSeedData(obj){
+  var seed=(obj&&obj.idf&&typeof obj.idf==='object')?obj.idf:obj;
+  if(!seed||typeof seed!=='object')return 0;
+  var clean={};Object.keys(seed).forEach(function(k){
+    if(typeof seed[k]==='string'&&seed[k].trim())clean[k.trim()]=seed[k].trim();});
+  if(!Object.keys(clean).length)return 0;
+  try{localStorage.setItem('ainv_idf_seed_data_v1',JSON.stringify(clean));
+    localStorage.removeItem('ainv_idf_seed_v1');}catch(e){}
+  sitesCacheRaw=null;sitesCacheObj=null;
+  var all=loadSites();storeSites(all);
+  return Object.keys(clean).length;
+}
 function loadSites(){
   var raw=null;
   try{raw=localStorage.getItem(SITES_KEY);}catch(e){}
@@ -1704,6 +1744,7 @@ function loadSites(){
   try{var o=JSON.parse(raw||'{}');
     sitesCacheObj=(o&&typeof o==='object')?o:{};}catch(e){sitesCacheObj={};}
   sitesCacheRaw=raw;
+  try{if(applyIdfSeed(sitesCacheObj))storeSites(sitesCacheObj);}catch(e){}
   return sitesCacheObj;
 }
 function rememberLastSite(name){
@@ -2280,11 +2321,12 @@ function renderSites(fromSearch){
       '<button type="button" data-nvc-top-act="selectall">Select All</button>'+
       '<button type="button" data-nvc-top-act="unselectall">Unselect All</button>'+
       '<button type="button" data-nvc-top-act="create-from-vault">Create from Site Vault</button>'+
+      '<button type="button" data-nvc-top-act="import-idf">Import IDF</button>'+
       '<button type="button" data-nvc-top-act="compare-model">Compare by Model</button>'+
       '<button type="button" data-nvc-top-act="compare-serial">Compare by Serial</button>'+
       '<button type="button" class="nvc-menu-del" data-nvc-top-act="delete-selected"'+(sel.length?'':' disabled style="opacity:.4"')+'>Delete Selected'+(sel.length?' ('+sel.length+')':'')+'</button>'+
       '</span>':'')+
-    '</span></div>';
+    '</span></div><input type="file" id="nvcIdfFile" accept=".json,application/json" style="display:none">';
   h+=renderSiteCompare();
   if(renameSiteName&&all[renameSiteName]){
     h+='<div class="nvc-report"><b>Rename site</b>'+
@@ -2400,6 +2442,7 @@ function wireSiteToolbar(){
       if(act==='selectall'){siteTopMenuOpen=false;selectAll();}
       else if(act==='unselectall'){siteTopMenuOpen=false;unselectAll();}
       else if(act==='create-from-vault'){siteTopMenuOpen=false;createSitesFromVaultUI();}
+      else if(act==='import-idf'){siteTopMenuOpen=false;var f=el('nvcIdfFile');if(f)f.click();}
       else if(act==='compare-model')openSiteCompare('model');
       else if(act==='compare-serial')openSiteCompare('serial');
       else if(act==='delete-selected'){
@@ -2411,6 +2454,17 @@ function wireSiteToolbar(){
           setStatus('Deleted '+sel.length+' saved site(s).');
         }else{b.setAttribute('data-armed','1');b.textContent='Tap again to delete '+sel.length+' site(s)';}}
     };});
+  var idfFile=el('nvcIdfFile');
+  if(idfFile)idfFile.onchange=function(){
+    var file=idfFile.files&&idfFile.files[0];if(!file)return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{var n=importIdfSeedData(JSON.parse(String(reader.result||'{}')));
+        renderSites();
+        setStatus(n?('IDF imported for '+n+' site(s).'):'No IDF data found in that file.',!!n);
+      }catch(e){setStatus('IDF import failed: '+(e&&e.message?e.message:e),false);}
+    };
+    reader.readAsText(file);};
   var cc=el('nvcCompareClose');
   if(cc)cc.onclick=function(){siteCompareBy='';siteCompareNames=[];renderSites();};
   var rs=el('nvcRenameSave'),rc=el('nvcRenameCancel');

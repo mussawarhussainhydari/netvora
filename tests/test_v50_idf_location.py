@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.50 IDF locations (Mussawar, 2026-12-21): site data records where
+"""v1.5.12.51 IDF locations (Mussawar, 2026-12-21): site data records where
 each IDF/switch is kept. Pure report checks + real headless Chrome UI flow:
 search by IDF location, Site Detail add/edit/delete, refresh persistence,
 scan/collect re-save must not wipe IDF data.

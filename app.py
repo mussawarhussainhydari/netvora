@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.50"
+VERSION = "1.5.12.51"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 312
+VERSION_CODE = 313
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinV-Solution.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -106,6 +106,31 @@ def _temp_pin_hash():
         return ""
 TEMP_GATE = _temp_mode.PinGate(_temp_pin_hash()) if (TEMPORARY and _temp_mode) else None
 UPDATE_URL = "https://raw.githubusercontent.com/mussawarhussainhydari/netvora/main/version.json"
+
+# --- Phone/laptop sync v1 (same Wi-Fi) ---
+# Laptop UI pushes its bundle here (loopback); phone exchanges bundles
+# over LAN with a pairing token. Vault inside bundle stays AES-GCM
+# encrypted; token/code stored only as SHA-256 hashes.
+import secrets as _secrets, time as _time
+_SYNC_FILE = os.path.join(NORMAL_DATA_DIR, "sync_state.json")
+def _sync_load():
+    try:
+        with open(_SYNC_FILE, encoding="utf-8") as f: return json.load(f)
+    except Exception: return {}
+def _sync_save(state):
+    tmp=_SYNC_FILE+".tmp"
+    with open(tmp,"w",encoding="utf-8") as f: json.dump(state,f)
+    try: os.chmod(tmp,0o600)
+    except Exception: pass
+    os.replace(tmp,_SYNC_FILE)
+def _hash(v): return hashlib.sha256(str(v).encode()).hexdigest()
+def _lan_ip():
+    try:
+        sk=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+        sk.connect(("8.8.8.8",80)); ip=sk.getsockname()[0]; sk.close(); return ip
+    except Exception: return "127.0.0.1"
+def _is_loopback(handler):
+    return handler.client_address[0] in ("127.0.0.1","::1")
 
 def db():
     c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
@@ -757,7 +782,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.50</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.51</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinV Solution</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -770,7 +795,7 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinV Solution through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.50</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.51</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
@@ -856,13 +881,16 @@ PLAN.push({name:bname.value+(i+1),ip})}
 batchout.innerHTML='<table>'+PLAN.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.ip}</td></tr>`).join('')+'</table>'}
 function batchCsv(){if(!PLAN.length)batch();let csv='Name,IP\n'+PLAN.map(p=>p.name+','+p.ip).join('\n');
 if(window.ainvSaveDownload){ainvSaveDownload('netvora-ip-plan.csv',csv,'text/csv').then(r=>{batchout.innerHTML+='<p>'+(r.ok?'Saved to Downloads/'+r.name:r.message)+'</p>'});return}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='netvora-ip-plan.csv';a.click()}
-async function addSite(){let d=await j('/api/sites',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({name:sname.value,location:sloc.value})});smsg.textContent=d.ok?'Site saved ✓':'Error';loadAll()}
+let siteSaving=false;async function addSite(){if(siteSaving)return;siteSaving=true;try{let all=await j('/api/all');if((all.sites||[]).some(x=>String(x.name||'').trim().toLowerCase()===sname.value.trim().toLowerCase()&&String(x.location||'').trim().toLowerCase()===sloc.value.trim().toLowerCase())){smsg.textContent='Already saved (duplicate prevented)';siteSaving=false;return}}catch(e){}let d=await j('/api/sites',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({name:sname.value,location:sloc.value})});smsg.textContent=d.ok?'Site saved ✓':'Error';siteSaving=false;loadAll()}
 async function addFault(){let d=await j('/api/faults',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({title:ftitle.value,solution:fsol.value})});smsg.textContent=d.ok?'Fault saved ✓':'Error';loadAll()}
-async function loadAll(){let d=await j('/api/all');
+function memTime(d){let m=String(d||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})[^0-9]*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);if(m){let h=+m[4]%12;if(/pm/i.test(m[7]||''))h+=12;return new Date(+m[3],+m[2]-1,+m[1],h,+m[5],+(m[6]||0)).getTime()}let t=Date.parse(d||'');return isNaN(t)?null:t}
+function dedupeMemoryNotes(list){let map={},order=[];(list||[]).forEach(m=>{if(!m||!String(m.site||'').trim())return;let k=String(m.site).trim().toLowerCase().replace(/\s+/g,' ')+'|'+String(m.notes||'').trim().toLowerCase().replace(/\s+/g,' ');if(!map[k]){map[k]=m;order.push(k)}else{let cur=memTime(map[k].date),nxt=memTime(m.date);if(nxt!==null&&(cur===null||nxt<cur))map[k]=m}});return order.map(k=>map[k])}
+async function loadAll(){let d=await j('/api/all');let memRaw=[];try{memRaw=JSON.parse(localStorage.getItem('netvora_memory')||'[]')}catch(e){}let mem=dedupeMemoryNotes(memRaw);if(mem.length!==memRaw.length)localStorage.setItem('netvora_memory',JSON.stringify(mem));d.memoryNotes=mem;
 all.innerHTML='<h3>Sites</h3>'+d.sites.map(s=>`<p><b>${esc(s.name)}</b> - ${esc(s.location||'')}</p>`).join('')+
 '<h3>Saved Devices</h3>'+d.devices.map(x=>`<p>${esc(x.ip)} | ${esc(x.type||'')} | ${esc(x.model||'')} | ${esc(x.mac||'')}</p>`).join('')+
+'<h3>Site Notes</h3>'+(d.memoryNotes||[]).map(m=>`<p><b>${esc(m.site)}</b> - ${esc(m.notes||'')} (${esc(m.date||'')})</p>`).join('')+
 '<h3>Faults</h3>'+d.faults.map(f=>`<p><b>${esc(f.title)}</b> - ${esc(f.solution||'')} (${esc(f.status)})</p>`).join('')}
 function $(i){return document.getElementById(i);}async function api(u,b){return j(u,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:undefined);}let nvrCams=[];let nvrBrand=''; async function discoverDevices(){$('discoveryOut').innerHTML='<p class=muted>Sending SADP and ONVIF discovery probes...</p>';try{let r=await api('/api/discover');discoveryDevices=r.devices||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';(r.devices||[]).forEach(d=>{h+=`<div class=item><b>${esc(d.source)} - ${esc(d.ip)}</b><div class=muted>Model: ${esc(d.model||'Unknown')}</div><div class=muted>Serial: ${esc(d.serial||'')}</div><div class=muted>MAC: ${esc(d.mac||'')}</div><div class=muted>Firmware: ${esc(d.firmware||'')}</div><div class=muted>Activation: ${esc(d.activation||'')}</div></div>`});$('discoveryOut').innerHTML=h;}catch(e){$('discoveryOut').innerHTML='<p class=muted>Discovery failed: '+esc(e.message)+'</p>';}} async function loadNvrCameras(){let ip=$('nvrIp').value.trim(),brand=$('nvrBrand').value,user=$('nvrUser').value.trim(),pass=$('nvrPass').value,port=+$('nvrPort').value||80;if(!ip||!user||!pass){$('nvrOut').innerHTML='<p class=muted>Enter NVR IP, username and admin password.</p>';return;}nvrBrand=brand;$('nvrOut').innerHTML='<p class=muted>Connecting to the NVR using its official API...</p>';try{let r=await api('/api/nvr/cameras',{brand,ip,port,user,password:pass});nvrCams=r.cameras||[];let h='<p class=muted>'+esc(r.message||'')+'</p>';nvrCams.forEach((c,i)=>{h+=`<div class=item><b>Channel ${esc(c.channel||i+1)} - ${esc(c.ip||'')}</b><div class=muted>Username: ${esc(c.username||'')}</div><div class=muted>Password: ${c.exposed?esc(c.password||''):'Password not exposed by this NVR'}</div>${c.ip?`<button class='btn small' onclick='testCam(${i})'>Test Camera Login</button>`:''}<div class=muted id=nvrTest${i}></div></div>`});$('nvrOut').innerHTML=h;}catch(e){$('nvrOut').innerHTML='<p class=muted>Failed: '+esc(e.message)+'</p>';}$('nvrPass').value='';} function clearNvr(){$('nvrPass').value='';nvrCams=[];$('nvrOut').innerHTML='<p class=muted>Cleared. Credentials were not saved.</p>';} async function testCam(i){let c=nvrCams[i];if(!c)return;let el=$('nvrTest'+i);if(!c.exposed||!c.password){el.textContent='Password not exposed by this NVR, so a retrieved-password login test is not possible. Use the known camera password on the camera web page.';return;}el.textContent='Testing camera login...';try{let r=await api('/api/nvr/test',{brand:nvrBrand,ip:c.ip,port:c.port||80,user:c.username||'admin',password:c.password});el.textContent=(r.ok?'Login OK: ':'Login failed: ')+r.message;}catch(e){el.textContent='Login failed: '+e.message;}} function xesc(s){return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;');} let resetDeviceOptions=[];let discoveryDevices=[];function setResetStatus(msg,ok){let s=$('resetStatus');if(s)s.innerHTML='<span style=color:'+(ok?'#4ade80':'#f87171')+'>'+esc(msg)+'</span>';}function inferResetBrand(text){let t=String(text||'').toLowerCase();if(/wisenet|hanwha|samsung techwin|(^|[^a-z0-9])(qnd|qnv|xnd|xnv|snp|snd|snv|pnd|pnv|tnd|tnv|lnd|lnv|hrx|xrn|qrn|prn|wrn)-/.test(t))return 'Wisenet / Hanwha';if(/cp[ -]?plus|cpplus|aditya infotech|(^|[^a-z0-9])cp-[a-z]/.test(t))return 'CP Plus';if(t.indexOf('hik')>=0||t.indexOf('ezviz')>=0)return 'Hikvision';if(t.indexOf('dahua')>=0||t.indexOf('imou')>=0)return 'Dahua';if(t.indexOf('uniview')>=0||t.indexOf('unv')>=0)return 'UNV';return '';}function resetTextField(text,label){let t=String(text||'');let i=t.toLowerCase().indexOf(label);if(i<0)return '';let rest=t.slice(i+label.length);while(rest.length&&(rest.charAt(0)===':'||rest.charAt(0)==='='||rest.charAt(0)===' '))rest=rest.slice(1);let end=rest.length;[';',','].forEach(function(sep){let k=rest.indexOf(sep);if(k>=0&&k<end)end=k;});return rest.slice(0,end).trim();}function fillResetFromDevice(d,source){if(!d)return;$('resetIp').value=d.ip||'';$('resetModel').value=d.model||'';$('resetSerial').value=d.serial||'';if(d.mac)$('resetMac').value=d.mac;$('resetBrand').value=inferResetBrand(d.brandText||d.label||'');let missing=[];if(!$('resetBrand').value)missing.push('Brand');if(!$('resetIp').value.trim())missing.push('Device IP');if(!$('resetModel').value.trim())missing.push('Model');if(!$('resetSerial').value.trim())missing.push('Serial number');setResetStatus('Auto-filled from '+source+': '+d.label+(missing.length?'. Still required: '+missing.join(', ')+'.':'. All required fields are filled.'),!missing.length);}async function populateResetDevices(){let saved=[];try{let d=await j('/api/all');saved=d.devices||[];}catch(e){}resetDeviceOptions=[];(discoveryDevices||[]).forEach(function(d){resetDeviceOptions.push({label:'Discovered: '+(d.model||d.source||'Device')+' - '+(d.ip||''),ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.brand||'')+' '+(d.source||'')+' '+(d.model||'')});});(DEV||[]).forEach(function(d){resetDeviceOptions.push({label:'Scanned: '+(d.type||'Device')+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:d.serial||'',mac:d.mac||'',brandText:(d.hostname||'')+' '+(d.type||'')+' '+(d.model||'')});});saved.forEach(function(d){resetDeviceOptions.push({label:'Saved: '+(d.name||d.ip)+' - '+d.ip,ip:d.ip||'',model:d.model||'',serial:resetTextField(d.notes||'','serial'),mac:d.mac||'',brandText:(d.brand||'')+' '+(d.type||'')+' '+(d.name||'')+' '+(d.notes||'')});});let sel=$('resetDevicePick');if(!sel)return;let current=sel.value;let html='<option value=>Select saved / scanned device (optional)</option>';resetDeviceOptions.forEach(function(d,i){html+='<option value='+i+'>'+esc(d.label)+'</option>';});sel.innerHTML=html;if(current!==''&&resetDeviceOptions[Number(current)])sel.value=current;if(!$('resetIp').value.trim()&&resetDeviceOptions.length){sel.value='0';fillResetFromDevice(resetDeviceOptions[0],'your devices');}}function applyResetDevicePick(){let i=$('resetDevicePick').value;if(i==='')return;fillResetFromDevice(resetDeviceOptions[Number(i)],'selected device');}function validResetIp(ip){let p=String(ip||'').split('.');return p.length===4&&p.every(function(x){return x!==''&&Number(x)>=0&&Number(x)<=255;});}function validateResetRequest(brand,ip,model,serial){let missing=[];if(!brand)missing.push(['Brand','resetBrand']);if(!ip)missing.push(['Device IP','resetIp']);if(!model)missing.push(['Model','resetModel']);if(!serial)missing.push(['Serial number','resetSerial']);if(missing.length){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please fill required field(s) before generating: '+missing.map(function(m){return m[0];}).join(', ')+'.',false);$(missing[0][1]).focus();return false;}if(!validResetIp(ip)){$('resetXml').value='';$('resetTxt').value='';setResetStatus('Please enter a valid Device IP address (for example 192.168.1.64) before generating.',false);$('resetIp').focus();return false;}return true;}function generateResetRequest(){let brand=$('resetBrand').value,ip=$('resetIp').value.trim(),model=$('resetModel').value.trim(),serial=$('resetSerial').value.trim(),mac=$('resetMac').value.trim(),site=$('resetSite').value.trim(),email=$('resetEmail').value.trim(),date=new Date().toISOString(),nl=String.fromCharCode(10);$('resetXml').value='<?xml version="1.0" encoding="UTF-8"?>'+nl+'<ResetRequest>'+nl+'  <Brand>'+xesc(brand)+'</Brand>'+nl+'  <DeviceIP>'+xesc(ip)+'</DeviceIP>'+nl+'  <Model>'+xesc(model)+'</Model>'+nl+'  <SerialNumber>'+xesc(serial)+'</SerialNumber>'+nl+'  <MAC>'+xesc(mac)+'</MAC>'+nl+'  <SiteCustomer>'+xesc(site)+'</SiteCustomer>'+nl+'  <ContactEmail>'+xesc(email)+'</ContactEmail>'+nl+'  <Date>'+date+'</Date>'+nl+'  <Note>Official password reset request. Please provide the manufacturer reset key/code or official reset instructions.</Note>'+nl+'</ResetRequest>';$('resetTxt').value='AinV Solution Device Reset Request'+nl+'Date: '+date+nl+'Brand: '+brand+nl+'Device IP: '+ip+nl+'Model: '+model+nl+'Serial Number: '+serial+nl+'MAC: '+mac+nl+'Site/Customer: '+site+nl+'Contact Email: '+email+nl+nl+'Please provide the official manufacturer reset key/code or reset instructions for this devices. This request was prepared for the supplier/manufacturer official reset process.';} function copyResetText(which){let t=$(which===0||which==='resetXml'?'resetXml':'resetTxt');if(!t||!t.value.trim()){setResetStatus('Generate the reset request first, then copy it.',false);return;}t.select();try{document.execCommand('copy');alert('Copied. Paste it into an email or save it as a '+(which==0?'.xml':'.txt')+' file.');}catch(e){alert('Select the text and copy it manually.');}} function clearReset(){$('resetKey').value='';$('resetXml').value='';$('resetTxt').value='';let s=$('resetStatus');if(s)s.innerHTML='';} function recBitrate(base,enc,fps){let v=(parseFloat(base)||2)*((parseFloat(fps)||25)/25);if(enc=='H.264')v*=1.8;return v;} function calcBandwidth(){let ch=parseFloat($('bwChannels').value)||0,per=recBitrate($('bwRes').value,$('bwEnc').value,$('bwFps').value),total=per*ch;$('bwOut').textContent=$('bwType').value+': recommended '+per.toFixed(2)+' Mbps per channel, total '+total.toFixed(2)+' Mbps, with 20% headroom '+(total*1.2).toFixed(2)+' Mbps incoming.';} function calcDisk(){let manual=parseFloat($('diskBitrate').value)||0,per=manual>0?manual:recBitrate($('diskRes').value,$('diskEnc').value,$('diskFps').value),cams=parseFloat($('diskCams').value)||0;if($('diskMode').value=='time'){let hdd=parseFloat($('diskHdd').value)||0,days=(per*cams)>0?(hdd*1000*8)/(per*cams*86400):0;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras, '+hdd+' GB records about '+days.toFixed(1)+' days ('+(days*24).toFixed(0)+' hours).';}else{let d=parseFloat($('diskDays').value)||0,gb=per*cams*d*86400/8/1000;$('diskOut').textContent='At '+per.toFixed(2)+' Mbps per camera x '+cams+' cameras for '+d+' days: about '+gb.toFixed(0)+' GB ('+(gb/1000).toFixed(2)+' TB). Add 10-20% margin.';}} function calcFocal(){let sensor=parseFloat($('focalSensor').value)||5.6,dist=parseFloat($('focalDist').value)||0,width=parseFloat($('focalWidth').value)||0;if(!dist||!width){$('focalOut').textContent='Enter object distance and scene width.';return;}let f=sensor*dist/width,fov=2*Math.atan(sensor/(2*f))*180/Math.PI,lenses=[2.8,3.6,4,6,8,12,16,25],near=lenses[0];lenses.forEach(x=>{if(Math.abs(x-f)<Math.abs(near-f))near=x;});$('focalOut').textContent='Focal length about '+f.toFixed(1)+' mm (nearest common lens '+near+' mm), horizontal view about '+fov.toFixed(0)+' degrees.';} function calcNvrChannels(){let nvrs=parseFloat($('nvrCalcNvrs').value)||1,ipcs=parseFloat($('nvrCalcIpcs').value)||0,total=ipcs*((parseFloat($('nvrCalcMain').value)||0)+(parseFloat($('nvrCalcSub').value)||0));$('nvrCalcOut').textContent='Total incoming bandwidth about '+total.toFixed(2)+' Mbps for '+ipcs+' IPCs, about '+(total/nvrs).toFixed(2)+' Mbps and '+Math.ceil(ipcs/nvrs)+' channels per NVR. Add 20% headroom: '+(total*1.2).toFixed(2)+' Mbps.';} function calcPoe(){let total=(parseFloat($('poeCams').value)||0)*(parseFloat($('poeWatts').value)||0),budget=parseFloat($('poeBudget').value)||0;$('poeOut').textContent='Total PoE load '+total.toFixed(1)+' W, budget '+budget+' W, remaining '+(budget-total).toFixed(1)+' W - '+(total<=budget?'OK':'OVER BUDGET, use a larger PoE switch or split cameras')+'.';} function calc(){let c=+cams.value,m=+mbps.value,d=+days.value,w=+watts.value;
 let bw=c*m,spare=bw*1.2,gb=m*10.8*c*d,poe=c*w;
@@ -3113,6 +3141,8 @@ class H(BaseHTTPRequestHandler):
         return path not in ("/", "/ai", "/api/version", "/api/temp/status")
     def do_GET(self):
         u = urlparse(self.path); q = parse_qs(u.query)
+        if not _is_loopback(self):
+            self.send_json({"ok":False,"error":"Not allowed from network."},403); return
         if u.path == "/api/temp/status":
             self.send_json(TEMP_GATE.status() if TEMP_GATE else {"temporary": False}); return
         if self._temp_blocked(u.path):
@@ -3164,6 +3194,41 @@ class H(BaseHTTPRequestHandler):
         raw = self.rfile.read(n) if n else b"{}"
         try: data = json.loads(raw or b"{}")
         except Exception: data = {}
+        # LAN clients may ONLY use sync pairing/exchange; everything else
+        # stays loopback-only as before.
+        if not _is_loopback(self) and u.path not in ("/api/sync/pair","/api/sync/exchange"):
+            self.send_json({"ok":False,"error":"Not allowed from network."},403); return
+        if u.path.startswith("/api/sync/"):
+            if TEMPORARY:
+                self.send_json({"ok":False,"error":"Sync is disabled in Temporary Mode."},400); return
+            state=_sync_load()
+            if u.path=="/api/sync/pair-start":
+                if not _is_loopback(self):
+                    self.send_json({"ok":False,"error":"Pairing code is shown on the laptop only."},403); return
+                code="%06d" % _secrets.randbelow(1000000)
+                state["code_hash"]=_hash(code); state["code_exp"]=_time.time()+300
+                _sync_save(state)
+                self.send_json({"ok":True,"code":code,"ip":_lan_ip()}); return
+            if u.path=="/api/sync/pair":
+                if _time.time()>float(state.get("code_exp") or 0) or _hash(data.get("code",""))!=state.get("code_hash"):
+                    self.send_json({"ok":False,"error":"Pairing code is wrong or expired."},401); return
+                token=_secrets.token_urlsafe(32)
+                state["token_hash"]=_hash(token); state.pop("code_hash",None)
+                _sync_save(state); self.send_json({"ok":True,"token":token}); return
+            if u.path in ("/api/sync/push","/api/sync/pull"):
+                if not _is_loopback(self):
+                    self.send_json({"ok":False,"error":"Laptop only."},403); return
+                if u.path=="/api/sync/push":
+                    state["laptop_bundle"]=data.get("bundle"); _sync_save(state)
+                    self.send_json({"ok":True}); return
+                self.send_json({"ok":True,"bundle":state.get("phone_bundle")}); return
+            if u.path=="/api/sync/exchange":
+                if not state.get("token_hash") or _hash(data.get("token",""))!=state.get("token_hash"):
+                    self.send_json({"ok":False,"error":"Not paired. Pair with the laptop first."},401); return
+                if data.get("bundle") is not None:
+                    state["phone_bundle"]=data.get("bundle"); _sync_save(state)
+                self.send_json({"ok":True,"bundle":state.get("laptop_bundle")}); return
+            self.send_json({"ok":False,"error":"not found"},404); return
         if u.path in ("/api/temp/set-pin", "/api/temp/unlock", "/api/temp/lock", "/api/temp/exit"):
             if not TEMPORARY or TEMP_GATE is None:
                 self.send_json({"ok": False, "error": "Temporary Mode is not running."}, 400); return
@@ -3468,7 +3533,7 @@ def run_desktop():
     # per-origin, so a random port every launch lost everything on reopen
     # (2026-12-21). Fall back to a free port only if 8765 is busy.
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", 8765), H)
+        server = ThreadingHTTPServer(("0.0.0.0", 8765), H)
     except OSError:
         server = ThreadingHTTPServer(("127.0.0.1", 0), H)
     port = server.server_address[1]
@@ -3516,7 +3581,7 @@ if __name__ == "__main__":
         print("AinV Solution v%s (dev browser mode)" % VERSION)
         print("On the laptop:  http://127.0.0.1:8765")
         try:
-            ThreadingHTTPServer(("127.0.0.1", 8765), H).serve_forever()
+            ThreadingHTTPServer(("0.0.0.0", 8765), H).serve_forever()
         finally:
             if TEMPORARY:
                 _temp_mode.wipe_temp_dir(TEMP_DIR)

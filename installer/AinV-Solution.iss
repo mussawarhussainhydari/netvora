@@ -7,7 +7,7 @@
 ; install, update or uninstall.
 #define MyAppName "AinV Solution"
 #ifndef MyAppVersion
-#define MyAppVersion "1.5.12.50"
+#define MyAppVersion "1.5.12.51"
 #endif
 
 [Setup]

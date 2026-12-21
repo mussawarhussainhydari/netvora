@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.50 download regression (MQB 4, 2026-12-21): laptop pywebview
+"""v1.5.12.51 download regression (MQB 4, 2026-12-21): laptop pywebview
 silently dropped blob a[download] clicks, UI said "Download started"
 but no file was saved. Desktop save now goes through POST
 /api/download/save into the real Downloads folder, size-verified.

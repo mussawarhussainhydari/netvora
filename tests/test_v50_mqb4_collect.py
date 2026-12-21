@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v1.5.12.50 MQB 4 regression (real site evidence 2026-12-21):
+"""v1.5.12.51 MQB 4 regression (real site evidence 2026-12-21):
 NVR1 DS-7732NI-K4 192.168.2.102 total32 live32, NVR2 192.168.2.101
 total30 live29 offline1, firmware V4.1.70, HDD hdd1/hdd3/hdd4 Healthy
 7452GB. InputProxy gave IP/name/status only (Serial/Model blank) while
@@ -162,5 +162,5 @@ for rel in ("scanner_table.js", "net_tools.py",
         assert needle in text, (rel, needle)
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
 assert "enrichChannelsNative" in main and "setDomStorageEnabled(true)" in main
-assert 'CURRENT_VERSION = "1.5.12.50"' in main and "CURRENT_VERSION_CODE = 312" in main
+assert 'CURRENT_VERSION = "1.5.12.51"' in main and "CURRENT_VERSION_CODE = 313" in main
 print("PASS v50 MQB4 collect serial/model merge + auto-save + scan persistence wiring")
