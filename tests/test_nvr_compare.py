@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AinView v1.5.12.51 NVR Compare tests.
+"""AinView v1.5.12.52 NVR Compare tests.
 
 Simulated import sample (real .xlsx bytes with sheets NVR 1 / NVR 2 plus a
 non-NVR sheet that must be ignored, CSV/paste fallback) + simulated scan
@@ -27,17 +27,17 @@ def read(rel):
 
 # --- version: app .30/293, version.json stays on released .29 pre-release ---
 import app  # noqa: E402
-assert app.VERSION == "1.5.12.51" and app.VERSION_CODE == 313
+assert app.VERSION == "1.5.12.52" and app.VERSION_CODE == 314
 vj = json.loads(read("version.json"))
-assert vj["version"] == "1.5.12.51" and vj["version_code"] == 313, vj
-assert "/v1.5.12.51/AinV-Solution.apk" in vj["apk_url"]
-assert "/v1.5.12.51/AinV-Solution.exe" in vj["exe_url"]
-assert "/v1.5.12.51/AinV-Solution-Setup.exe" in vj["setup_url"]
+assert vj["version"] == "1.5.12.52" and vj["version_code"] == 314, vj
+assert "/v1.5.12.52/AinV-Solution.apk" in vj["apk_url"]
+assert "/v1.5.12.52/AinV-Solution.exe" in vj["exe_url"]
+assert "/v1.5.12.52/AinV-Solution-Setup.exe" in vj["setup_url"]
 main = read("android/app/src/main/java/com/netvora/app/MainActivity.java")
-assert 'CURRENT_VERSION = "1.5.12.51"' in main and "CURRENT_VERSION_CODE = 313" in main
+assert 'CURRENT_VERSION = "1.5.12.52"' in main and "CURRENT_VERSION_CODE = 314" in main
 assert "NvrCompareFeatures.js()" in main
 gradle = read("android/app/build.gradle")
-assert "versionCode 313" in gradle and 'versionName "1.5.12.51"' in gradle
+assert "versionCode 314" in gradle and 'versionName "1.5.12.52"' in gradle
 
 # --- 3-copy sync ---
 nvc = read("nvr_compare.js").strip()
@@ -154,7 +154,7 @@ const a=require('./nvr_compare.js');
     {ip:'192.168.1.180',serial:'SER-NEW-009',mac:'94:E1:AC:00:00:09',name:'New Camera',model:'DS-2CD2387G2-L',status:'Online'}
   ];
   const r=a.compare(entries,scan);
-  assert.deepEqual(r.totals,{network:4,nvr:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1,empty:0,capacity:5},
+  assert.deepEqual(r.totals,{network:4,nvr:5,capacityTotal:5,matched:2,ipChanged:2,notInNvr:1,notOnNetwork:1,duplicate:1,sameIp:0,scanDone:true,live:4,offline:1,empty:0,capacity:5},
     JSON.stringify(r.totals));
   const byCat={};r.rows.forEach(x=>{(byCat[x.category]=byCat[x.category]||[]).push(x);});
   // IP Changed shows old -> new with NVR/channel

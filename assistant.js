@@ -21,7 +21,7 @@ var PAGES={
  batch:{a:'batch',d:'batchTab',label:'Batch IP Plan'},
  reset:{a:'reset',d:'resetTab',label:'Device Reset'},
  nvrpass:{a:'nvrpass',d:'nvrTab',label:'NVR Camera Passwords'},
- memory:{a:'memory',d:'siteTab',label:'Site Memory'},
+ memory:{a:'nvrcompare',d:'nvrCompareTab',label:'Site Portal'},
  update:{a:'update',d:'updateTab',label:'Check Update'},
  assistant:{a:'assistant',d:'assistantTab',label:'AinV Ai'},
  settings:{a:'settings',d:'settingsTab',label:'Settings'},
@@ -1777,7 +1777,7 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
  }
  var calc=calcAnswer(t);
  if(calc&&(/(bandwidth|mbps|disk|recording|storage|poe|tb|gb)/.test(t))){done(calc);return;}
- var pageMap=[[/nvr compare|compare/,'nvrcompare'],[/bandwidth|load/,'bandwidth'],[/calculator|calc/,'calculator'],[/batch|ip plan/,'batch'],[/reset/,'reset'],[/nvr.*password|camera password/,'nvrpass'],[/site memory|memory/,'memory'],[/update/,'update'],[/vault/,'vault'],[/scanner|scan page/,'scanner'],[/home/,'home']];
+ var pageMap=[[/nvr compare|compare/,'nvrcompare'],[/bandwidth|load/,'bandwidth'],[/calculator|calc/,'calculator'],[/batch|ip plan/,'batch'],[/reset/,'reset'],[/nvr.*password|camera password/,'nvrpass'],[/site portal|site memory|memory/,'memory'],[/update/,'update'],[/vault/,'vault'],[/scanner|scan page/,'scanner'],[/home/,'home']];
  for(var i=0;i<pageMap.length;i++){
    if(pageMap[i][0].test(t)&&/(kholo|open|dikhao|jao|page|check)/.test(t)){
      var key=pageMap[i][1];
@@ -1803,7 +1803,7 @@ var I18N=[
  ['Site Vault','Site Vault','سائٹ والٹ'],['Bandwidth / Load','Bandwidth / Load','بینڈوڈتھ / لوڈ'],['NVR Compare','NVR Compare','این وی آر موازنہ'],
  ['Calculator','Calculator','کیلکولیٹر'],['Batch IP Plan','Batch IP Plan','بیچ آئی پی پلان'],
  ['Device Reset','Device Reset','ڈیوائس ری سیٹ'],['NVR Camera Passwords','NVR Camera Passwords','این وی آر کیمرہ پاس ورڈ'],
- ['Site Memory','Site Memory','سائٹ میموری'],['Check Update','Check Update','اپڈیٹ چیک کریں'],
+ ['Site Portal','Site Portal','سائٹ پورٹل'],['Check Update','Check Update','اپڈیٹ چیک کریں'],
  ['Language','Language','زبان'],['Settings','Settings','سیٹنگز'],['Color / Theme','Color / Theme','رنگ / تھیم'],
  ['Display','Display','ڈسپلے'],['Font size','Font size','فونٹ سائز'],['Small','Small','چھوٹا'],['Normal','Normal','عام'],['Large','Large','بڑا'],
  ['Dark','Dark','ڈارک'],['Light','Light','لائٹ'],['Emerald','Emerald','زمرد'],['Navy','Navy','نیوی'],['Teal','Teal','ٹیل'],['Purple','Purple','جامنی'],
@@ -2430,7 +2430,7 @@ function buildSyncUI(){
  var sec=document.createElement('section');
  sec.id='syncTab';sec.className='tab';sec.style.display='none';
  sec.innerHTML='<h2>Sync Phone / Laptop</h2>'+
- '<p>Same Wi-Fi sync: sites, Site Memory notes, Site Vault (encrypted), IDF locations, saved devices and settings. '+
+ '<p>Same Wi-Fi sync: sites, site notes, Site Vault (encrypted), IDF locations, saved devices and settings. '+
  'Passwords travel only inside the encrypted vault. Gemini key never syncs.</p>'+
  '<p id=syncLast></p><p id=syncStatus></p>'+
  (isLaptop()

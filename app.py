@@ -11,7 +11,7 @@ Camera passwords are used only for the ONVIF request you start; never saved.
 """
 import base64, hashlib, ipaddress, json, os, platform, re, socket, sqlite3
 import subprocess, sys, urllib.request, uuid; from nvr_tools import discover_sadp_onvif, nvr_cameras, test_camera_login, collect_nvr
-from bandwidth_tools import measured_bitrate, snmp_uplink, online_switch_specs
+from bandwidth_tools import measured_bitrate, snmp_uplink, online_switch_specs, snmp_mac_table
 try:
     import laptop_tools
 except Exception:
@@ -35,11 +35,11 @@ if TEMPORARY:
     atexit.register(lambda: _temp_mode.wipe_temp_dir(TEMP_DIR))
 
 BASE = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.5.12.51"
+VERSION = "1.5.12.52"
 # Display version stays on the 1.5.12.x line; update detection and Android
 # install-over use this ever-increasing code (v2.6.1 was 261, v2.6.2 was
 # v1.5.12.9 internal versionCode 271
-VERSION_CODE = 313
+VERSION_CODE = 314
 EXTRA_JS = ""; ping_ms = lambda host: -1; traceroute_lines = lambda host: []; wake_on_lan = lambda mac, broadcast="": {"message": "Network tools module unavailable in this install; download the latest AinV-Solution.exe."}
 try:
     from net_tools import EXTRA_JS, ping_ms, traceroute_lines, wake_on_lan, network_info
@@ -782,7 +782,7 @@ header h1{font-size:23px;line-height:1.05}.brandSub{font-size:9.5px;letter-spaci
 .homeBrand h2{font-size:34px;margin:0;color:#0b2e25}.homeBrand .tag{letter-spacing:.22em;font-weight:700;color:#0e7490;font-size:13px}
 @media(max-width:820px){.homeBrand img{width:88px;height:88px}}
 </style>
-<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.51</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Memory</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
+<header><img class=brandLogo src="__AINVIEW_LOGO__" alt="AinV Solution logo" role=button aria-label="Open menu" title=Menu style="cursor:pointer"><div><h1>AinV Solution</h1><div class=brandSub>Scan &bull; Diagnose &bull; Solve</div><div>Version 1.5.12.52</div></div></header><nav id=mainNav><button data-tab=home class=on onclick="tab('home',this)">Home</button><button data-tab=updateTab onclick="tab('updateTab',this)">&#11015; Check Update</button><button data-tab=scanTab onclick="tab('scanTab',this)">Device Management / IP Scanner</button><button data-tab=savedTab onclick="tab('savedTab',this)">Saved Devices</button><button data-tab=nvrTab onclick="tab('nvrTab',this)">NVR Camera Passwords</button><button data-tab=resetTab onclick="tab('resetTab',this)">Device Reset</button><button data-tab=vaultTab onclick="tab('vaultTab',this)">Site Vault</button><button data-tab=siteTab onclick="tab('siteTab',this)">Site Portal</button><button data-tab=batchTab onclick="tab('batchTab',this)">Batch IP Plan</button><button data-tab=calcTab onclick="tab('calcTab',this)">Calculator</button></nav>
 
 <section id=home class="tab on"><div class=homeBrand><div><h2>AinV Solution</h2><div class=tag>SCAN &bull; DIAGNOSE &bull; SOLVE</div><p>Scan, check and fix CCTV, networking and access problems.</p></div></div><h2>Home Dashboard</h2>
 <div id=stats><span class=stat><b>-</b>Devices</span></div>
@@ -795,13 +795,13 @@ Or the whole network: <input id=cidr value='192.168.1.0/24'><button onclick=doSc
 <input id=search placeholder='Search IP / MAC / Serial / Model / Device' oninput=render() style='width:92%'>
 <div class=card><h3>SADP / ONVIF Discovery</h3><p class=muted>Experimental: sends Hikvision SADP (UDP 37020) and ONVIF WS-Discovery (UDP 3702) multicast probes and lists responding devices with model, serial, MAC, IP and firmware when returned. Allow AinV Solution through Windows Firewall on Private network. Test on site; some networks block multicast.</p><button class=btn onclick='discoverDevices()'>Discover SADP / ONVIF Devices</button><div id=discoveryOut></div></div><div id=scanOut></div><h3>Free IPs</h3><div class=free id=freeout></div></section>
 
-<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.51</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
+<section id=savedTab class=tab style=display:none><h2>Saved Devices</h2><div class=toolbar><input id=savedSearch placeholder="Search saved IP / MAC / serial / model" oninput=renderSaved()><select id=savedTypeFilter onchange=renderSaved()><option value="">All Types</option><option>Camera</option><option>NVR</option><option>DVR</option><option>ZK</option><option>Router/Switch</option><option>Other</option></select><select id=savedBrandFilter onchange=renderSaved()><option value="">All Brands</option></select><select id=savedStatusFilter onchange=renderSaved()><option value="">Online + Offline</option><option value=online>Online</option><option value=offline>Offline</option></select><select id=savedGroupFilter onchange=renderSaved()><option value="">All Groups / Sites</option></select><button class=btn onclick=loadSaved()>Refresh</button></div><div id=savedOut></div></section><section id=updateTab class=tab style=display:none><h2>Check Update</h2><p>Current version: <b>1.5.12.52</b></p><button class=btn id=updBtn onclick=checkUpdate()>Check Update</button> <button class=btn id=updDownloadBtn onclick=downloadUpdateExe() style="display:none;background:#18a058">Download Update (EXE)</button> <span id=updmsg class=muted></span><div id=updOut></div></section><section id=batchTab class=tab style=display:none><h2>Batch IP Plan</h2>
 <p>Plan camera IPs (for example .101 to .132 for 32 cameras), then download the CSV and use it on site.</p>
 Start IP <input id=bstart value='192.168.1.101'> Count <input id=bcount type=number value=32>
 Name prefix <input id=bname value='CAM-'><button onclick=batch()>Make Plan</button>
 <button onclick=batchCsv()>CSV Download</button><div id=batchout></div></section>
 
-<section id=siteTab class=tab style=display:none><h2>Site Memory</h2>
+<section id=siteTab class=tab style=display:none><h2>Site Portal</h2><p class=muted>Sites, site notes, IDF locations and faults — all site details here.</p>
 <input id=sname placeholder='Site name'><input id=sloc placeholder='Location'><button onclick=addSite()>Save Site</button> <span class=msg id=smsg></span>
 <h3>Fault Note</h3><input id=ftitle placeholder='Fault (for example CAM-12 offline)' style='width:60%'>
 <input id=fsol placeholder='Solution' style='width:60%'><button onclick=addFault()>Save Fault</button>
@@ -854,26 +854,48 @@ scanout.innerHTML='<div class=cards>'+list.map(d=>`<div class=card><h3>${esc(d.h
 <button onclick="editIp('${d.ip}')">Edit IP</button>
 <button onclick="saveDevice('${d.ip}')">Save to Site</button></p></div>`).join('')+'</div>';
 freeout.innerHTML=FREE.map(ip=>`<span>${ip}</span>`).join('')}
-async function creds(){let u=prompt('Camera username (will not be saved):','admin');if(u===null)return null;
-let p=prompt('Camera password (will not be saved):');if(p===null)return null;return{username:u,password:p}}
+function ainvAsk(title,fields,okLabel){return new Promise(function(resolve){
+let old=document.getElementById('ainvDlg');if(old)old.remove();
+let wrap=document.createElement('div');wrap.id='ainvDlg';
+wrap.style.cssText='position:fixed;inset:0;background:rgba(2,10,20,.72);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box';
+let box=document.createElement('div');
+box.style.cssText='background:#0b2239;color:#eaf4ff;border:1px solid #1f4d3a;border-radius:16px;padding:18px;width:100%;max-width:420px;box-sizing:border-box';
+let h='<div style="font-size:18px;font-weight:800;margin-bottom:12px">'+title+'</div>';
+fields.forEach(function(f,i){h+='<label style="display:block;font-size:13px;font-weight:700;color:#f5c542;margin:10px 0 5px">'+f.label+'</label>'
++'<input id="ainvDlgF'+i+'" type="'+(f.type||'text')+'" value="'+(f.value||'')+'" placeholder="'+(f.placeholder||'')+'" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #29506e;background:#07182b;color:#fff;font-size:16px">';});
+h+='<div style="display:flex;gap:10px;margin-top:16px"><button id="ainvDlgCancel" style="flex:1;padding:13px;border-radius:10px;border:1px solid #29506e;background:#12314d;color:#fff;font-weight:700">Cancel</button>'
++'<button id="ainvDlgOk" style="flex:1;padding:13px;border-radius:10px;border:0;background:#1e9e6a;color:#fff;font-weight:800">'+okLabel+'</button></div>';
+box.innerHTML=h;wrap.appendChild(box);document.body.appendChild(wrap);
+document.getElementById('ainvDlgCancel').onclick=function(){wrap.remove();resolve(null);};
+document.getElementById('ainvDlgOk').onclick=function(){
+let vals=fields.map(function(f,i){return document.getElementById('ainvDlgF'+i).value.trim();});
+wrap.remove();resolve(vals);};
+let first=document.getElementById('ainvDlgF0');if(first)first.focus();});}
+async function creds(){let v=await ainvAsk('Camera Login',[
+{label:'Camera username (will not be saved)',value:'admin'},
+{label:'Camera password (will not be saved)',type:'password'}],'Connect');
+if(!v)return null;return{username:v[0],password:v[1]}}
 async function onvifInfo(ip){let c=await creds();if(!c)return;scanmsg.textContent='Getting ONVIF details...';
 let d=await j('/api/onvif/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip,...c})});
 if(d.error){alert(d.error);return}
 let dev=DEV.find(x=>x.ip==ip);dev.model=(d.manufacturer+' '+d.model).trim();dev.serial=d.serial;render();
 scanmsg.textContent=ip+': '+dev.model+' | Serial '+d.serial+' | Firmware '+d.firmware}
 async function editIp(ip){let c=await creds();if(!c)return;
-let nip=prompt('Enter the new IP (from the free IPs):');if(!nip)return;
+let v=await ainvAsk('Change Camera IP',[
+{label:'New IP (from the free IPs)',placeholder:'e.g. 192.168.1.64'},
+{label:'Gateway IP',value:'192.168.1.1'},
+{label:'Subnet mask',value:'255.255.255.0'}],'Change IP');
+if(!v||!v[0])return;let nip=v[0],gw=v[1],mask=v[2];
 if(FREE.length&&!FREE.includes(nip)&&!confirm(nip+' is not in the free list. Change it anyway?'))return;
-let gw=prompt('Gateway IP:','192.168.1.1');let mask=prompt('Subnet mask:','255.255.255.0');
 if(!confirm('Change '+ip+' to '+nip+'? The camera may restart.'))return;
 scanmsg.textContent='Changing the IP...';
 let d=await j('/api/onvif/set-ip',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({ip,new_ip:nip,gateway:gw,mask,...c})});
 alert(d.note||d.error||'Done');scanmsg.textContent=d.note||d.error}
-async function saveDevice(ip){let d=DEV.find(x=>x.ip==ip);try{let all=await j('/api/all');if((all.devices||[]).some(x=>x.ip===ip)){scanmsg.textContent=ip+' already saved in Site Memory (duplicate prevented)';return;}}catch(e){}
+async function saveDevice(ip){let d=DEV.find(x=>x.ip==ip);try{let all=await j('/api/all');if((all.devices||[]).some(x=>x.ip===ip)){scanmsg.textContent=ip+' already saved in Site Portal (duplicate prevented)';return;}}catch(e){}
 let r=await j('/api/devices',{method:'POST',headers:{'Content-Type':'application/json'},
 body:JSON.stringify({name:d.hostname,type:d.type,model:d.model,ip:d.ip,mac:d.mac,status:'online',notes:'Serial: '+(d.serial||'')})});
-scanmsg.textContent=r.ok?ip+' saved to site memory ✓':'Save error'}
+scanmsg.textContent=r.ok?ip+' saved to Site Portal ✓':'Save error'}
 let PLAN=[];
 function batch(){let parts=bstart.value.split('.').map(Number);PLAN=[];
 for(let i=0;i<Number(bcount.value);i++){let ip=parts.slice(0,3).join('.')+'.'+(parts[3]+i);
@@ -3286,6 +3308,8 @@ class H(BaseHTTPRequestHandler):
                     data.get("username",""), data.get("password",""), onvif_call)); return
             if u.path == "/api/switch/snmp":
                 self.send_json(snmp_uplink(data.get("ip"), data.get("community",""))); return
+            if u.path == "/api/switch/mac-table":
+                self.send_json(snmp_mac_table(data.get("ip"), data.get("community",""))); return
             if u.path == "/api/switch/specs":
                 self.send_json(online_switch_specs(data.get("model"), data.get("confirm") is True)); return
             if u.path == "/api/open-device":

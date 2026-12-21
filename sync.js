@@ -167,7 +167,7 @@ function buildSyncUI(){
  var sec=document.createElement('section');
  sec.id='syncTab';sec.className='tab';sec.style.display='none';
  sec.innerHTML='<h2>Sync Phone / Laptop</h2>'+
- '<p>Same Wi-Fi sync: sites, Site Memory notes, Site Vault (encrypted), IDF locations, saved devices and settings. '+
+ '<p>Same Wi-Fi sync: sites, site notes, Site Vault (encrypted), IDF locations, saved devices and settings. '+
  'Passwords travel only inside the encrypted vault. Gemini key never syncs.</p>'+
  '<p id=syncLast></p><p id=syncStatus></p>'+
  (isLaptop()

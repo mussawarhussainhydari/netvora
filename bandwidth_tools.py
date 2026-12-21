@@ -230,3 +230,103 @@ def online_switch_specs(model, confirm):
     return {"found": True, "model": model, "cap": cap, "up": up, "poe": poe,
             "ports": 0, "summary": texts[0][:400],
             "source": "DuckDuckGo search: " + model}
+
+
+# ---------------- switch MAC table (port mapping) ----------------
+def _snmp_pdu(ip, community, oid, pdu_tag, timeout=3):
+    req_id = int(time.time() * 1000) & 0x7FFFFFFF
+    varbinds = _tlv(0x30, _oid_bytes(oid) + b"\x05\x00")
+    pdu = _tlv(pdu_tag, _tlv(0x02, req_id.to_bytes(4, "big")) +
+               _tlv(0x02, b"\x00") + _tlv(0x02, b"\x00") + _tlv(0x30, varbinds))
+    msg = _tlv(0x30, _tlv(0x02, b"\x01") + _tlv(0x04, community.encode()) + pdu)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(timeout)
+    try:
+        sock.sendto(msg, (ip, 161))
+        data, _ = sock.recvfrom(16384)
+    finally:
+        sock.close()
+    return _parse_varbinds(data)
+
+
+def _snmp_walk(ip, community, base_oid, cap=2000):
+    """GETNEXT walk under base_oid. Returns [(oid, value), ...]."""
+    out, cur = [], base_oid
+    for _ in range(cap):
+        res = _snmp_pdu(ip, community, cur, 0xA1)  # GetNextRequest
+        if not res:
+            break
+        oid, val = res[0]
+        if val is None or not (oid == base_oid or oid.startswith(base_oid + ".")):
+            break
+        out.append((oid, val))
+        if oid == cur:
+            break
+        cur = oid
+    return out
+
+
+def _mac_table_from_walks(fdb, base_port_ifindex, if_names):
+    """Pure mapping: dot1dTpFdbPort rows (MAC in OID suffix -> bridge port),
+    dot1dBasePortIfIndex (bridge port -> ifIndex), ifName/ifDescr."""
+    entries = []
+    for oid, bridge_port in fdb:
+        parts = oid.split(".")
+        if len(parts) < 6:
+            continue
+        try:
+            mac_bytes = [int(x) for x in parts[-6:]]
+        except ValueError:
+            continue
+        if any(b > 255 for b in mac_bytes):
+            continue
+        mac = ":".join("%02X" % b for b in mac_bytes)
+        if_index = base_port_ifindex.get(bridge_port, bridge_port)
+        port = if_names.get(if_index) or str(bridge_port)
+        entries.append({"mac": mac, "port": str(port),
+                        "bridgePort": bridge_port, "ifIndex": if_index})
+    return entries
+
+
+def snmp_mac_table(ip, community):
+    """Managed-switch MAC -> port table via SNMP v2c (read-only).
+
+    dot1dTpFdbPort 1.3.6.1.2.1.17.4.3.1.2, fallback Q-BRIDGE
+    dot1qTpFdbPort 1.3.6.1.2.1.17.7.1.2.2.1.2 (VLAN id before MAC).
+    Community is used for this request only, never stored/logged.
+    Unmanaged switches have no SNMP/MAC table: caller must say so.
+    """
+    ip = str(ip or "").strip()
+    if not _valid_ip(ip):
+        return {"error": "Enter a valid switch IP."}
+    if not community:
+        return {"error": "Enter the SNMP community."}
+    try:
+        fdb = _snmp_walk(ip, community, "1.3.6.1.2.1.17.4.3.1.2")
+        if not fdb:  # Q-BRIDGE: strip VLAN segment before MAC
+            q = _snmp_walk(ip, community, "1.3.6.1.2.1.17.7.1.2.2.1.2")
+            fdb = [(".".join(o.split(".")[:-7] + o.split(".")[-6:]), v)
+                   for o, v in q]
+        base = {}
+        for oid, val in _snmp_walk(ip, community, "1.3.6.1.2.1.17.1.4.1.2"):
+            try:
+                base[int(oid.split(".")[-1])] = val
+            except (ValueError, TypeError):
+                pass
+        names = {}
+        for base_oid in ("1.3.6.1.2.1.31.1.1.1.1", "1.3.6.1.2.1.2.2.1.2"):
+            for oid, val in _snmp_walk(ip, community, base_oid, cap=512):
+                try:
+                    idx = int(oid.split(".")[-1])
+                except ValueError:
+                    continue
+                if val and idx not in names:
+                    names[idx] = str(val)
+    except Exception as e:
+        return {"error": "No SNMP reply (%s). Managed switch? SNMP on? "
+                         "Community correct?" % e}
+    entries = _mac_table_from_walks(fdb, base, names)
+    if not entries:
+        return {"error": "Switch replied but MAC table is empty. "
+                         "Unmanaged switch cannot be discovered."}
+    return {"ok": True, "entries": entries, "count": len(entries)}

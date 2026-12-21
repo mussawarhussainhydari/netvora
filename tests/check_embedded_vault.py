@@ -36,7 +36,7 @@ check("MainActivity.java embeds site_vault.js verbatim", "\n".join(lines).strip(
 for token in ["Device Management", "Saved Devices", "NVR Camera Passwords", "Device Reset",
               "Calculator", "Check Update", "Site Vault", "Start IP", "End IP"]:
     check(f"Android UI still has {token}", token in java)
-for token in ["Device Management", "Site Memory", "NVR Camera Passwords", "Device Reset",
+for token in ["Device Management", "Site Portal", "NVR Camera Passwords", "Device Reset",
               "Calculator", "Check Update", "Site Vault", "Start IP", "End IP", "SADP / ONVIF"]:
     check(f"Laptop UI still has {token}", token in app)
 
@@ -45,11 +45,11 @@ for token in ["Device Management", "Site Memory", "NVR Camera Passwords", "Devic
 check("Android no-cache preserved", "LOAD_NO_CACHE" in java and "clearCache(true)" not in java)
 check("Android back button preserved", "handleBack" in java and "onBackPressed" in java)
 check("Android direct APK update preserved", "downloadApk" in java and "canRequestPackageInstalls" in java)
-check("version 1.5.12.51 in app.py", 'VERSION = "1.5.12.51"' in app)
-check("version 1.5.12.51 in MainActivity", 'CURRENT_VERSION = "1.5.12.51"' in java)
-check("versionCode 313 / versionName 1.5.12.51", "versionCode 313" in gradle and 'versionName "1.5.12.51"' in gradle)
-check("version.json 1.5.12.51 + v1.5.12.51 urls", '"version":"1.5.12.51"' in version and "releases/download/v1.5.12.51/AinV-Solution.apk" in version
-      and "releases/download/v1.5.12.51/AinV-Solution.exe" in version)
+check("version 1.5.12.52 in app.py", 'VERSION = "1.5.12.52"' in app)
+check("version 1.5.12.52 in MainActivity", 'CURRENT_VERSION = "1.5.12.52"' in java)
+check("versionCode 314 / versionName 1.5.12.52", "versionCode 314" in gradle and 'versionName "1.5.12.52"' in gradle)
+check("version.json 1.5.12.52 + v1.5.12.52 urls", '"version":"1.5.12.52"' in version and "releases/download/v1.5.12.52/AinV-Solution.apk" in version
+      and "releases/download/v1.5.12.52/AinV-Solution.exe" in version)
 check("no plaintext export offered", "plain password file is never exported" in vault)
 
 sys.exit(1 if failures else 0)
