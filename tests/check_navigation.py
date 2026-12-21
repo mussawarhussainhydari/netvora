@@ -25,13 +25,18 @@ def java_unescape(s):
         else: raise ValueError("illegal Java escape "+n)
     return "".join(out)
 def extra_js():
+    # ExtraFeatures.js() = js1()+js2()+js3() text blocks (split for the
+    # Java 64KB string limit); concatenate every block in order.
     src=open(EXTRA,encoding="utf-8").read()
-    m=re.search(r"return \"\"\"\n",src); assert m
-    rest=src[m.end():]
-    end=re.search(r"\n([ \t]*)\"\"\";",rest); assert end
-    indent=end.group(1); body=rest[:end.start()]
-    lines=[ln[len(indent):] if ln.startswith(indent) else ln.lstrip() for ln in body.split("\n")]
-    return java_unescape("\n".join(lines)+"\n")
+    parts=[]
+    for m in re.finditer(r"return \"\"\"\n",src):
+        rest=src[m.end():]
+        end=re.search(r"\n([ \t]*)\"\"\";",rest); assert end
+        indent=end.group(1); body=rest[:end.start()]
+        lines=[ln[len(indent):] if ln.startswith(indent) else ln.lstrip() for ln in body.split("\n")]
+        parts.append(java_unescape("\n".join(lines)+"\n"))
+    assert parts
+    return "".join(parts)
 def android_html():
     src=open(MAIN,encoding="utf-8").read()
     version=re.search(r"CURRENT_VERSION\s*=\s*\"([^\"]+)\"",src).group(1)
