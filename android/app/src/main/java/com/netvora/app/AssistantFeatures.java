@@ -10,7 +10,7 @@ public final class AssistantFeatures {
     private AssistantFeatures() {
     }
 
-    public static String js() { return js1() + js2() + js3(); }
+    public static String js() { return js1() + js2() + js3() + js4(); }
     private static String js1() {
         return """
 /* AinV Ai - inbuilt offline assistant for AinV Solution v1.5.12.50 (original code).
@@ -683,6 +683,10 @@ function askGemini(text){
     if(res.status===200){
       var c=res.json&&res.json.candidates&&res.json.candidates[0];
       var parts=c&&c.content&&c.content.parts||[];
+""";
+    }
+    private static String js2() {
+        return """
       var out=cleanFinalText(parts.filter(function(x){return !x.thought;}).map(function(x){return x.text||'';}).join(''));
       if(out&&falsePromise(out))return 'Mussawar, ye kaam main sirf bol kar nahi karungi. Chat mein saaf likho jaise <b>"install VLC"</b> - phir main confirm karke asal install karungi, aur na ho to saaf bataungi.';
       if(out)return esc(out).replace(/\\n/g,'<br>');
@@ -886,10 +890,6 @@ function vaultMatches(q,t){
    scored.push({e:e,score:score});
  });
  scored.sort(function(x,y){return y.score-x.score;});
-""";
-    }
-    private static String js2() {
-        return """
  if(scored.length>1){
    var top=scored[0].score;
    if(top>=50)scored=scored.filter(function(x){return x.score>=top-10;});
@@ -1347,6 +1347,10 @@ function fcPanelHtml(task){
  +'Before delete/send/payment/install I will stop and ask for your approval. If you move the mouse, control is yours and I will stop.</span><br>'
  +'<input id="fcTask" value="'+esc(task||'')+'" placeholder="Type the task, for example: open Notepad and type Salam" style="width:100%;box-sizing:border-box;margin:8px 0;padding:9px;border-radius:8px">'
  +'<button type="button" id="fcStart" style="background:#047857;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">Start</button> '
+""";
+    }
+    private static String js3() {
+        return """
  +'<button type="button" id="fcStop" style="background:#b91c1c;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700">STOP</button> '
  +'<span id="fcState" style="opacity:.85"></span>'
  +'<div id="fcLog" style="margin-top:8px;max-height:180px;overflow:auto;font-size:.92em;line-height:1.5"></div>'
@@ -1775,10 +1779,6 @@ function handle(raw,opts){CTX.lastUserText=String(raw||'');
    return;
  }
  if(/filter/.test(t)&&/(saved|device|search|app)/.test(t)){
-""";
-    }
-    private static String js3() {
-        return """
    openPage('saved');
    savedAnswer(t).then(function(r){done('Filters are set, Mussawar, and Saved Devices is open.<br>'+r);});
    return;
@@ -1960,6 +1960,10 @@ function applyDisplay(){
   +'nav button.on,.nav.on,#sidebar .nav.on{background:'+a.accent+'!important;color:#fff!important}'
   +'a{color:'+a.accent+'}'
   +(mode==='dark'?'body{background-color:#0b1620!important;color:#e6f4f1!important}.card,section.tab,section.page{background:#12242f!important;color:#e6f4f1!important}input,select,textarea{background:#0b1f2a!important;color:#e6f4f1!important;border-color:rgba(255,255,255,.25)!important}.muted{color:#b7c9c4!important}h1,h2,h3,h4{color:#e6f4f1!important}':'body{background-color:'+a.soft+'}')
+""";
+    }
+    private static String js4() {
+        return """
   +(a.bg!=='auto'?'body{background-color:'+a.bg+'!important}':'')
   +(a.pattern?'':'body{background-image:none!important}')
   +fc;

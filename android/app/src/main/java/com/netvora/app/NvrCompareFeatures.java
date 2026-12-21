@@ -10,7 +10,7 @@ public final class NvrCompareFeatures {
     private NvrCompareFeatures() {
     }
 
-    public static String js() { return js1() + js2() + js3(); }
+    public static String js() { return js1() + js2() + js3() + js4() + js5(); }
     private static String js1() {
         return """
 /* AinV Solution NVR Compare v1.5.12.52 (original code).
@@ -812,6 +812,10 @@ function ppmReportRows(snap,diff,idfs){
     rows.push(['IP Changed',diff.ipChanged.map(function(c){return 'Ch '+c.channel+' '+c.oldIp+' -> '+c.newIp;}).join('; ')||'None']);
     rows.push(['New Cameras',diff.newCameras.map(function(c){return 'Ch '+c.channel+' '+(c.name||c.ip);}).join('; ')||'None']);
     rows.push(['Back Online',diff.backOnline.map(function(c){return 'Ch '+c.channel+' '+(c.name||c.ip);}).join('; ')||'None']);
+""";
+    }
+    private static String js2() {
+        return """
   }
   if(snap.simulated)rows.unshift(['SIMULATED DATA','Test sample — not real site data']);
   return rows;
@@ -1273,10 +1277,6 @@ function buildSitePdfData(name,rec,sum){
       var ops=[],y=H-84;
       headerBlock(ops,title,sub+(rows.length>perPage?'   (rows '+(start+1)+'-'+Math.min(start+perPage,rows.length)+' of '+rows.length+')':''));
       var x=M;
-""";
-    }
-    private static String js2() {
-        return """
       ops.push('0.043 0.42 0.31 rg '+M+' '+(y-18)+' '+(W-2*M)+' 18 re f');
       ops.push('1 1 1 rg');
       heads.forEach(function(h,i){
@@ -1532,6 +1532,10 @@ function latestScanDevices(){
       if(!ex.mac&&d.mac)ex.mac=d.mac;
       if(!ex.model&&d.model)ex.model=d.model;
       if(!ex.name&&d.name)ex.name=d.name;
+""";
+    }
+    private static String js3() {
+        return """
       return;
     }
     if(d.ip)byIp[d.ip]=d;
@@ -2376,6 +2380,10 @@ function renderSiteEdit(){
     '<label class="nvc-field">Location<input id="nvcEditLocation" value="'+esc(rec.location||'')+'" placeholder="e.g. Deira, Dubai"></label>'+
     '<label class="nvc-field">Notes<input id="nvcEditNotes" value="'+esc(rec.notes||'')+'" placeholder="Notes"></label>'+
     '<h3 class="nvc-page-title">Cameras ('+(rec.entries||[]).length+')</h3>';
+""";
+    }
+    private static String js4() {
+        return """
   h+=(rec.entries||[]).map(function(e,i){
     var st=/^(live|online)$/i.test(e.status||'')?'Live':'Offline';
     return '<div class="nvc-item"><div class="nvc-line"><span>NVR</span><b>'+
@@ -2609,10 +2617,6 @@ function renderSites(fromSearch){
       '<button type="button" data-nvc-top-act="compare-serial">Compare by Serial</button>'+
       '<button type="button" class="nvc-menu-del" data-nvc-top-act="delete-selected"'+(sel.length?'':' disabled style="opacity:.4"')+'>Delete Selected'+(sel.length?' ('+sel.length+')':'')+'</button>'+
       '</span>':'')+
-""";
-    }
-    private static String js3() {
-        return """
     '</span></div><input type="file" id="nvcIdfFile" accept=".xlsx,.xlsm,.csv,.json,application/json" style="display:none">';
   h+=renderSiteCompare();
   if(renameSiteName&&all[renameSiteName]){
@@ -3046,6 +3050,10 @@ function renderSiteDetail(){
     el('nvcPortalSelect').onclick=function(){portalSelectMode=!portalSelectMode;portalSelected={};renderSiteDetail();};
     var ex0=el('nvcPortalReport'),pf0=el('nvcPortalPdf');
     if(ex0)ex0.onclick=function(){portalDlOpen=false;downloadSiteExcel(portalSite);renderSiteDetail();};
+""";
+    }
+    private static String js5() {
+        return """
     if(pf0)pf0.onclick=function(){portalDlOpen=false;downloadSitePdf(portalSite);renderSiteDetail();};
     wireNotesSection(box);wireIdfSection(box);
     return;
